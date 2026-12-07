@@ -42,4 +42,31 @@ t("payout: back, profit, loss, break-even", () => {
 t("every real gate has words", () => {
   for (const id of ["freshness", "edge", "sizing", "exposure", "mandate"]) assert.ok(GATE_WORDS[id]?.pass && GATE_WORDS[id]?.fail);
 });
+const { crewForReceipt, crewForMove } = await import("../lib/explain.ts");
+t("crew: a bought receipt lights every seat", () => {
+  const c = crewForReceipt({ ...base({ outcome: "COPIED" }), id: "r1-1", execution: { mode: "onchain", amountInUsdc: 5 } });
+  assert.deepEqual(c.map((x) => x.role), ["scout", "strategist", "risk", "trader", "auditor"]);
+  assert.equal(c[2].state, "pass"); assert.equal(c[3].state, "pass");
+  assert.match(c[3].text, /\$5\.00 test USDC/); assert.match(c[4].text, /r1-1/);
+});
+t("crew: a no at Risk leaves the Trader unreached", () => {
+  const r = base({ risk: { ...base().risk, gates: [{ id: "freshness", pass: true }, { id: "edge", pass: false }] } });
+  const c = crewForReceipt({ ...r, id: "r2-1" });
+  assert.equal(c[2].state, "fail"); assert.match(c[2].text, /1 of 2 checks passed.*Worth it/);
+  assert.equal(c[3].state, "skip"); assert.equal(c[4].state, "pass");
+});
+const move = (o) => crewForMove({ side: "no", amount: 5, crowd: 0.35, avgPrice: 0.52, minEdgeBps: 300, balance: 25, open: true, maxStake: 10, ...o });
+t("crew move: a good price passes and waits for the signature", () => {
+  const c = move({});
+  assert.equal(c[2].state, "pass"); assert.match(c[3].text, /until you sign/);
+});
+t("crew move: no edge, the user may still buy", () => {
+  const c = move({ avgPrice: 0.7 });
+  assert.equal(c[2].state, "fail"); assert.match(c[2].text, /no edge/); assert.equal(c[3].state, "info");
+});
+t("crew move: not enough money or over the limit", () => {
+  assert.match(move({ amount: 30 })[2].text, /less than \$30\.00/);
+  assert.equal(move({ amount: 30 })[3].state, "skip");
+  assert.match(move({ amount: 12 })[2].text, /your own limit/);
+});
 console.log(`${n} passed`);

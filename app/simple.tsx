@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { quoteSwap } from "@/lib/solana/pm-amm-helpers";
-import { GATE_WORDS, narrate, payout } from "@/lib/explain";
+import { GATE_WORDS, crewForMove, narrate, payout } from "@/lib/explain";
+import { AgentGraph } from "./ui/agent-graph";
 import { type Any, ago } from "./ui/kit";
 import { WalletMenu } from "./ui/wallet-menu";
-import { ready, useTrader, type CopyRequest, type Me } from "./visitor";
+import { DEFAULT_STRATEGY, ready, useTrader, type CopyRequest, type Me } from "./visitor";
 import type { PageWallet } from "./wallet-root";
 
 interface Props {
@@ -22,6 +23,8 @@ interface Props {
 }
 
 const AMOUNTS = [1, 5, 10, 25];
+/** The most a visitor can put on one trade here (same as the rules form). */
+const MAX_STAKE = 25;
 const usd = (x: number) => `$${x.toFixed(2)}`;
 const pc = (p: number) => `${Math.round(p * 100)}%`;
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
@@ -106,6 +109,9 @@ export default function SimpleDesk(p: Props) {
           <WalletMenu wallet={wallet} active onConnect={() => p.connect("stay")} onOpenDesk={undefined} />
         </div>
       </header>
+
+      <StartHere s={s} me={me} conn={conn} usdc={conn ? wallet.balances?.usdc ?? 0 : 0} t={t} connect={() => p.connect("stay")}
+        open={(i, sd, a) => { setMarketIdx(i); setSide(sd); setAmt(a); setAsk(null); document.getElementById("your-move")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
 
       {markets.length > 1 && (
         <nav className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1 text-[13px]" aria-label="Markets">
@@ -217,7 +223,7 @@ export default function SimpleDesk(p: Props) {
 
         {/* Right: the deal, in dollars */}
         <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-          <section className="rounded-2xl border border-line bg-ink-2 p-5" aria-label="Your move">
+          <section id="your-move" className="rounded-2xl border border-line bg-ink-2 p-5" aria-label="Your move">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-[22px]">Your move</h2>
               <span className="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-dim">Test money</span>
@@ -250,6 +256,20 @@ export default function SimpleDesk(p: Props) {
               {deal && crowd != null ? <>It&apos;s worth it if {S} happens more than {pc(deal.breakEven)} of the time. The crowd says {pc(crowd)}. {worth ? <span className="text-go">That&apos;s a good deal.</span> : <span className="text-wash">That&apos;s not enough.</span>} </> : null}
               Fee included{fee != null ? ` (${usd(fee)})` : ""}. Numbers can move before you sign.
             </p>
+
+            {deal && crowdYes != null && (
+              <div className="mt-5 border-t border-line pt-4">
+                <p className="text-[10.5px] uppercase tracking-wider text-dim">The crew checks your move</p>
+                <div className="mt-3">
+                  <AgentGraph compact runKey={`${m.pda}:${pick}:${amt}`} steps={crewForMove({
+                    side: pick, amount: amt, crowd: crowdYes, avgPrice: deal.breakEven,
+                    minEdgeBps: me?.member.strategy?.minEdgeBps ?? DEFAULT_STRATEGY.minEdgeBps,
+                    balance: conn ? wallet.balances?.usdc ?? 0 : amt, open: daysLeft(m.endTs) !== "closed",
+                    maxStake: MAX_STAKE, sourceName,
+                  })} />
+                </div>
+              </div>
+            )}
 
             <div className="mt-5">
               {!conn ? (
@@ -294,5 +314,88 @@ export default function SimpleDesk(p: Props) {
 
       <footer className="mt-auto pt-10 text-[12px] text-dim">Test money on Solana devnet. Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number.</footer>
     </div>
+  );
+}
+
+/**
+ * The first thing a beginner sees on their desk: where they are in four steps, and today's best-looking deals in
+ * plain words, each one a click that sets up the move with $1. Hides itself once every step is done.
+ */
+function StartHere({ s, me, conn, usdc, t, connect, open }: {
+  s: Any; me: Me | null; conn: boolean; usdc: number; t: ReturnType<typeof useTrader>; connect: () => void;
+  open: (marketIdx: number, side: "yes" | "no", amount: number) => void;
+}) {
+  const [hidden, setHidden] = useState(() => typeof window !== "undefined" && localStorage.getItem("miokuri-start-hidden") === "1");
+  const markets: Any[] = s.markets;
+  const picks = markets
+    .map((m, i) => {
+      if (m.pSource == null || m.pAmm == null) return null;
+      const side: "yes" | "no" = m.pSource > m.pAmm ? "yes" : "no";
+      const crowd = side === "yes" ? m.pSource : 1 - m.pSource, price = side === "yes" ? m.pAmm : 1 - m.pAmm;
+      return { i, m, side, crowd, price, gap: crowd - price };
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x && x.gap >= 0.02)
+    .sort((a, b) => b.gap - a.gap)
+    .slice(0, 3);
+  const boughtIdx = markets.findIndex((m) => s.receipts.find((r: Any) => r.signal.marketPda === m.pda)?.outcome === "COPIED");
+  const boughtSide = boughtIdx >= 0 ? s.receipts.find((r: Any) => r.signal.marketPda === markets[boughtIdx].pda).signal.side : "yes";
+  const holds = (me?.positions ?? []).some((x) => x.yes + x.no > 0);
+  const copied = (me?.copies.length ?? 0) > 0;
+  const steps = [
+    { done: conn, label: "Connect a wallet", hint: "Phantom or any Solana wallet. Nothing moves without your signature.", act: conn ? null : { label: "Connect", go: connect } },
+    { done: conn && usdc >= 1, label: "Get free test money", hint: "$25 of devnet test money, plus a little SOL for fees.", act: conn && usdc < 1 ? { label: t.busy === "funds" ? "Sending…" : "Get it", go: t.getFunds } : null },
+    { done: holds, label: "Try $1 on a deal", hint: picks[0] ? `${shortQ(picks[0].m.name)}: ${picks[0].side.toUpperCase()} looks cheap.` : "Pick any market and a side. $1 is enough to learn.", act: !holds && picks[0] ? { label: "Set it up", go: () => open(picks[0].i, picks[0].side, 1) } : null },
+    { done: copied, label: "Copy one of Miokuri's buys", hint: "Same bet the agent made, never above the price it paid.", act: !copied && boughtIdx >= 0 ? { label: "Show me", go: () => open(boughtIdx, boughtSide, 1) } : null },
+  ];
+  const doneN = steps.filter((x) => x.done).length;
+  if (hidden || doneN === steps.length) return null;
+
+  return (
+    <section className="mt-5 grid gap-6 rounded-2xl border border-line p-5 lg:grid-cols-[1fr_1.1fr]" aria-label="Start here">
+      <div>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-[22px]">Start here</h2>
+          <span className="num text-[12px] text-dim">{doneN} of {steps.length} done</span>
+        </div>
+        <ol className="mt-3 space-y-2.5">
+          {steps.map((x, i) => {
+            const next = !x.done && steps.slice(0, i).every((y) => y.done);
+            return (
+              <li key={x.label} className={`flex items-start gap-3 ${x.done ? "opacity-60" : ""}`}>
+                <span className={`num mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] ${x.done ? "border-go bg-go/15 text-go" : next ? "border-paper text-paper" : "border-line text-dim"}`} aria-hidden>{x.done ? "✓" : i + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-[14px] ${x.done ? "text-mute line-through" : "text-paper"}`}>{x.label}<span className="sr-only">{x.done ? " (done)" : ""}</span></p>
+                  {!x.done && <p className="text-[12.5px] text-mute">{x.hint}</p>}
+                </div>
+                {x.act && next && (
+                  <button onClick={x.act.go} disabled={!!t.busy} className="shrink-0 rounded-lg bg-paper px-3 py-1.5 text-[13px] font-medium text-ink disabled:opacity-60">{x.act.label}</button>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <button onClick={() => { localStorage.setItem("miokuri-start-hidden", "1"); setHidden(true); }} className="mt-3 text-[12px] text-dim hover:text-paper">Hide this guide</button>
+      </div>
+      <div className="lg:border-l lg:border-line lg:pl-6">
+        <h3 className="text-[14px] text-paper">Worth a look today</h3>
+        <p className="text-[12.5px] text-mute">Where the price here is furthest from what the crowd thinks. Before fees: the crew checks the rest.</p>
+        {picks.length === 0 ? <p className="mt-3 text-[13px] text-mute">No clear gaps right now. Waiting is fine: it costs nothing.</p> : (
+          <ul className="mt-3 space-y-2">
+            {picks.map((x) => (
+              <li key={x.m.pda}>
+                <button onClick={() => open(x.i, x.side, 1)} className="group flex w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left hover:border-paper/50">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13.5px] text-paper">{shortQ(x.m.name)}</span>
+                    <span className="block text-[12px] text-mute"><b className="font-medium text-go">{x.side.toUpperCase()}</b> costs {cents(x.price)}, the crowd gives it {pc(x.crowd)}</span>
+                  </span>
+                  <span className="num shrink-0 text-[12px] text-go">+{Math.round(x.gap * 100)} pts</span>
+                  <span className="shrink-0 text-dim group-hover:text-paper" aria-hidden>→</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }

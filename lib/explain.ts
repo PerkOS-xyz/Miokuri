@@ -59,6 +59,92 @@ export function narrate(r: ExplainReceipt, sourceName = "Polymarket"): { verdict
   return { verdict: "let go", chance, price, line: `${lead} ${why} So Miokuri let it go.` };
 }
 
+/** One seat's part in a decision, for the crew animation. Same shape as app/ui/agent-graph's CrewStep. */
+export interface CrewLine {
+  role: "scout" | "strategist" | "risk" | "trader" | "auditor";
+  name: string;
+  state: "pass" | "fail" | "skip" | "info";
+  text: string;
+}
+
+const GATE_ORDER = ["freshness", "edge", "sizing", "exposure", "mandate"];
+
+/** How the crew handled one of Miokuri's own decisions, seat by seat, from the receipt's numbers only. */
+export function crewForReceipt(
+  r: ExplainReceipt & { id: string; execution?: { mode: string; amountInUsdc: number } | null; minEdgeBps?: number },
+  sourceName = "Polymarket",
+): CrewLine[] {
+  const side = r.signal.side.toUpperCase();
+  const chance = r.signal.side === "yes" ? r.signal.pSource : 1 - r.signal.pSource;
+  const price = r.signal.side === "yes" ? r.risk.pAmm : 1 - r.risk.pAmm;
+  const who = whoSaid(r.signal.sourceType, sourceName);
+  const c = r.risk.costs;
+  const gates = [...r.risk.gates].sort((a, b) => GATE_ORDER.indexOf(a.id) - GATE_ORDER.indexOf(b.id));
+  const failed = gates.find((g) => !g.pass);
+  // Risk stops at the first no: count only the checks it passed on the way there.
+  const passed = failed ? gates.indexOf(failed) : gates.length;
+  const scout: CrewLine = {
+    role: "scout", name: "Scout", state: "info",
+    text: r.signal.sourceType === "market_prob" ? `${who} gives ${side} a ${pc(chance)} chance. Here ${side} costs ${cents(price)}.` : `${who} pointed to ${side}. Here it costs ${cents(price)}.`,
+  };
+  const strategist: CrewLine = {
+    role: "strategist", name: "Strategist", state: "info",
+    text: c.gapGross > 0 ? `The gap is ${pts(c.gapGross)}. Copying costs ${pts(c.totalCost)} in fees and price impact.` : `${side} already costs more than its chance. No gap to take.`,
+  };
+  const risk: CrewLine = failed
+    ? { role: "risk", name: "Risk", state: "fail", text: `${passed} of ${gates.length} checks passed. Stopped at "${GATE_WORDS[failed.id]?.name ?? failed.id}": ${(GATE_WORDS[failed.id]?.fail ?? "a safety check said no").toLowerCase()}.` }
+    : r.signal.promo
+      ? { role: "risk", name: "Risk", state: "fail", text: "The source looked like an advert. Never copied." }
+      : { role: "risk", name: "Risk", state: "pass", text: `All ${gates.length} checks passed, ${pts(c.edgeNet)} left after costs.` };
+  const ex = r.execution;
+  const trader: CrewLine = risk.state === "fail"
+    ? { role: "trader", name: "Trader", state: "skip", text: "Not reached: Risk said no, so no money moved." }
+    : r.outcome === "COPIED"
+      ? { role: "trader", name: "Trader", state: "pass", text: `Bought ${side}${ex ? ` with $${ex.amountInUsdc.toFixed(2)} test USDC` : ""} on Solana devnet.` }
+      : r.outcome === "PAPER"
+        ? { role: "trader", name: "Trader", state: "info", text: "Practice copy only: this source hasn't earned real money yet." }
+        : { role: "trader", name: "Trader", state: "fail", text: "The buy didn't go through. Nothing was spent." };
+  const auditor: CrewLine = { role: "auditor", name: "Auditor", state: "pass", text: `Wrote receipt ${r.id}, hashed it and anchored it on Solana. Anyone can check it.` };
+  return [scout, strategist, risk, trader, auditor];
+}
+
+/**
+ * The same crew checking a move the visitor is about to make, with the same rules Miokuri uses on itself.
+ * Nothing here trades: the Trader only says the move is ready for the visitor's own signature.
+ */
+export function crewForMove(m: {
+  side: Side; amount: number; crowd: number; avgPrice: number; minEdgeBps: number;
+  balance: number; open: boolean; maxStake: number; sourceName?: string;
+}): CrewLine[] {
+  const S = m.side.toUpperCase();
+  const chance = m.side === "yes" ? m.crowd : 1 - m.crowd;
+  const gap = chance - m.avgPrice;
+  const need = m.minEdgeBps / 10000;
+  const who = m.sourceName ?? "Polymarket";
+  const scout: CrewLine = { role: "scout", name: "Scout", state: "info", text: `${who} gives ${S} a ${pc(chance)} chance.` };
+  const strategist: CrewLine = {
+    role: "strategist", name: "Strategist", state: "info",
+    text: m.amount > 0 ? `$${m.amount.toFixed(2)} buys ${S} at about ${cents(m.avgPrice)} a share, fees included.` : "Pick an amount to see the price you'd pay.",
+  };
+  let why = "";
+  if (!m.open) why = "This market is closed.";
+  else if (m.amount <= 0) why = "No amount yet.";
+  else if (m.amount > m.balance + 1e-9) why = `You have $${m.balance.toFixed(2)}, less than $${m.amount.toFixed(2)}.`;
+  else if (m.amount > m.maxStake + 1e-9) why = `Above your own limit of $${m.maxStake.toFixed(2)} a trade.`;
+  else if (gap < need) why = gap <= 0
+    ? `You'd pay ${cents(m.avgPrice)} for a ${pc(chance)} chance: no edge. Miokuri would let this go.`
+    : `Only ${pts(gap)} of edge; Miokuri wants at least ${pts(need)} before it copies.`;
+  const risk: CrewLine = why
+    ? { role: "risk", name: "Risk", state: "fail", text: why }
+    : { role: "risk", name: "Risk", state: "pass", text: `${pts(gap)} of edge, inside your limits. Miokuri would take this too.` };
+  const blocked = !m.open || m.amount <= 0 || m.amount > m.balance + 1e-9;
+  const trader: CrewLine = blocked
+    ? { role: "trader", name: "Trader", state: "skip", text: "Waiting: nothing to send yet." }
+    : { role: "trader", name: "Trader", state: risk.state === "pass" ? "pass" : "info", text: risk.state === "pass" ? "Ready. Nothing moves until you sign in your wallet." : "You can still buy, it's your call. Nothing moves until you sign." };
+  const auditor: CrewLine = { role: "auditor", name: "Auditor", state: "info", text: "Your buy lands on Solana devnet with its own transaction you can open." };
+  return [scout, strategist, risk, trader, auditor];
+}
+
 /** What a stake becomes, in words a beginner reads at a glance. Each share pays $1 if its side happens. */
 export function payout(stake: number, shares: number) {
   const back = shares;

@@ -18,4 +18,4 @@ Follow-up edit (the Strategist came out too old): Make him a man in his early 40
 
 ## Save as
 
-`~/Downloads/miokuri-avatar.png` and `~/Downloads/miokuri-crew.png` (any name in Downloads works; Claude picks up the newest two).
+`~/Downloads/miokuri-avatar.png` and `~/Downloads/miokuri-crew.png` (any name in Downloads works; the newest two are used).
