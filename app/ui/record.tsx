@@ -34,6 +34,7 @@ export function TrackRecord({ s }: { s: Any }) {
         <h2 className="font-display text-[28px]">The record, in public</h2>
         <span className="text-[12.5px] text-dim">every yes and every no, marked at {sourceName}&apos;s price right now</span>
       </div>
+      <DeskFull caps={s.caps} />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         {/* Buys */}
@@ -120,5 +121,20 @@ export function TrackRecord({ s }: { s: Any }) {
         Test money on Solana devnet. The markets haven&apos;t resolved yet, so every number here moves with the price. A no counts as avoided when buying then, after the costs the crew quoted, would be worth less now. Past results don&apos;t predict future ones.
       </p>
     </section>
+  );
+}
+
+/** One calm line instead of a wall of identical noes: the daily cap is reached, when it frees up, and how many repeats were only counted. */
+export function DeskFull({ caps }: { caps: Any }) {
+  if (!caps || (!caps.full && !caps.repeats)) return null;
+  const hrs = caps.resetsAt ? Math.max(0, (caps.resetsAt - Date.now()) / 3_600_000) : null;
+  const when = hrs == null ? "" : hrs < 1 ? " · room again in under an hour" : ` · room again in about ${Math.round(hrs)} h`;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-hold/40 bg-hold/5 px-4 py-2.5 text-[12.5px]" role="status">
+      {caps.full
+        ? <span className="text-paper">Desk full for today: it spent its ${caps.dailyCap} daily limit{when}.</span>
+        : <span className="text-paper">Some markets are at their limit.</span>}
+      {caps.repeats > 0 && <span className="text-mute">{caps.repeats} repeat{caps.repeats === 1 ? "" : "s"} of the same capped answer were counted, not written again.</span>}
+    </div>
   );
 }

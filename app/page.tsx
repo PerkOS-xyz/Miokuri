@@ -6,7 +6,7 @@ import { type Any, Counter, OUTCOME, Tape, ago, kindOf, pct, pts, short } from "
 import { type History, LiveChart, type Tick } from "./ui/LiveChart";
 import { Pass } from "./ui/Pass";
 import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
-import { TrackRecord } from "./ui/record";
+import { DeskFull, TrackRecord } from "./ui/record";
 import { PerpsPaper } from "./ui/perps";
 import { Landing } from "./ui/landing";
 import type { CopyRequest, Me } from "./visitor";
@@ -508,6 +508,7 @@ export default function Page() {
               </div>
               <span className="num shrink-0 text-xs text-dim">{s.totals.receipts} on record</span>
             </div>
+            <DeskFull caps={s.caps} />
             <div className="mt-3 space-y-2.5">
               {s.receipts.length === 0 && <div className="panel px-4 py-8 text-sm text-mute">No decisions yet. Run a turn and the first receipts land here.</div>}
               {s.receipts.slice(0, shown).map((r: Any) => {
@@ -523,6 +524,7 @@ export default function Page() {
                         <span className="num ml-auto text-[11px] text-dim">{r.id} · {ago(r.ts)}</span>
                       </div>
                       <p className="mt-2 text-[14.5px] leading-snug">{r.headline}</p>
+                      {s.caps?.repeatsOf?.[r.id] > 0 && <p className="mt-1 text-[12px] text-dim">Same answer {s.caps.repeatsOf[r.id]} more time{s.caps.repeatsOf[r.id] === 1 ? "" : "s"} since, while the caps stayed full: counted, not written again.</p>}
                       <p className="mt-1 text-xs text-mute">{r.signal.claim}</p>
                       <div className="num mt-3 flex h-6 items-stretch overflow-hidden rounded-md border border-line text-[10.5px]">
                         <Bar w={Math.max(c.gapGross, 0)} tone="bg-paper/85 text-ink" label={`gap ${pts(c.gapGross)}`} />

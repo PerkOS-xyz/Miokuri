@@ -69,6 +69,7 @@ const empty = (): DeskData => ({
   stakeToday: { day: "", n: 0 },
   visitorTrades: [],
   autopilotLog: [],
+  capRepeats: {},
   lastTurnAt: 0,
   callsToday: { day: "", n: 0 },
   lessons: [],

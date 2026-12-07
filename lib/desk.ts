@@ -3,6 +3,7 @@ import { llmLive } from "./llm";
 import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOnly, writerOk } from "./store";
 import { receiptRoot } from "./receipt";
 import { trackRecord } from "./record";
+import { dailyReset, repeatOf } from "./caps";
 import { anchor, execRef, judge, source, sourceById, stateStore, venue } from "./wiring";
 import { applyLesson, effective, learningOn, proposeLessons } from "./learning";
 import { perpsOn, readPerps } from "./perps";
@@ -204,7 +205,7 @@ function book(d: ReturnType<typeof load>, s: Signal, bankroll: number, marks: Ma
 }
 
 /** One signal through Risk → Trader → execution → Auditor. Every path ends in a receipt. */
-async function decide(sig: Signal, scoutCost: number, scoutModel: string): Promise<Receipt> {
+async function decide(sig: Signal, scoutCost: number, scoutModel: string): Promise<Receipt | null> {
   const d = load();
   const mk = d.markets.find((m) => m.pda === sig.marketPda)!;
   const v = venue();
@@ -218,6 +219,18 @@ async function decide(sig: Signal, scoutCost: number, scoutModel: string): Promi
   const eff = effective(d.strategy!, d.learned, sig.sourceId);
   const risk = assess(sig, viewOf(acct), eff.strategy, book(d, sig, bal.usdc, marks));
   log("risk", `${risk.verdict} · ${risk.reason}`);
+
+  // The caps are full and nothing changed since the last capped no on this market: count it, don't write it again.
+  const same = repeatOf(d.receipts, d.ledger, sig, risk);
+  if (same) {
+    const c = d.capRepeats[same.id] ?? { skipped: 0, lastAt: 0 };
+    d.capRepeats[same.id] = { skipped: c.skipped + 1, lastAt: Date.now() };
+    for (const [id, x] of Object.entries(d.capRepeats)) if (Date.now() - x.lastAt > 48 * 3_600_000) delete d.capRepeats[id];
+    if (!d.signalsSeen.includes(sig.id)) d.signalsSeen.push(sig.id);
+    log("risk", `Caps still full on this market: same decision as receipt ${same.id}, counted (${c.skipped + 1}) instead of written again`);
+    save();
+    return null;
+  }
 
   let order: Receipt["order"] = null;
   let ex: Execution | null = null;
@@ -480,6 +493,8 @@ export async function snapshot() {
   const venueMarks = new Map<string, number>();
   d.markets.forEach((mk, i) => { const p = accts[i]?.price; if (p != null) venueMarks.set(mk.pda, p); });
   const rec = trackRecord(d.receipts, marks, venueMarks);
+  const day = dailyReset(d.ledger, RAILS.maxDailySpendUsdc);
+  const repeats = Object.entries(d.capRepeats).filter(([, x]) => Date.now() - x.lastAt < 24 * 3_600_000);
   return {
     brand: BRAND, network: v.network, venue: { id: v.id, name: v.name, network: v.network, unit: v.unit }, source: { id: src.id, name: src.name }, anchor: { id: anc.id, name: anc.name, network: anc.network },
     adminOpen: adminOpen(), adminConfigured: Boolean(process.env.ADMIN_TOKEN), store: { id: stateStore().id, shared: remote() }, readOnly: readOnly(), llmLive: live, turn: d.turn, killSwitch: d.killSwitch, wallet: { ...bal, explorer: bal.address ? v.accountUrl(bal.address) : "" },
@@ -498,6 +513,8 @@ export async function snapshot() {
     totals: { receipts: d.receipts.length, copied: d.receipts.filter((r) => r.outcome === "COPIED").length, paper: d.receipts.filter((r) => r.outcome === "PAPER").length,
       refused: d.receipts.filter((r) => r.outcome === "NOT_COPIED").length, visitorTrades: d.visitorTrades.length, visitors: new Set(d.visitorTrades.map((v) => v.wallet)).size, spentUsdc: Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2)), ledgerEntries: d.ledger.length, inferenceUsd: Number(d.inferenceUsdTotal.toFixed(5)) },
     // Confirmed buys, newest first: the record the spending caps are computed from.
+    caps: { dailyCap: RAILS.maxDailySpendUsdc, spentToday: day.spent, full: day.full, resetsAt: day.resetsAt,
+      repeats: repeats.reduce((a, [, x]) => a + x.skipped, 0), repeatsOf: Object.fromEntries(repeats.map(([id, x]) => [id, x.skipped])) },
     record: { ...rec, rows: rec.rows.map((x) => ({ ...x, anchorUrl: x.anchorTx ? anc.url(x.anchorTx) : null })) },
     ledger: d.ledger.slice(-40).reverse().map((e) => ({ ...e, txUrl: v.txUrl(e.tx) })),
     events: d.events.slice(-40).reverse(), pendingCalls: d.pendingCalls.length, warnings: [...new Set(warnings)],
