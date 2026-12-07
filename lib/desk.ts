@@ -44,16 +44,39 @@ function addSource(s: Source) {
 
 /** Open a mirror market on the venue for one question of the source, priced where the source was a day ago. */
 export async function openMirror(sourceMarketId?: string): Promise<MirrorMarket> {
-  return withLock(async () => {
+  return withLock(() => openMirrorHeld(sourceMarketId));
+}
+
+/**
+ * The outside question to mirror next: among the most traded candidates not mirrored yet, the one whose price moved
+ * most over the last 24 hours, so the new mirror opens with real drift to trade.
+ */
+async function nextCandidate(): Promise<SourceQuote | null> {
+  const d = load();
+  const src = source(), v = venue();
+  const taken = new Set(d.markets.filter((m) => m.sourceId === src.id).map((m) => m.source.id));
+  const pool = (await src.candidates({ maxQuestionBytes: v.marketNameMaxBytes })).filter((m) => !taken.has(m.id)).slice(0, 20);
+  let best: { q: SourceQuote; move: number } | null = null;
+  for (const q of pool) {
+    try {
+      const past = await src.priceAgo(q, 24);
+      const move = past ? Math.abs(q.pYes - past.p) : 0;
+      if (!best || move > best.move) best = { q, move };
+    } catch { /* one candidate without history does not stop the search */ }
+  }
+  return best ? src.market(best.q.id) : null;
+}
+
+/** Same as `openMirror`, for a caller that already holds the writer lease (the turn). */
+async function openMirrorHeld(sourceMarketId?: string): Promise<MirrorMarket> {
     const d = load();
     const src = source(), v = venue();
     let pm: SourceQuote;
     if (sourceMarketId) pm = await src.market(sourceMarketId);
     else {
-      const taken = new Set(d.markets.filter((m) => m.sourceId === src.id).map((m) => m.source.id));
-      const pick = (await src.candidates({ maxQuestionBytes: v.marketNameMaxBytes })).find((m) => !taken.has(m.id));
+      const pick = await nextCandidate();
       if (!pick) throw new Error(`no suitable ${src.name} market found`);
-      pm = await src.market(pick.id);
+      pm = pick;
     }
     if (d.markets.find((m) => m.sourceId === src.id && m.source.id === pm.id)) throw new Error("this market is already mirrored");
     if (Buffer.byteLength(pm.question) > v.marketNameMaxBytes) throw new Error(`question is longer than the ${v.marketNameMaxBytes}-byte market name limit`);
@@ -87,7 +110,31 @@ export async function openMirror(sourceMarketId?: string): Promise<MirrorMarket>
     bust("mk:"); bust("bal");
     save();
     return mk;
-  });
+}
+
+/**
+ * Rotation. When every live mirror is at its market cap the desk has nothing left to do but say no, so it opens the
+ * next mirror itself, inside the rails: at most `maxLiveMirrors` live, and only if the wallet keeps its reserve after
+ * the deposit (on a test network it asks the faucet first). Returns true when it opened one.
+ */
+async function rotateIfFull(accts: (VenueMarket | null)[]): Promise<boolean> {
+  const d = load();
+  const v = venue();
+  const live = d.markets.filter((m, i) => accts[i] && !accts[i]!.resolved && !accts[i]!.expired);
+  const roomOf = (pda: string) => RAILS.maxMarketExposureUsdc - d.ledger.filter((e) => e.marketPda === pda).reduce((a, e) => a + e.usdc, 0);
+  if (live.some((m) => roomOf(m.pda) >= RAILS.rotateBelowRoomUsdc)) return false;
+  if (live.length >= RAILS.maxLiveMirrors) { log("desk", `Every live mirror is at its cap and the desk already runs ${live.length}: no new mirror`); return false; }
+  const need = RAILS.mirrorDepositUsdc + RAILS.mirrorReserveUsdc;
+  let { quote } = await v.balances();
+  if (quote < need && v.topUpTestFunds) {
+    try { await v.topUpTestFunds(); bust("bal"); quote = (await v.balances()).quote; log("desk", `Test faucet refilled the wallet: ${quote.toFixed(0)} ${v.unit}`); }
+    catch (e) { log("desk", `Test faucet refused: ${short(e, 100)}`); }
+  }
+  if (quote < need) { log("desk", `Every mirror is at its cap, but the wallet has ${quote.toFixed(0)} ${v.unit} (needs ${need}): no new mirror`); return false; }
+  log("desk", `Every live mirror is at its ${RAILS.maxMarketExposureUsdc} ${v.unit} cap: opening the next one`);
+  const mk = await openMirrorHeld();
+  log("desk", `Rotated into "${mk.name}". It trades from the next turn.`);
+  return true;
 }
 
 /** Also follow whoever is buying this market right now, so there are live fills to price. */
@@ -261,6 +308,10 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
     bust("mk:"); bust("pm:");
     const v = venue();
     const accts = await v.readMarkets(d.markets.map((m) => m.pda));
+    // A full desk only says no. Opening a market takes most of a turn's time budget, so a turn that rotates stops here.
+    let rotated = false;
+    try { rotated = await rotateIfFull(accts); } catch (e) { log("desk", `Could not open the next mirror: ${short(e, 120)}`); }
+    if (rotated) { log("desk", `Turn ${d.turn} finished: opened a mirror, no decisions`); save(); return { turn: d.turn, receipts: 0 }; }
     const seen = new Set(d.signalsSeen);
     const pNow = new Map<string, number>();
     const queue: { sig: Signal; cost: number; model: string }[] = [];

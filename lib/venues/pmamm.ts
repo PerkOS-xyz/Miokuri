@@ -11,6 +11,7 @@ import { fetchMarkets, marketState, minOutput, priceAfterBuy, quoteSwap, type Sw
 /** Venue adapter: Paradigm's pm-AMM program on Solana devnet. Everything pm-AMM-specific stays in this file. */
 const g = globalThis as unknown as { __pmamm?: PmAmmClient };
 const UNITS = 1e6; // the quote token has 6 decimals
+const FAUCET_URL = "https://pm-amm-devnet.vercel.app/api/faucet";
 
 function client(): PmAmmClient {
   if (!g.__pmamm) {
@@ -82,6 +83,17 @@ export const pmAmmVenue: Venue = {
   async addLiquidity(ref, amount) {
     await assertDevnet();
     return String(await client().send.depositLiquidity(new PublicKey(ref), amount));
+  },
+
+  // The pm-AMM devnet faucet: test mUSDC (and a little SOL) for a wallet, rate-limited by the faucet itself.
+  async topUpTestFunds() {
+    await assertDevnet();
+    const { conn, kp } = solWallet();
+    const res = await fetch(FAUCET_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: kp.publicKey.toBase58() }), signal: AbortSignal.timeout(15_000) });
+    const body = (await res.json().catch(() => ({}))) as { signature?: string; error?: string };
+    if (!res.ok || !body.signature) throw new Error(body.error ?? `faucet ${res.status}`);
+    await conn.confirmTransaction(body.signature, "confirmed");
+    return body.signature;
   },
 
   async fundVisitor(address, amount) {

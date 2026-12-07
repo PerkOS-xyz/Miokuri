@@ -58,6 +58,11 @@ export interface Venue {
   buy(market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number): Promise<string>;
   createMarket(a: { name: string; durationSecs: number; initialPriceBps: number; deposit: number }): Promise<{ ref: string; marketId: string; tx?: string }>;
   addLiquidity(ref: string, amount: number): Promise<string>;
+  /**
+   * Optional: ask the network's test faucet to refill the desk's own wallet with test funds. Only venues on a test
+   * network implement it. Resolves with the transaction id, or throws with the faucet's reason.
+   */
+  topUpTestFunds?(): Promise<string>;
   /** Fee money for a visitor wallet. Throws when the wallet already has some. */
   fundVisitor(address: string, amount: number): Promise<string>;
   /** Canonical form of an address; throws when it is not one. */
