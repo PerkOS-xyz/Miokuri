@@ -1,0 +1,125 @@
+import { PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction, LAMPORTS_PER_SOL } from "@solana/web3.js";
+import { AnchorProvider, Wallet } from "@anchor-lang/core";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { PmAmmClient, type MarketAccount, type SwapDirection } from "@pm-amm/sdk";
+import { SOLANA } from "../config";
+import type { BuyQuote, Venue, VenueMarket } from "../ports";
+import type { Side } from "../types";
+import { assertDevnet, solWallet } from "../solana/wallet";
+import { fetchMarkets, marketState, minOutput, priceAfterBuy, quoteSwap, type SwapQuote } from "../solana/pm-amm-helpers";
+
+/** Venue adapter: Paradigm's pm-AMM program on Solana devnet. Everything pm-AMM-specific stays in this file. */
+const g = globalThis as unknown as { __pmamm?: PmAmmClient };
+const UNITS = 1e6; // the quote token has 6 decimals
+
+function client(): PmAmmClient {
+  if (!g.__pmamm) {
+    const { conn, kp } = solWallet();
+    g.__pmamm = PmAmmClient.fromProvider(new AnchorProvider(conn, new Wallet(kp), { commitment: "confirmed" }), new PublicKey(SOLANA.programId), new PublicKey(SOLANA.usdcMint));
+  }
+  return g.__pmamm;
+}
+type BuyDirection = Extract<SwapDirection, "usdcToYes" | "usdcToNo">;
+const dirOf = (side: Side): BuyDirection => (side === "yes" ? "usdcToYes" : "usdcToNo");
+interface RawQuote { q: SwapQuote; dir: BuyDirection; amountRaw: number }
+
+export const pmAmmVenue: Venue = {
+  id: "pmamm",
+  name: "pm-AMM",
+  description: "a prediction-market AMM on Solana",
+  network: "devnet",
+  unit: "mUSDC",
+  nativeUnit: "SOL",
+  feeBps: 200,
+  marketNameMaxBytes: 64,
+
+  assertNetwork: assertDevnet,
+
+  async balances() {
+    const { conn, kp } = solWallet();
+    const lamports = await conn.getBalance(kp.publicKey);
+    let quote = 0;
+    try { quote = Number((await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(new PublicKey(SOLANA.usdcMint), kp.publicKey))).value.uiAmount); }
+    catch { /* no token account yet */ }
+    return { address: kp.publicKey.toBase58(), native: lamports / LAMPORTS_PER_SOL, quote };
+  },
+
+  async readMarkets(refs) {
+    if (!refs.length) return [];
+    const accts = await fetchMarkets(client(), refs.map((p) => new PublicKey(p)));
+    return accts.map((a, i): VenueMarket | null => {
+      if (!a) return null;
+      const st = marketState(a);
+      return { ref: refs[i], price: st.price, secondsLeft: st.secondsLeft, resolved: st.resolved, expired: st.expired, raw: a };
+    });
+  },
+
+  quoteBuy(market, side, amount): BuyQuote {
+    const acct = market.raw as MarketAccount;
+    const dir = dirOf(side);
+    const amountRaw = Math.round(amount * UNITS);
+    const q = quoteSwap(acct, dir, amountRaw);
+    const sharesOut = q.out / UNITS;
+    const raw: RawQuote = { q, dir, amountRaw };
+    return { side, amountIn: amount, sharesOut, fee: q.fee / UNITS, avgPrice: sharesOut > 0 ? amount / sharesOut : 1, priceAfter: priceAfterBuy(acct, dir, amountRaw), raw };
+  },
+
+  async buy(market, quote, slippageBps, minSharesOut = 0) {
+    await assertDevnet();
+    const { q, dir, amountRaw } = quote.raw as RawQuote;
+    // Rounded up: the program must hand over at least this many shares, so the fill cannot cost more per share than the caller allows.
+    const floorRaw = Math.ceil(minSharesOut * UNITS - 1e-6);
+    if (floorRaw > q.out) throw new Error("the quote is already under the minimum output: order not sent");
+    return client().send.swap(new PublicKey(market.ref), dir, amountRaw, Math.max(minOutput(q, slippageBps), floorRaw));
+  },
+
+  async createMarket({ name, durationSecs, initialPriceBps, deposit }) {
+    await assertDevnet();
+    const r = (await client().send.createMarket({ name, durationSecs, initialPriceBps, depositUsdc: deposit })) as { marketId: unknown; marketPda: unknown; signature?: string };
+    return { ref: String(r.marketPda), marketId: String(r.marketId), tx: r.signature };
+  },
+
+  async addLiquidity(ref, amount) {
+    await assertDevnet();
+    return String(await client().send.depositLiquidity(new PublicKey(ref), amount));
+  },
+
+  async fundVisitor(address, amount) {
+    await assertDevnet();
+    const { conn, kp } = solWallet();
+    const dest = new PublicKey(address);
+    if ((await conn.getBalance(dest)) >= 0.003 * LAMPORTS_PER_SOL) throw new Error("wallet already has fee money");
+    const ix = SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: dest, lamports: Math.round(amount * LAMPORTS_PER_SOL) });
+    return sendAndConfirmTransaction(conn, new Transaction().add(ix), [kp], { commitment: "confirmed" });
+  },
+
+  normalizeAddress: (address) => new PublicKey(String(address)).toBase58(),
+  isTxId: (text) => /^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(text),
+
+  async verifyTrade({ tx, wallet, marketRef }) {
+    await assertDevnet(); // also throws when the RPC does not answer
+    const { conn } = solWallet();
+    let found: Awaited<ReturnType<typeof conn.getTransaction>> = null;
+    // A trade reported the instant it confirmed may take a moment to show up on the RPC node we ask.
+    for (let i = 0; i < 3 && !found; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 1200));
+      found = await conn.getTransaction(tx, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+    }
+    if (!found) return { ok: false, reason: "no confirmed devnet transaction has that signature" };
+    if (!found.meta || found.meta.err) return { ok: false, reason: "that transaction failed on-chain" };
+    const msg = found.transaction.message;
+    const statics = msg.staticAccountKeys.map((k) => k.toBase58());
+    const loaded = found.meta.loadedAddresses;
+    const all = new Set([...statics, ...(loaded?.writable ?? []).map((k) => k.toBase58()), ...(loaded?.readonly ?? []).map((k) => k.toBase58())]);
+    if (!statics.slice(0, msg.header.numRequiredSignatures).includes(wallet)) return { ok: false, reason: "that transaction was not signed by this wallet" };
+    if (!all.has(SOLANA.programId) || !all.has(marketRef)) return { ok: false, reason: "that transaction is not a trade on this market" };
+    // What the wallet's quote-token balance actually lost in it.
+    const held = (rows: typeof found.meta.preTokenBalances) => (rows ?? []).filter((b) => b.owner === wallet && b.mint === SOLANA.usdcMint).reduce((a, b) => a + Number(b.uiTokenAmount.amount), 0);
+    const spent = (held(found.meta.preTokenBalances) - held(found.meta.postTokenBalances)) / UNITS;
+    return { ok: true, quoteSpent: spent > 0 ? spent : undefined };
+  },
+
+  txUrl: SOLANA.explorerTx,
+  accountUrl: SOLANA.explorerAccount,
+  marketUrl: (m) => `${SOLANA.referenceApp}/market/${m.marketId}`,
+};

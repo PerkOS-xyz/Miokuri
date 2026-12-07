@@ -1,0 +1,40 @@
+import { load, log, save, withLock } from "@/lib/store";
+import { venue } from "@/lib/wiring";
+import { handle } from "@/lib/http";
+
+export const maxDuration = 60;
+
+/**
+ * A visitor reports a trade it signed with its own burner wallet. Nothing is recorded on the visitor's word:
+ * the venue is asked whether that transaction is confirmed, was signed by that wallet and traded that market.
+ */
+export async function POST(req: Request) {
+  const b = (await req.json().catch(() => ({}))) as { wallet?: string; tx?: string; side?: string; usdc?: number; marketPda?: string };
+  return handle(async () => {
+    const v = venue();
+    const wallet = v.normalizeAddress(String(b.wallet));
+    const tx = String(b.tx);
+    const marketPda = String(b.marketPda);
+    const claimed = typeof b.usdc === "number" ? b.usdc : Number.NaN;
+    if (!Number.isFinite(claimed) || claimed <= 0) throw new Error("the amount must be a positive number");
+    if (!v.isTxId(tx)) throw new Error("that is not a transaction signature");
+    if (!load().markets.some((m) => m.pda === marketPda)) throw new Error("unknown market");
+
+    // Checked before taking the writer lock: the chain may be slow, the desk should not wait on it.
+    let checked: Awaited<ReturnType<typeof v.verifyTrade>>;
+    try { checked = await v.verifyTrade({ tx, wallet, marketRef: marketPda }); }
+    catch { throw new Error(`could not check that transaction on ${v.network} right now: nothing was recorded, try again in a moment`); }
+    if (!checked.ok) throw new Error(`trade not recorded: ${checked.reason ?? "it could not be verified"}`);
+
+    await withLock(async () => {
+      const d = load();
+      if (d.visitorTrades.some((x) => x.tx === tx)) throw new Error("that transaction is already recorded");
+      if (!d.markets.some((m) => m.pda === marketPda)) throw new Error("unknown market");
+      // The amount the chain shows the wallet paid, when it can be read; otherwise the visitor's figure. Capped either way.
+      const usdc = Math.min(checked.quoteSpent ?? claimed, 1000);
+      d.visitorTrades.push({ wallet, tx, side: b.side === "no" ? "no" : "yes", usdc, marketPda, ts: Date.now() });
+      if (d.visitorTrades.length > 1000) d.visitorTrades = d.visitorTrades.slice(-1000);
+      log("desk", `Visitor ${wallet.slice(0, 4)}…${wallet.slice(-4)} traded ${b.side === "no" ? "NO" : "YES"} from its own wallet`); save();
+    }, 25_000);
+  }, { write: true });
+}

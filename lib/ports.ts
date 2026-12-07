@@ -1,0 +1,176 @@
+/**
+ * Ports: the only shapes the core (roles, risk, receipts, desk state) knows about the outside world.
+ * Every external service — the venue we trade on, the place signals come from, the model provider,
+ * the state store, the chain we anchor receipts on — plugs in as an adapter behind one of these.
+ * Adapters are chosen in lib/wiring.ts. Nothing in the core imports a vendor SDK or a vendor URL.
+ */
+import type { Side } from "./types";
+
+// ── Venue: where the desk trades ────────────────────────────────────────────────────────────────
+
+/** One market on the venue, read at one moment. `raw` is the adapter's own handle; the core never opens it. */
+export interface VenueMarket {
+  ref: string;
+  /** YES price, 0..1. */
+  price: number;
+  secondsLeft: number;
+  resolved: boolean;
+  expired: boolean;
+  raw: unknown;
+}
+
+/** What buying `amountIn` of one side would do, before anything is signed. */
+export interface BuyQuote {
+  side: Side;
+  amountIn: number;
+  sharesOut: number;
+  /** Venue fee, in the quote currency. */
+  fee: number;
+  /** Price paid per share of the side bought, fee included. */
+  avgPrice: number;
+  /** YES price of the market right after this buy. */
+  priceAfter: number;
+  raw: unknown;
+}
+
+export interface Venue {
+  readonly id: string;
+  readonly name: string;
+  /** For prompts: "a prediction-market AMM on Solana". */
+  readonly description: string;
+  readonly network: string;
+  /** Display names of the quote currency and of the fee currency. */
+  readonly unit: string;
+  readonly nativeUnit: string;
+  readonly feeBps: number;
+  readonly marketNameMaxBytes: number;
+
+  /** Throws unless the adapter is pointed at the network it is allowed to sign on. */
+  assertNetwork(): Promise<void>;
+  balances(): Promise<{ address: string; native: number; quote: number }>;
+  readMarkets(refs: string[]): Promise<(VenueMarket | null)[]>;
+  quoteBuy(market: VenueMarket, side: Side, amount: number): BuyQuote;
+  /**
+   * Signs and sends; resolves with the transaction id once the buy is confirmed. The venue is told to accept no
+   * fewer shares than the larger of the slippage floor and `minSharesOut` (a hard floor from the caller's price
+   * limit). Throws without sending when the quote itself is already under `minSharesOut`.
+   */
+  buy(market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number): Promise<string>;
+  createMarket(a: { name: string; durationSecs: number; initialPriceBps: number; deposit: number }): Promise<{ ref: string; marketId: string; tx?: string }>;
+  addLiquidity(ref: string, amount: number): Promise<string>;
+  /** Fee money for a visitor wallet. Throws when the wallet already has some. */
+  fundVisitor(address: string, amount: number): Promise<string>;
+  /** Canonical form of an address; throws when it is not one. */
+  normalizeAddress(address: string): string;
+  isTxId(text: string): boolean;
+  /**
+   * Checks a trade someone else reports: the transaction exists on this venue's network, is confirmed, succeeded,
+   * was signed by `wallet` and touched the market `marketRef`. `ok: false` carries the reason. Throws when the
+   * network cannot be asked, so the caller never records what it could not check.
+   */
+  verifyTrade(a: { tx: string; wallet: string; marketRef: string }): Promise<{ ok: boolean; reason?: string; quoteSpent?: number }>;
+
+  txUrl(tx: string): string;
+  accountUrl(address: string): string;
+  marketUrl(m: { ref: string; marketId: string }): string;
+}
+
+// ── Market source: where outside prices, wallets and fills are read ─────────────────────────────
+
+/** What the desk keeps about the outside market a mirror follows. */
+export interface SourceMarketRef {
+  id: string; slug: string; eventSlug: string; question: string;
+  conditionId: string; yesTokenId: string; endDate: string; rule: string;
+}
+export interface SourceQuote extends SourceMarketRef { pYes: number; bestBid: number; bestAsk: number; volume24h: number }
+export interface SourceHolder { wallet: string; name: string; amount: number }
+export interface SourceTrade { wallet: string; side: "BUY" | "SELL"; outcome: "yes" | "no" | "other"; size: number; price: number; ts: number; tx: string; name: string }
+export interface PricePoint { t: number; p: number }
+
+export interface MarketSource {
+  readonly id: string;
+  readonly name: string;
+
+  market(id: string): Promise<SourceQuote>;
+  /** Open binary markets worth mirroring, most traded first. */
+  candidates(opts: { maxQuestionBytes: number }): Promise<SourceQuote[]>;
+  /** YES price about `hoursAgo` hours ago (`t` in seconds), or null when there is no history. */
+  priceAgo(ref: SourceMarketRef, hoursAgo: number): Promise<{ p: number; t: number } | null>;
+  /** YES price over about the last week, hourly, oldest first (`t` in milliseconds). */
+  history(ref: SourceMarketRef): Promise<PricePoint[]>;
+  topHolders(ref: SourceMarketRef, limit: number): Promise<SourceHolder[]>;
+  walletTrades(wallet: string, ref: SourceMarketRef, limit: number): Promise<SourceTrade[]>;
+  mostActiveBuyer(ref: SourceMarketRef, hours: number): Promise<{ wallet: string; name: string; usdc: number } | null>;
+
+  marketUrl(ref: SourceMarketRef): string;
+  walletUrl(wallet: string): string;
+  tradeUrl(tx: string): string;
+}
+
+// ── Judge (typed judgments) ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Narrow, typed decisions about untrusted text: pick one option, score on a rubric, or the probability that
+ * a statement is true. The answer is a number the code acts on, never prose. Risk never asks a judge.
+ */
+export type JudgeQuestion =
+  | { type: "choice"; instructions: string; criteria: Record<string, string> }
+  | { type: "score"; instructions: string; criteria: string[] }
+  | { type: "noul"; instructions: string };
+
+export type JudgeAnswer =
+  | { type: "choice"; choice: string; confidence: number; probabilities: Record<string, number> }
+  | { type: "score"; score: number; confidence: number; probabilities: number[] }
+  | { type: "noul"; noul: number };
+
+export interface JudgeResult { ok: boolean; answers: Record<string, JudgeAnswer>; model: string; error?: string }
+
+export interface Judge {
+  readonly id: string;
+  readonly name: string;
+  /** False when no key is configured: callers fall back to the model provider, then to rules. */
+  live(): boolean;
+  /** One request, many questions about the same state; questions are answered independently. */
+  ask(state: string | Record<string, unknown>, questions: Record<string, JudgeQuestion>): Promise<JudgeResult>;
+}
+
+// ── Model provider ──────────────────────────────────────────────────────────────────────────────
+
+export interface LlmResult<T> { ok: boolean; data: T | null; model: string; costUsd: number; error?: string }
+
+export interface LlmProvider {
+  readonly id: string;
+  readonly name: string;
+  /** False when no key is configured: roles then run on their rule-based fallbacks. */
+  live(): boolean;
+  /** One JSON-only completion. */
+  askJson<T>(model: string, system: string, user: string, maxTokens?: number): Promise<LlmResult<T>>;
+}
+
+// ── State store ─────────────────────────────────────────────────────────────────────────────────
+
+export interface StateStore {
+  readonly id: string;
+  /** True when every server instance sees the same data (needed on serverless hosts). */
+  readonly shared: boolean;
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+  /** A lease that expires by itself, so a crashed writer cannot hold the desk forever. `owner` is a random token for this acquisition. */
+  lock(key: string, ttlSec: number, owner: string): Promise<boolean>;
+  /** Releases the lease only if `owner` still holds it: a writer whose lease expired cannot drop the next writer's. */
+  unlock(key: string, owner: string): Promise<void>;
+  /** Local stores may also answer synchronously. */
+  getSync?(key: string): string | null;
+  setSync?(key: string, value: string): void;
+}
+
+// ── Anchor: where receipt roots are written so anyone can check them ────────────────────────────
+
+export interface Anchor {
+  readonly id: string;
+  readonly name: string;
+  readonly network: string;
+  /** Writes `text` somewhere public and append-only. Returns the transaction id. */
+  anchor(text: string): Promise<string>;
+  url(tx: string): string;
+}

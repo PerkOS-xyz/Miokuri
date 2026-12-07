@@ -1,0 +1,502 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Any, Counter, OUTCOME, Tape, ago, kindOf, pct, pts, short } from "./ui/kit";
+import { type History, LiveChart, type Tick } from "./ui/LiveChart";
+import { Pass } from "./ui/Pass";
+import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
+
+const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => <p className="text-sm text-mute">Loading the wallet…</p> });
+
+const AUTO_MIN = process.env.NEXT_PUBLIC_AUTO_TURN_MIN || "";
+const EVIDENCE = ["", "claim, no record", "backtest", "paper", "real money, per platform", "real money, on-chain"];
+const SLIP: Record<string, string> = { go: "var(--go)", hold: "var(--hold)", wash: "var(--wash)", dim: "var(--line)" };
+
+async function post(path: string, body?: unknown) {
+  let admin = "";
+  try { admin = localStorage.getItem("perkos-agent-admin") || ""; } catch { /* private mode */ }
+  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json", ...(admin ? { "x-admin-token": admin } : {}) }, body: JSON.stringify(body ?? {}) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || `request failed (${res.status})`);
+  return json;
+}
+
+export default function Page() {
+  const [s, setS] = useState<Any>(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [auto, setAuto] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [call, setCall] = useState({ url: "", text: "", marketPda: "" });
+  const [visitor, setVisitor] = useState(false);
+  const [owner, setOwner] = useState(false);
+  const [ownerBox, setOwnerBox] = useState(false);
+  const [ownerMsg, setOwnerMsg] = useState("");
+  const [marketIdx, setMarketIdx] = useState(0);
+  const [ticks, setTicks] = useState<Record<string, Tick[]>>({});
+  const [history, setHistory] = useState<Record<string, History>>({});
+  const [play, setPlay] = useState<{ id: string; live: boolean; key: number } | null>(null);
+  const busyRef = useRef(false);
+  const seen = useRef<Set<string> | null>(null);
+  const queue = useRef<{ id: string; live: boolean }[]>([]);
+  const playing = useRef(false);
+  const playKey = useRef(0);
+  const passRef = useRef<HTMLDivElement>(null);
+  const ids = useRef<string[]>([]);
+  const liveNow = useRef(false);
+  const idle = useRef({ i: 0, timer: 0 as unknown as ReturnType<typeof setTimeout> });
+
+  const next = useCallback(() => {
+    clearTimeout(idle.current.timer);
+    const n = queue.current.shift();
+    if (!n) { playing.current = false; liveNow.current = false; return; }
+    playing.current = true; liveNow.current = n.live; playKey.current += 1;
+    setPlay({ ...n, key: playKey.current });
+  }, []);
+  // When nothing new is happening, the desk keeps showing its work: it walks back through recent receipts, marked as replays.
+  const passDone = useCallback(() => {
+    playing.current = false; liveNow.current = false;
+    if (queue.current.length) { setTimeout(next, 900); return; }
+    clearTimeout(idle.current.timer);
+    idle.current.timer = setTimeout(() => {
+      const list = ids.current.slice(0, 8);
+      if (playing.current || queue.current.length || list.length < 2 || document.hidden) return;
+      idle.current.i = (idle.current.i + 1) % list.length;
+      queue.current.push({ id: list[idle.current.i], live: false });
+      next();
+    }, 7000);
+  }, [next]);
+  const replay = useCallback((id: string) => {
+    clearTimeout(idle.current.timer);
+    queue.current = []; playing.current = true; liveNow.current = false; playKey.current += 1;
+    setPlay({ id, live: false, key: playKey.current });
+    passRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
+  const pick = useCallback((id: string) => {
+    setOpen(id); setFlash(id);
+    setTimeout(() => document.getElementById(`slip-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+    setTimeout(() => setFlash(null), 1800);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/state", { cache: "no-store" });
+      const json = await res.json();
+      if (json.error) { setErr(json.error); return; }
+      setS(json);
+      const t = Date.now();
+      setTicks((prev) => {
+        const out = { ...prev };
+        for (const m of json.markets) out[m.pda] = [...(prev[m.pda] ?? []), { t, venue: m.pAmm, source: m.pSource }].slice(-600);
+        return out;
+      });
+      const now: string[] = json.receipts.map((r: Any) => r.id);
+      ids.current = now;
+      if (!seen.current) {
+        seen.current = new Set(now);
+        if (now[0]) queue.current.push({ id: now[0], live: false });
+      } else {
+        const fresh = now.filter((x) => !seen.current!.has(x)).reverse();
+        if (fresh.length) {
+          queue.current = queue.current.filter((q) => q.live); // a fresh decision goes ahead of any replay
+          for (const id of fresh) { seen.current.add(id); queue.current.push({ id, live: true }); }
+          if (queue.current.length > 5) queue.current = queue.current.slice(-5);
+          idle.current.i = 0;
+          if (!liveNow.current) playing.current = false;
+        }
+      }
+      if (!playing.current && queue.current.length) next();
+    } catch (e) { setErr((e as Error).message); }
+  }, [next]);
+
+  const act = useCallback(async (label: string, fn: () => Promise<unknown>) => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(label); setErr("");
+    try { await fn(); } catch (e) { setErr((e as Error).message); }
+    busyRef.current = false; setBusy("");
+    await refresh();
+  }, [refresh]);
+
+  const unlock = async (token: string) => {
+    const res = await fetch("/api/owner", { method: "POST", headers: { "x-admin-token": token } }).then((r) => r.json()).catch(() => ({ ok: false }));
+    if (!res.ok) { setOwnerMsg("That key does not match."); return; }
+    try { localStorage.setItem("perkos-agent-admin", token); } catch { /* private mode */ }
+    setOwner(true); setOwnerBox(false); setOwnerMsg("");
+  };
+
+  useEffect(() => { const first = setTimeout(refresh, 0); const t = setInterval(refresh, 6000); return () => { clearTimeout(first); clearInterval(t); }; }, [refresh]);
+  useEffect(() => { const t = setTimeout(() => {
+    try {
+      if (localStorage.getItem("perkos-agent-admin")) setOwner(true);
+      if (localStorage.getItem("perkos-agent-visitor-on")) setVisitor(true);
+    } catch { /* private mode */ }
+  }, 0); return () => clearTimeout(t); }, []);
+  useEffect(() => {
+    if (!auto) return;
+    const t = setInterval(() => act("turn", () => post("/api/turn")), 45_000);
+    return () => clearInterval(t);
+  }, [auto, act]);
+
+  const pda: string = s?.markets?.[Math.min(marketIdx, Math.max((s?.markets?.length ?? 1) - 1, 0))]?.pda ?? "";
+  const turn: number = s?.turn ?? 0;
+  useEffect(() => {
+    if (!pda) return;
+    let off = false;
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/history?market=${pda}`, { cache: "no-store" });
+        if (!res.ok || !(res.headers.get("content-type") || "").includes("json")) return;
+        const json = await res.json();
+        if (!off && json && !json.error) setHistory((h) => ({ ...h, [pda]: json }));
+      } catch { /* the chart falls back to what the receipts recorded */ }
+    };
+    const first = setTimeout(load, 0);
+    const t = setInterval(load, 45_000);
+    return () => { off = true; clearTimeout(first); clearInterval(t); };
+  }, [pda, turn]);
+
+  if (!s) return (
+    <main className="grid min-h-screen place-items-center px-5 text-mute">
+      <div className="text-center">
+        <div className="seal mx-auto grid h-16 w-16 place-items-center font-display text-4xl">見</div>
+        <p className="mt-5 text-sm">{err ? `Could not load the desk: ${err}` : "Waking the desk…"}</p>
+      </div>
+    </main>
+  );
+
+  const noSol = s.wallet.sol < 0.01;
+  const hasMarkets = s.markets.length > 0;
+  const canAdmin = s.adminOpen || owner;
+  const m = hasMarkets ? s.markets[Math.min(marketIdx, s.markets.length - 1)] : null;
+  const venueName: string = m?.venueName ?? s.venue?.name ?? "pm-AMM";
+  const sourceName: string = m?.sourceName ?? s.source?.name ?? "Polymarket";
+  const gap = m && m.pSource != null && m.pAmm != null ? m.pSource - m.pAmm : null;
+  const playReceipt = play ? s.receipts.find((r: Any) => r.id === play.id) ?? null : null;
+  const working = busy === "turn" || busy === "call";
+
+  return (
+    <>
+      <Tape receipts={s.receipts} onPick={pick} />
+      <main className="mx-auto max-w-[1280px] px-5 pb-24 pt-6">
+        {/* Identity */}
+        <header className="flex flex-wrap items-center gap-4">
+          <div className="relative h-16 w-16 shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/miokuri-avatar-256.webp" alt={`${s.brand.name}, the agent`} width={64} height={64} className="h-16 w-16 rounded-2xl border border-line object-cover" />
+            <div className="seal absolute -bottom-1.5 -right-1.5 grid h-6 w-6 place-items-center font-display text-[13px]" title={s.brand.kanji}>{s.brand.seal}</div>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-[22px] leading-tight tracking-wide sm:text-[28px] sm:leading-none">{s.brand.name} <span className="text-mute">· {s.brand.descriptor}</span></h1>
+            <p className="mt-1.5 text-[13px] text-mute"><i className="perkos-mark mr-1.5 h-[13px] align-[-2px]" aria-hidden /> {s.brand.builtBy} · <span className="text-paper">Solana devnet</span> · <span className="font-display">{s.brand.kanji}</span> {s.brand.meaning}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <a className="num rounded-xl border border-line px-3 py-2 text-xs text-mute hover:text-paper" href={s.wallet.explorer} target="_blank" rel="noreferrer" title="Agent wallet on Solscan (devnet)">
+              <span className="live-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-go align-middle" />{short(s.wallet.address)} · {s.wallet.usdc.toFixed(0)} mUSDC · {s.wallet.sol.toFixed(3)} SOL
+            </a>
+            {(canAdmin || s.killSwitch) && <button disabled={!canAdmin} onClick={() => act("kill", () => post("/api/kill", { on: !s.killSwitch }))}
+              className={`rounded-xl border px-3 py-2 text-xs ${s.killSwitch ? "border-alert bg-alert text-white" : "border-line text-mute hover:text-paper"}`}>
+              {s.killSwitch ? "Kill switch ON" : "Kill switch"}
+            </button>}
+          </div>
+        </header>
+
+        {/* What it is, and the number that says it */}
+        <section className="mt-10 grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+          <div>
+            <p className="font-display text-[30px] leading-[1.22] sm:text-[42px]">It tells you when <em className="text-sol not-italic">not</em> to copy a signal, and proves it.</p>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-mute">{s.brand.tagline} Each one is hashed and written to Solana devnet, so a no is as verifiable as a trade.</p>
+          </div>
+          <div className="lg:justify-self-end">
+            <p className="font-display text-[22px] leading-none text-mute">
+              <span className="text-sol text-[64px] leading-none"><Counter value={s.totals.refused} /></span> of <span className="text-paper"><Counter value={s.totals.receipts} /></span> signals let go
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-x-7 gap-y-3 sm:grid-cols-4">
+              <Stat k="Copied on-chain" v={<Counter value={s.totals.copied} />} />
+              <Stat k="Deployed" v={<><Counter value={s.totals.spentUsdc} decimals={2} /> <span className="text-[11px] text-dim">mUSDC</span></>} />
+              <Stat k="Visitor trades" v={<Counter value={s.totals.visitorTrades} />} />
+              <Stat k="Inference cost" v={<Counter value={s.totals.inferenceUsd} decimals={4} prefix="$" />} />
+            </div>
+          </div>
+        </section>
+
+        {(err || s.warnings.length > 0 || noSol || !s.llmLive || s.readOnly) && (
+          <section className="mt-6 space-y-2 text-[13px]">
+            {err && <p className="rounded-xl border border-alert/50 bg-alert/10 px-4 py-2.5 text-paper">{err}</p>}
+            {s.readOnly && <p className="rounded-xl border border-accent/50 bg-accent/10 px-4 py-2.5 text-paper">This deployment is showing the desk&apos;s recorded history. Live turns and visitor trades open once its shared store is connected.</p>}
+            {noSol && <p className="rounded-xl border border-accent/50 bg-accent/10 px-4 py-2.5 text-paper">The agent wallet has no devnet SOL for fees. Send a little devnet SOL to <span className="num">{s.wallet.address}</span>, then run a turn.</p>}
+            {!s.llmLive && <p className="rounded-xl border border-line px-4 py-2.5 text-mute">No model key is set: Scout, Strategist, Trader and Auditor are running on their rule-based fallbacks. Risk never uses a model.</p>}
+            {s.warnings.map((w: string) => <p key={w} className="rounded-xl border border-line px-4 py-2.5 text-mute">{w}</p>)}
+          </section>
+        )}
+
+        {/* Live: the market on the left, the desk deciding on the right */}
+        <section className="mt-8 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <div className="panel min-w-0 px-4 py-4 sm:px-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[10.5px] uppercase tracking-[0.14em] text-dim"><span className="live-dot h-1.5 w-1.5 rounded-full bg-go" />Mirror market · live</div>
+                {m ? <h2 className="mt-1.5 font-display text-[21px] leading-snug">{m.name}</h2> : <h2 className="mt-1.5 font-display text-[21px]">No mirror market yet</h2>}
+              </div>
+              <div className="flex items-center gap-2">
+                {s.markets.length > 1 && (
+                  <select value={marketIdx} onChange={(e) => setMarketIdx(Number(e.target.value))} className="rounded-lg border border-line bg-ink-3 px-2 py-1.5 text-xs">
+                    {s.markets.map((x: Any, i: number) => <option key={x.pda} value={i}>{x.name.slice(0, 48)}</option>)}
+                  </select>
+                )}
+                {canAdmin && <button disabled={!!busy || noSol} onClick={() => act("mirror", () => post("/api/mirror"))} className="rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper">{busy === "mirror" ? "Opening…" : "Open a mirror"}</button>}
+              </div>
+            </div>
+            {m ? (
+              <>
+                <div className="mt-4 grid grid-cols-3 gap-3 border-y border-line py-3">
+                  <Big k={venueName} v={m.pAmm} tone="text-go" />
+                  <Big k={sourceName} v={m.pSource} tone="text-src" />
+                  <div><div className="label">Gap to close</div><div className="num mt-1 text-[26px] leading-none">{gap == null ? "—" : <Counter value={gap * 100} decimals={1} prefix={gap > 0 ? "+" : ""} suffix=" pts" />}</div></div>
+                </div>
+                <div className="mt-3">
+                  <LiveChart key={m.pda} market={m} receipts={s.receipts} history={history[m.pda] ?? null} ticks={ticks[m.pda] ?? []} venueName={venueName} sourceName={sourceName} picked={open} onPick={pick} />
+                </div>
+                <p className="mt-3 text-[11.5px] leading-relaxed text-dim">A {sourceName} question, re-opened on {venueName} at {(m.initialPriceBps / 100).toFixed(1)}%: {m.openedAt.note}. The gap is real drift. Resolution is manual by the agent, following the source&apos;s rule.</p>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                  <a className="link" href={m.venueUrl ?? m.ammUrl} target="_blank" rel="noreferrer">Trade on {venueName}</a>
+                  <a className="link" href={m.sourceUrl ?? m.polymarketUrl} target="_blank" rel="noreferrer">{sourceName} source</a>
+                  <a className="link" href={m.explorer} target="_blank" rel="noreferrer">Solscan</a>
+                </div>
+              </>
+            ) : <p className="mt-4 text-sm text-mute">Opening one picks a liquid question from the source and seeds it with {s.rails.mirrorDepositUsdc} mUSDC.</p>}
+          </div>
+
+          <div ref={passRef} className="panel min-w-0 px-4 py-4 sm:px-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-[10.5px] uppercase tracking-[0.14em] text-dim">The desk · five seats</div>
+                <h2 className="mt-1.5 font-display text-[21px] leading-snug">One signal, seat by seat</h2>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-1.5 text-[11px] text-mute"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="accent-[var(--go)]" />every 45s</label>
+                <button disabled={!!busy || !hasMarkets} onClick={() => act("turn", () => post("/api/turn"))}
+                  className="btn-sol rounded-xl px-4 py-2 text-sm font-semibold">{busy === "turn" ? "Working…" : `Run turn ${s.turn + 1}`}</button>
+              </div>
+            </div>
+            <p className="mt-1 text-xs text-mute">Each seat has its own model, context and permissions. Only the Trader can spend.{AUTO_MIN ? ` The desk runs a turn on its own every ${AUTO_MIN} minutes.` : ""}</p>
+            <div className="mt-3">
+              <Pass key={play?.key ?? 0} fleet={s.fleet} receipt={working && !play?.live ? null : playReceipt} live={!!play?.live} working={working} seal={s.brand.seal} sources={s.sources} onDone={passDone} />
+            </div>
+          </div>
+        </section>
+
+        {/* The crew: one face per seat, Miokuri in the middle */}
+        <section className="panel mt-4 overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/miokuri-crew-1200.webp" alt="The Miokuri crew: Scout with a spyglass, Strategist with a go board, Miokuri, Trader with the key card, Auditor with ledger and stamp, and Risk, a stone komainu at five gate posts" width={1200} height={800} loading="lazy" className="block aspect-[3/2] max-h-[460px] w-full object-cover object-[50%_25%]" />
+          <div className="grid grid-cols-3 gap-x-4 gap-y-1.5 px-4 py-3 text-[11.5px] text-mute sm:grid-cols-6 sm:px-5">
+            {[["Scout", "reads the sources", "#03E1FF"], ["Strategist", "sets who to follow", "#9945FF"], [s.brand.name, "the desk itself", "#9945FF"], ["Trader", "only one who spends", "#14F195"], ["Auditor", "stamps every receipt", "#DC1FFF"], ["Risk", "five gates, no model", "#a8a29e"]].map(([n, j, c]) => (
+              <div key={n}><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: c }} /><span className="text-paper">{n}</span> · {j}</div>
+            ))}
+          </div>
+        </section>
+
+        {s.receipts.length > 0 && (
+          <section className="panel mt-4 px-4 py-4 sm:px-5">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-lg">Where signals stop</h2>
+              <span className="text-[11px] text-dim">last {s.receipts.length} decisions on record · every gate is fixed code, not a model</span>
+            </div>
+            <Funnel receipts={s.receipts} />
+          </section>
+        )}
+
+        <div className="mt-8 grid gap-6 lg:grid-cols-[0.95fr_1.25fr]">
+          <div className="min-w-0 space-y-5">
+            {hasMarkets && (
+              <section className="panel px-4 py-4 sm:px-5">
+                <h2 className="font-display text-lg">Trade next to the agent</h2>
+                <p className="mt-1 text-[13px] text-mute">One tap creates a devnet wallet in your browser, funded with test mUSDC. Before you buy, you see whether the trade still clears its costs.</p>
+                <div className="mt-3">
+                  {visitor ? <Visitor markets={s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }))} onTrade={refresh} />
+                    : <button onClick={() => { try { localStorage.setItem("perkos-agent-visitor-on", "1"); } catch { /* private mode */ } setVisitor(true); }} className="rounded-lg border border-paper/60 px-3 py-2 text-sm hover:bg-paper hover:text-ink">Create my devnet wallet</button>}
+                </div>
+              </section>
+            )}
+
+            {hasMarkets && (
+              <section className="panel px-4 py-4 sm:px-5">
+                <h2 className="font-display text-lg">Should I copy this call?</h2>
+                <p className="mt-1 text-[13px] text-mute">Paste a post from X. The Scout structures it, Risk prices the copy, and you get a receipt either way.</p>
+                <select value={call.marketPda || s.markets[0].pda} onChange={(e) => setCall({ ...call, marketPda: e.target.value })} className="mt-3 w-full rounded-lg border border-line bg-ink-3 px-3 py-2 text-sm">
+                  {s.markets.map((x: Any) => <option key={x.pda} value={x.pda}>{x.name}</option>)}
+                </select>
+                <input value={call.url} onChange={(e) => setCall({ ...call, url: e.target.value })} placeholder="https://x.com/handle/status/…" className="mt-2 w-full rounded-lg border border-line bg-ink-3 px-3 py-2 text-sm placeholder:text-dim" />
+                <textarea value={call.text} onChange={(e) => setCall({ ...call, text: e.target.value })} rows={3} placeholder="Text of the post" className="mt-2 w-full rounded-lg border border-line bg-ink-3 px-3 py-2 text-sm placeholder:text-dim" />
+                <button disabled={!!busy || call.text.trim().length < 8} onClick={() => act("call", async () => { await post("/api/call", { ...call, marketPda: call.marketPda || s.markets[0].pda }); setCall({ url: "", text: "", marketPda: call.marketPda }); await post("/api/turn"); })}
+                  className="mt-2 rounded-lg border border-paper/60 px-3 py-2 text-sm hover:bg-paper hover:text-ink">{busy === "call" ? "Desk is working…" : "Send to the desk"}</button>
+              </section>
+            )}
+
+            <section className="panel px-4 py-4 sm:px-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-lg">Strategy {s.strategy ? `v${s.strategy.version}` : ""}</h2>
+                <span className="label">written by the Strategist</span>
+              </div>
+              {s.strategy ? (
+                <>
+                  <p className="mt-2 text-[13.5px] leading-relaxed text-paper/90">{s.strategy.thesis}</p>
+                  <div className="num mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-mute">
+                    <span>net edge ≥ {(s.strategy.minEdgeBps / 100).toFixed(1)} pts</span><span>{s.strategy.kellyFraction.toFixed(2)}× Kelly</span>
+                    <span>max {s.rails.maxTradeUsdc} mUSDC / trade</span><span>max {s.rails.maxDailySpendUsdc} / day</span>
+                  </div>
+                  <p className="mt-2 text-[11.5px] text-dim">
+                    Pasted calls are judged by {s.judge?.live ? <span className="text-paper">{s.judge.name}</span> : "rules (no judge key set)"}: a side needs 80% probability before it can become a trade.
+                  </p>
+                </>
+              ) : <p className="mt-2 text-sm text-mute">The Strategist writes the first version on the next turn.</p>}
+            </section>
+
+            <Learned learning={s.learning} />
+
+            <section>
+              <h2 className="font-display text-xl">Sources</h2>
+              <p className="mt-1 text-[13px] text-mute">Scored only on signals captured after the agent started following them.</p>
+              <div className="mt-3 space-y-2">
+                {s.sources.length === 0 && <div className="panel px-4 py-4 text-sm text-mute">Sources appear when a mirror market opens.</div>}
+                {s.sources.map((x: Any) => (
+                  <div key={x.id} className="panel px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <a className="link text-sm" href={x.url || undefined} target="_blank" rel="noreferrer">{x.label}</a>
+                      <div className="flex shrink-0 gap-1.5 text-[10px] uppercase tracking-wider">
+                        {x.promo && <span className="rounded border border-alert/60 px-1.5 py-0.5 text-alert">promo</span>}
+                        <span className={`rounded border px-1.5 py-0.5 ${x.mode === "execute" ? "border-go/50 text-go" : x.mode === "paper" ? "border-hold/50 text-hold" : "border-line text-dim"}`}>{x.mode}</span>
+                      </div>
+                    </div>
+                    <p className="mt-1 text-[11.5px] text-dim">Evidence {x.evidence}/5 · {EVIDENCE[x.evidence]}{x.why ? ` · ${x.why}` : ""}</p>
+                    {x.minEdgeBps != null && x.mode !== "ignore" && (
+                      <p className="num mt-1 text-[11.5px] text-mute">
+                        Runs with net edge ≥ {(x.minEdgeBps / 100).toFixed(2)} pts · size {Number(x.weight ?? 1).toFixed(2)}×
+                        {x.learned && <span className="ml-1.5 rounded border border-hold/50 px-1 text-[10px] uppercase tracking-wider text-hold">learned {x.learned.lessonId}</span>}
+                      </p>
+                    )}
+                    <div className="num mt-2 grid grid-cols-4 gap-2 text-xs">
+                      <div><div className="label">Signals</div>{x.score.signals}</div>
+                      <div><div className="label">Let go</div>{x.score.refused}</div>
+                      <div><div className="label">Source PnL</div>{x.score.sourcePnl.toFixed(2)}</div>
+                      <div><div className="label">Copied PnL</div>{x.score.copyPnl.toFixed(2)}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {s.sources.length > 0 && <p className="mt-2 text-[11px] leading-relaxed text-dim">PnL in mUSDC, marked at the current source price, unrealised. “Source” is the same stake at the source’s own price; “Copied” is what the agent actually got. The difference is the cost of copying.</p>}
+            </section>
+          </div>
+
+          {/* The ledger */}
+          <div className="min-w-0">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display text-xl">Decision receipts</h2>
+                <p className="mt-1 text-[13px] text-mute">One per signal, copied or let go. The root is a SHA-256 of the full decision, written to devnet.</p>
+              </div>
+              <span className="num shrink-0 text-xs text-dim">{s.totals.receipts} on record</span>
+            </div>
+            <div className="mt-3 space-y-2.5">
+              {s.receipts.length === 0 && <div className="panel px-4 py-8 text-sm text-mute">No decisions yet. Run a turn and the first receipts land here.</div>}
+              {s.receipts.map((r: Any) => {
+                const c = r.risk.costs; const isOpen = open === r.id; const o = OUTCOME[r.outcome] ?? OUTCOME.FAILED;
+                const hs = hindsight(r, s.markets.find((x: Any) => x.pda === r.signal.marketPda)?.pSource);
+                return (
+                  <article key={r.id} id={`slip-${r.id}`} className={`panel slip rise overflow-hidden ${flash === r.id ? "slip-flash" : ""}`} style={{ ["--slip" as string]: SLIP[o.tone] }}>
+                    <button onClick={() => setOpen(isOpen ? null : r.id)} className="block w-full px-5 py-3.5 text-left">
+                      <div className="flex items-center gap-2.5">
+                        <span className={`rounded-md border px-2 py-0.5 text-[10.5px] font-medium uppercase tracking-wider ${o.text} ${o.border}`}>{o.name}</span>
+                        <span className="text-xs text-mute">{kindOf(r.signal.sourceType)}</span>
+                        {r.signal.promo && <span className="rounded border border-alert/60 px-1.5 text-[10px] uppercase text-alert">promo</span>}
+                        <span className="num ml-auto text-[11px] text-dim">{r.id} · {ago(r.ts)}</span>
+                      </div>
+                      <p className="mt-2 text-[14.5px] leading-snug">{r.headline}</p>
+                      <p className="mt-1 text-xs text-mute">{r.signal.claim}</p>
+                      <div className="num mt-3 flex h-6 items-stretch overflow-hidden rounded-md border border-line text-[10.5px]">
+                        <Bar w={Math.max(c.gapGross, 0)} tone="bg-paper/85 text-ink" label={`gap ${pts(c.gapGross)}`} />
+                        <Bar w={c.totalCost} tone="cost-hatch text-paper" label={`cost ${pts(c.totalCost)}`} />
+                      </div>
+                    </button>
+                    {isOpen && (
+                      <div className="border-t border-line px-5 py-4 text-[13px]">
+                        <p className="leading-relaxed text-paper/90">{r.note}</p>
+                        {hs != null && (
+                          <p className="mt-2 rounded-lg border border-line px-3 py-2 text-xs text-mute">
+                            <span className="text-paper">Was letting go right?</span> Copying it would be worth <span className={`num ${hs > 0 ? "text-src" : "text-go"}`}>{hs > 0 ? "+" : ""}{(hs * 100).toFixed(1)} pts</span> per share today, after the costs quoted then.
+                            {hs > 0 ? " So far this one would have paid. It stays on the record." : " So far, letting it go was the better call."} <span className="text-dim">Unrealised, at the source&apos;s price now.</span>
+                          </p>
+                        )}
+                        <div className="num mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-mute sm:grid-cols-3">
+                          <span>fee {pts(c.fee)}</span><span>price impact {pts(c.priceImpact)}</span><span>slippage buffer {pts(c.slippageBuffer)}</span>
+                          <span>latency {pts(c.latencyPenalty)}</span><span>inference {pts(c.inference)}</span><span className="text-paper">net edge {pts(c.edgeNet)}</span>
+                        </div>
+                        <ul className="mt-4 space-y-1.5">
+                          {r.risk.gates.map((g: Any) => (
+                            <li key={g.id} className="flex gap-2.5">
+                              <span className={`num mt-0.5 w-10 shrink-0 text-[10.5px] uppercase ${g.pass ? "text-go" : "text-wash"}`}>{g.pass ? "pass" : "stop"}</span>
+                              <span><span className="text-paper">{g.label}.</span> <span className="text-mute">{g.detail}</span></span>
+                            </li>
+                          ))}
+                        </ul>
+                        {r.order && <p className="mt-4 text-mute"><span className="text-paper">Trader:</span> {r.order.action} {r.order.amountUsdc} mUSDC, {r.order.slippageBps} bps. {r.order.rationale}{r.order.clamped.length ? ` Clamped by the rails: ${r.order.clamped.join("; ")}.` : ""}</p>}
+                        {r.execution && !r.execution.error && <p className="num mt-2 text-xs text-mute">{r.execution.mode === "paper" ? "SIMULATED fill" : "fill"}: {r.execution.sharesOut.toFixed(2)} {r.signal.side.toUpperCase()} @ {(r.execution.avgPrice * 100).toFixed(1)}c · market {pct(r.execution.pBefore)} → {pct(r.execution.pAfter)}</p>}
+                        <div className="num mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-dim">
+                          <button onClick={() => replay(r.id)} className="rounded-md border border-line px-2 py-1 text-paper hover:border-paper">▶ Replay on the desk</button>
+                          <span title={r.root}>root {r.root.slice(0, 16)}…</span>
+                          {r.txUrl && <a className="link" href={r.txUrl} target="_blank" rel="noreferrer">swap tx</a>}
+                          {r.anchorUrl ? <a className="link" href={r.anchorUrl} target="_blank" rel="noreferrer">on-chain anchor</a> : <span>not anchored{r.anchor?.error ? `: ${r.anchor.error}` : ""}</span>}
+                          <a className="link" href={r.signal.evidenceUrl || undefined} target="_blank" rel="noreferrer">source evidence</a>
+                          <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} />
+                          <a className="link" href={`/api/receipt/${r.id}`} target="_blank" rel="noreferrer">raw bytes</a>
+                          <span>inference ${r.inferenceUsd.toFixed(5)}</span>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+
+            <h2 className="mt-9 font-display text-xl">Desk log</h2>
+            <div className="panel mt-3 max-h-72 overflow-auto px-4 py-3 text-xs">
+              {s.events.length === 0 && <p className="text-mute">Quiet.</p>}
+              {s.events.map((e: Any, i: number) => (
+                <p key={i} className="flex gap-3 py-0.5"><span className="num w-14 shrink-0 text-dim">{new Date(e.ts).toLocaleTimeString([], { hour12: false })}</span><span className="w-16 shrink-0 uppercase tracking-wider text-dim">{e.role}</span><span className="text-mute">{e.text}</span></p>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <footer className="mt-14 border-t border-line pt-5 text-[11.5px] leading-relaxed text-dim">
+          Devnet only: test tokens with no value. Not financial advice and no promise of returns. {s.brand.name} · {s.brand.descriptor}. {s.brand.builtBy}.
+          {!s.adminOpen && !owner && (
+            <span className="ml-2">
+              {ownerBox ? (
+                <form className="mt-2 flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get("k"); if (v) unlock(String(v)); }}>
+                  <input name="k" type="password" autoComplete="off" placeholder="Owner key" className="rounded-lg border border-line bg-transparent px-2 py-1 text-[11.5px] text-paper outline-none" />
+                  <button className="rounded-lg border border-line px-2 py-1 text-mute hover:text-paper">Unlock</button>
+                  {ownerMsg && <span className="text-alert">{ownerMsg}</span>}
+                </form>
+              ) : <button onClick={() => setOwnerBox(true)} className="underline decoration-dotted hover:text-mute">Owner</button>}
+            </span>
+          )}
+        </footer>
+      </main>
+    </>
+  );
+}
+
+function Stat({ k, v }: { k: string; v: React.ReactNode }) {
+  return <div><div className="label">{k}</div><div className="num mt-1 text-lg">{v}</div></div>;
+}
+
+function Big({ k, v, tone = "" }: { k: string; v: number | null; tone?: string }) {
+  return <div><div className="label">{k}</div><div className={`num mt-1 text-[26px] leading-none ${tone}`}>{v == null ? "—" : <Counter value={v * 100} decimals={1} suffix="%" />}</div></div>;
+}
+
+function Bar({ w, tone, label }: { w: number; tone: string; label: string }) {
+  return <span className={`grid min-w-[84px] place-items-center whitespace-nowrap px-2 ${tone}`} style={{ flexGrow: Math.max(w, 0.004) * 1000, flexBasis: 0 }}>{label}</span>;
+}

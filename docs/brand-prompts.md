@@ -1,0 +1,21 @@
+# Miokuri: image prompts for ChatGPT
+
+Attach both references first: `~/development/miokuri-refs/1-perkos-logo.png` and `2-nayori-style-ref.png`.
+
+## 1. Main avatar (1:1)
+
+Using the two attached images as references: create the main avatar for 'Miokuri', an autonomous AI trading agent. Style: Gen Z Japanese/Korean illustration, clean anime-influenced character art with the same family resemblance and rendering style as the second reference image (Nayori), but a distinct character. Square 1:1, head and shoulders, three-quarter view, calm confident expression, sharp observant eyes. Outfit: a modern techwear bomber jacket. On the chest of the jacket, the PerkOS logo from the first reference (two shapes that form a stylized 'P') printed in a Solana gradient from purple #9945FF to green #14F195 — keep the logo shape faithful. A single small red hanko-style seal with the kanji 見 on the sleeve, only once. NO headphones, no big headphones, no earphones. Accents only in Solana colors: purple #9945FF, green #14F195, blue #03E1FF, magenta #DC1FFF. Flat solid deep Solana purple background, no scenery, no text, no watermark, no extra letters or logos.
+
+## 2. Crew sheet (3:2), in the same chat after image 1
+
+Now, same character and same art style, create a 3:2 landscape team lineup ('crew sheet') of the Miokuri desk. Miokuri stands in the center (same design: PerkOS P logo on the chest in Solana gradient, 見 seal on the sleeve once, NO headphones). Around Miokuri, four teammates wearing the SAME jacket design, each with one accent color and one prop: Scout — holds a spyglass, accent cyan #03E1FF; Strategist — holds a small go board, accent purple #9945FF; Trader — the only one holding a glowing key card, accent green #14F195; Auditor — holds a ledger book and a hanko stamp, accent magenta #DC1FFF. Plus Risk, which is NOT a person: a stone komainu guardian statue sitting by five small gate posts, at one side. All characters clearly separated with space between them so each can be cropped individually, full figures or 3/4 figures, consistent scale. Flat solid deep Solana purple background, no text, no labels, no kanji other than the one 見 seal on Miokuri's sleeve, no watermark.
+
+## 3. Diverse crew (this replaced prompt 2, which made everyone look alike)
+
+Great start, but the crew looks too similar: same age, same body type, same outfit, same pose. Redo the 3:2 crew sheet with real diversity of ages, styles and genders, so each one reads instantly as a different person. Keep Miokuri in the center exactly as in the final avatar (same face and hair, black techwear jacket, PerkOS P logo on the chest in Solana gradient, 見 seal once on the sleeve, NO headphones). Shared crew element: every member has the PerkOS P logo somewhere (patch, pin or print) and their one Solana accent color; otherwise their clothes differ. Scout (cyan #03E1FF): a teenage girl, small and energetic, oversized windbreaker and cargo shorts, high-top sneakers, holding a spyglass, mid-stride. Strategist (purple #9945FF): seated on a stool with a go board on his lap. Trader (green #14F195): a woman in her 30s, sharp short bob, tailored modern blazer over a tech vest, the only one holding a glowing key card, confident stance. Auditor (magenta #DC1FFF): a broad-shouldered man in his 40s with a shaved head, utility workwear and apron, ledger book under one arm and a hanko stamp in hand, serious expression. Risk: NOT a person, a stone komainu guardian statue by five small gate posts at one side. Vary heights, body types, skin tones, hairstyles and poses. All clearly separated with space between them so each can be cropped individually, consistent scale. Same art style as this chat. Flat solid deep Solana purple background, no text, no labels, no kanji except the one 見 seal on Miokuri's sleeve, no watermark.
+
+Follow-up edit (the Strategist came out too old): Make him a man in his early 40s: dark hair with only a few grey streaks at the temples, short neat beard (dark, not white), no wrinkles, still wearing the round glasses and the grey hoodie, same seated pose with the go board on his lap. Everyone else unchanged.
+
+## Save as
+
+`~/Downloads/miokuri-avatar.png` and `~/Downloads/miokuri-crew.png` (any name in Downloads works; Claude picks up the newest two).

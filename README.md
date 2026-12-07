@@ -1,0 +1,104 @@
+# Miokuri — The Solana Trading Agent
+
+Built by PerkOS. Solana devnet, on the pm-AMM (Paradigm) prediction-market program.
+
+An autonomous agent that copies outside signals into pm-AMM **only when copying still pays after
+costs**, and writes a verifiable receipt for every decision, including the ones it refuses.
+
+Live on devnet: https://miokuri-sooty.vercel.app. A turn runs on its own every 5 minutes.
+
+![The Miokuri crew](public/brand/miokuri-crew-1200.webp)
+
+## How a turn works
+
+| Role | Job | Model | Can spend |
+|---|---|---|---|
+| Scout | Turns outside sources into structured signals: a Polymarket price, a followed wallet's fills, a call pasted from X | regular | no |
+| Strategist | Decides which sources to follow, the net edge required and the Kelly fraction | regular | no |
+| Risk | Five deterministic gates: freshness, edge net of copy cost, fractional Kelly, exposure caps, mandate | none | no |
+| Trader | Executes the strategy inside the mandate Risk issued; its answer is clamped before signing | uncensored | **yes, only role** |
+| Auditor | Checks the fill against the mandate, writes the receipt, anchors its SHA-256 root on-chain (Memo) | regular | no |
+
+`net edge = |p_source − p_pmAMM| − fee − price impact − slippage buffer − latency penalty − inference cost`
+
+Mirror markets are Polymarket questions re-opened on pm-AMM at the price Polymarket showed about
+24 hours earlier, so the gap the agent trades is real drift, not a staged number.
+
+## Architecture
+
+The core never imports a vendor SDK, a vendor URL or a vendor name. Everything outside the desk
+plugs in behind a port (`lib/ports.ts`) and is chosen in one place (`lib/wiring.ts`).
+
+| Port | What it is | Adapter today | Swap by |
+|---|---|---|---|
+| `Venue` | where the desk trades: balances, markets, quotes, buys, market creation | `lib/venues/pmamm.ts` (pm-AMM, Solana devnet) | `VENUE` |
+| `MarketSource` | outside prices, price history, holders, wallet fills | `lib/sources/polymarket.ts` | `SOURCE` |
+| `LlmProvider` | one JSON completion per role | `lib/llm/openai-compatible.ts` (OpenRouter by default) | `LLM`, `LLM_BASE_URL` |
+| `StateStore` | the desk's state document and its writer lease | `lib/stores/{file,redis,postgres}.ts` | `STORE` |
+| `Anchor` | where receipt roots are written | `lib/anchors/solana-memo.ts` | `ANCHOR` |
+| `Judge` | typed judgments with probabilities (side, on topic, promotional) for calls pasted from X | `lib/judges/typesafe.ts` (TypeSafe Jev) | `JUDGE` |
+
+Core (ports and types only): `lib/agents/*` (the five roles; Risk is a pure function over a
+`MarketView`), `lib/desk.ts` (the turn), `lib/receipt.ts` (canonical JSON and hashing),
+`lib/store.ts` (state, hydration, locking), `lib/history.ts` (chart series), `lib/http.ts`.
+
+To add a provider: implement the port in a new file, add one line to the table in
+`lib/wiring.ts`, set the variable. Names shown in logs, receipts and `/api/state` come from the
+adapter (`name`, `unit`, `network`), not from the core.
+
+Hosting is not assumed either: on a host with throwaway instances (detected, or `DESK_EPHEMERAL=1`)
+the desk needs a shared store; without one it serves its recorded history read-only.
+
+Money and state rules the core keeps, whatever the adapters are:
+
+- **Ledger.** Every confirmed buy is written to `ledger` in the state and pushed to the store at once, before the
+  Auditor and the anchor run. Market, source, daily-spend and daily-loss caps are computed from the ledger, not
+  from the receipt list (a display window of the last 150). The ledger keeps at least 30 days, up to 5,000 entries.
+- **Price limit on-chain.** The venue is given a minimum output of `max(slippage floor, amount / mandate max price)`,
+  so a fill cannot cost more per share than the mandate allows. If the fresh quote is already over, nothing is sent.
+- **One writer.** On a shared store the whole state is written only under the writer lease, after a read of the
+  store that succeeded; if that read fails the turn does nothing. A failed write is not retried outside the lease.
+  Each lease has a random owner token and is released only by its owner. It lasts 90 s and is not renewed: routes
+  run at most 60 s (`maxDuration`), and a writer past its lease stops signing and writing.
+- **Owner actions fail closed.** Without `ADMIN_TOKEN` they are open only under `next dev` on your machine; a
+  production build or a serverless host refuses them.
+- **Visitor trades are verified.** `/api/visit` records a trade only after the venue confirms the transaction,
+  its signer and its market on-chain.
+
+## Autolearning (on by default)
+
+After every turn the desk marks its own receipts at the source's current price, per source:
+
+- For copies, the result per share is the current price minus the average price paid.
+- For signals it let go at the edge gate, the result per share is what the copy would have returned after costs.
+
+When a source has a clear enough record (at least three decisions, each at least ten minutes old, all pointing the same way), the Strategist moves one setting by one bounded step. The possible moves are:
+
+- **Tighten:** raise the net edge required, or lower the size weight.
+- **Relax:** lower the net edge required.
+- **Demote:** switch the source from execute to paper.
+- **Promote:** switch the source from paper to execute.
+
+Each move is a **Lesson**. It is hashed like a receipt, anchored on-chain as `perkos-agent:v1:LESSON:<root>` and can be checked at `/api/receipt/<id>`. Every value stays inside the rails, and Risk clamps it again. A source that has been set to ignore is never followed again. To freeze learning, set `LEARNING=off`.
+
+Still venue-specific on purpose: the visitor's burner wallet in the browser (`lib/burner/*`,
+`lib/solana/pm-amm-helpers.ts`) signs pm-AMM transactions directly, and `scripts/spike.cjs` and
+`scripts/add-liquidity.cjs` are pm-AMM tooling.
+
+## Run
+
+```bash
+npm install
+cp .env.example .env.local   # add OPENROUTER_API_KEY (optional: the fleet falls back to rules)
+node scripts/spike.cjs       # creates .keys/agent-devnet.json and claims test mUSDC
+npm run dev
+```
+
+The agent wallet also needs a little devnet SOL for fees.
+
+## Honest limits
+
+- Devnet only. Test tokens, no value. Not financial advice, no promise of returns.
+- Mirror markets are resolved manually by the agent wallet (pm-AMM has no oracle), following the Polymarket rule.
+- Source PnL is unrealised, marked at the current Polymarket price.
+- Calls pasted from X are evidence level 1: paper only until they earn a record.

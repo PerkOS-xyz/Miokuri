@@ -1,0 +1,229 @@
+import type { SourceMarketRef } from "./ports";
+
+export type SourceType = "market_prob" | "wallet" | "x_call";
+export type Side = "yes" | "no";
+export type Role = "scout" | "strategist" | "risk" | "trader" | "auditor";
+
+export interface MirrorMarket {
+  pda: string;
+  marketId: string;
+  name: string;
+  createdAt: number;
+  endTs: number;
+  initialPriceBps: number;
+  createTx?: string;
+  /** Price the mirror was opened at, and when the source showed it. */
+  openedAt: { p: number; t: number; note: string };
+  /** Which market-source adapter this mirror follows, and the outside market it mirrors. */
+  sourceId: string;
+  source: SourceMarketRef;
+  /** Same value as `source`: the name older clients and older saved state use. */
+  polymarket?: SourceMarketRef;
+}
+
+/** Evidence ladder: 1 claim · 2 backtest · 3 paper · 4 real money per platform · 5 real money read on-chain. */
+export type EvidenceLevel = 1 | 2 | 3 | 4 | 5;
+
+export interface Source {
+  id: string;
+  type: SourceType;
+  label: string;
+  url: string;
+  evidence: EvidenceLevel;
+  promo: boolean;
+  promoReasons: string[];
+  addedAt: number;
+}
+
+export interface Signal {
+  id: string;
+  sourceId: string;
+  sourceType: SourceType;
+  marketPda: string;
+  side: Side;
+  /** YES probability the source implies (for wallet / x_call: the price the source got). */
+  pSource: number;
+  originalPrice: number;
+  originalTs: number;
+  capturedAt: number;
+  latencySec: number;
+  claim: string;
+  evidenceUrl: string;
+  evidence: EvidenceLevel;
+  promo: boolean;
+  promoReasons: string[];
+  parsedBy: string;
+  /** Typed judgment of a pasted call (only when a judge is configured): probabilities, not prose. */
+  judged?: { by: string; side: "yes" | "no" | "unclear"; pSide: number; pOnTopic: number; pPromo: number;
+    /** Which outcome a percentage in the post is the chance of, when the judge is sure of it. */
+    statedFor?: "yes" | "no"; pStatedFor?: number };
+  hash: string;
+}
+
+export interface Strategy {
+  version: number;
+  createdAt: number;
+  author: string;
+  minEdgeBps: number;
+  kellyFraction: number;
+  /** weight scales the Kelly fraction for that source; minEdgeBps, when set, replaces the desk-wide bar for it. */
+  sources: Record<string, { mode: "execute" | "paper" | "ignore"; weight: number; why: string; minEdgeBps?: number }>;
+  thesis: string;
+}
+
+export interface Gate {
+  id: "freshness" | "edge" | "sizing" | "exposure" | "mandate";
+  label: string;
+  pass: boolean;
+  detail: string;
+}
+
+export interface CostBreakdown {
+  /** All in probability points per share (0..1). */
+  gapGross: number;
+  fee: number;
+  priceImpact: number;
+  slippageBuffer: number;
+  latencyPenalty: number;
+  inference: number;
+  totalCost: number;
+  edgeNet: number;
+}
+
+export interface Mandate {
+  side: Side;
+  maxAmountUsdc: number;
+  maxAvgPrice: number;
+  expiresAt: number;
+  paperOnly: boolean;
+}
+
+export interface RiskVerdict {
+  verdict: "GO" | "BLOCK";
+  gates: Gate[];
+  costs: CostBreakdown;
+  pAmm: number;
+  sizeUsdc: number;
+  mandate: Mandate | null;
+  reason: string;
+}
+
+export interface TraderOrder {
+  action: "execute" | "pass";
+  amountUsdc: number;
+  slippageBps: number;
+  rationale: string;
+  model: string;
+  clamped: string[];
+}
+
+export interface Execution {
+  mode: "onchain" | "paper";
+  tx?: string;
+  amountInUsdc: number;
+  sharesOut: number;
+  avgPrice: number;
+  feeUsdc: number;
+  pBefore: number;
+  pAfter: number;
+  error?: string;
+  /** Receipts written after the durable ledger existed only: the least shares the venue was told to accept
+   *  (the larger of the slippage floor and amount / the mandate's maximum average price). */
+  minSharesOut?: number;
+  /** The buy confirmed but something after it (reading the market back, saving state) did not: the fill stands. */
+  warning?: string;
+}
+
+/** One confirmed on-chain buy. Written and persisted the moment the buy confirms; every spending cap is computed from here. */
+export interface LedgerEntry {
+  ts: number;
+  marketPda: string;
+  sourceId: string;
+  side: Side;
+  usdc: number;
+  /** Shares bought (as quoted), to mark the position for the daily-loss cap. */
+  shares: number;
+  tx: string;
+  signalId: string;
+  receiptId?: string;
+}
+
+export interface Receipt {
+  id: string;
+  turn: number;
+  ts: number;
+  outcome: "COPIED" | "PAPER" | "NOT_COPIED" | "FAILED";
+  headline: string;
+  signal: Signal;
+  strategyVersion: number;
+  risk: RiskVerdict;
+  order: TraderOrder | null;
+  execution: Execution | null;
+  inferenceUsd: number;
+  models: Partial<Record<Role, string>>;
+  note: string;
+  /** Lessons that changed the numbers this decision used (only when any did). */
+  lessons?: string[];
+  /** sha256 over the canonical JSON of everything above. */
+  root: string;
+  anchor: { tx?: string; error?: string } | null;
+}
+
+/** What the desk changed about one source after reading its own receipts. Hashed and anchored like a receipt. */
+export interface Lesson {
+  id: string;
+  turn: number;
+  ts: number;
+  sourceId: string;
+  kind: "tighten" | "relax" | "promote" | "demote";
+  changes: { field: "minEdgeBps" | "weight" | "mode"; from: number | string; to: number | string }[];
+  /** Per-share results, in probability points, marked at the source's current price. */
+  sample: { copies: number; copyPerShare: number | null; letGo: number; letGoPerShare: number | null; markedAt: number };
+  evidence: string[];
+  why: string;
+  /** sha256 over the canonical JSON of everything above. */
+  root: string;
+  anchor: { tx?: string; error?: string } | null;
+}
+
+/** Per-source settings the desk learned. Applied over the Strategist's version, always inside the rails. */
+export interface Learned { minEdgeBps?: number; weight?: number; mode?: "execute" | "paper"; lessonId: string; turn: number }
+
+export interface FleetStatus {
+  role: Role;
+  model: string;
+  live: boolean;
+  lastAction: string;
+  lastAt: number;
+  spendsFunds: boolean;
+}
+
+export interface DeskEvent { ts: number; role: Role | "desk"; text: string }
+
+export interface DeskData {
+  turn: number;
+  killSwitch: boolean;
+  markets: MirrorMarket[];
+  sources: Source[];
+  signalsSeen: string[];
+  pendingCalls: { id: string; url: string; text: string; marketPda: string; addedAt: number }[];
+  strategy: Strategy | null;
+  receipts: Receipt[];
+  /** Last number used in a receipt id. Never reused, so ids stay unique after old receipts are trimmed. */
+  receiptSeq: number;
+  /** Durable record of confirmed buys; not tied to the bounded receipt window. */
+  ledger: LedgerEntry[];
+  events: DeskEvent[];
+  fleet: Record<Role, { lastAction: string; lastAt: number }>;
+  inferenceUsdTotal: number;
+  lastCheck: Record<string, { pSource: number; pAmm: number; verdict: string; at: number }>;
+  lastTurnAt: number;
+  callsToday: { day: string; n: number };
+  gasSent: string[];
+  gasToday: { day: string; n: number };
+  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number }[];
+  /** Everything the desk learned from its own receipts, oldest first. */
+  lessons: Lesson[];
+  lessonSeq: number;
+  learned: Record<string, Learned>;
+}

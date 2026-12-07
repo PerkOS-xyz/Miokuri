@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+:root {
+  /* Theme tokens. The palette is Solana's (purple #9945FF, green #14F195, and the gradient between them);
+     swap this block to re-skin the desk without touching a component. */
+  --ink: #08070d;
+  --ink-2: #0f0d18;
+  --ink-3: #18152a;
+  --line: #272338;
+  --paper: #f2effb;
+  --mute: #a19cb8;
+  --dim: #6c6788;
+  --accent: #9945ff; /* Solana purple: the seal, the outside signal */
+  --src: #b98cff;    /* purple, lightened for thin lines and small text */
+  --go: #14f195;     /* Solana green: copied on-chain, live */
+  --hold: #03e1ff;   /* ocean blue: paper copy */
+  --alert: #dc1fff;  /* magenta: promotion flags, warnings, kill switch */
+  --wash: #a9a3c2;   /* a decision to let go is calm, not an alarm */
+  --sol: linear-gradient(120deg, #9945ff 0%, #5fa4d6 52%, #14f195 100%);
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-paper: var(--paper);
+  --color-mute: var(--mute);
+  --color-dim: var(--dim);
+  --color-accent: var(--accent);
+  --color-src: var(--src);
+  --color-go: var(--go);
+  --color-hold: var(--hold);
+  --color-alert: var(--alert);
+  --color-wash: var(--wash);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-num);
+  --font-display: var(--font-display);
+}
+
+body {
+  background:
+    radial-gradient(1100px 480px at 90% -14%, rgba(153, 69, 255, 0.20), transparent 62%),
+    radial-gradient(900px 460px at -10% 8%, rgba(20, 241, 149, 0.08), transparent 60%),
+    var(--ink);
+  background-attachment: fixed;
+  color: var(--paper);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+.num { font-family: var(--font-num), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.card { background: color-mix(in srgb, var(--ink-2) 88%, transparent); border: 1px solid var(--line); border-radius: 14px; }
+.label { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.seal { background: var(--sol); color: #08070d; border-radius: 12px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22), 0 8px 30px -8px rgba(153, 69, 255, 0.7); }
+a.link { color: var(--paper); text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+a.link:hover { text-decoration-color: var(--go); }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.35s ease-out both; }
+@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.live-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .rise, .live-dot { animation: none; } }
+
+/* Paper grain over the ink, so flat panels read as a surface. */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.05; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.9'/></svg>");
+}
+body > * { position: relative; z-index: 1; }
+
+.panel { background: linear-gradient(180deg, color-mix(in srgb, var(--ink-2) 92%, transparent), color-mix(in srgb, var(--ink-2) 70%, transparent)); border: 1px solid var(--line); border-radius: 18px; }
+.cost-hatch { background: repeating-linear-gradient(135deg, #332b52 0 5px, #221d38 5px 10px); }
+.btn-sol { background: var(--sol); color: #08070d; box-shadow: 0 6px 24px -8px rgba(20, 241, 149, 0.55); transition: filter 0.2s, transform 0.2s; }
+.btn-sol:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+.text-sol { background: var(--sol); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rail-fill { background: var(--sol); }
+.rule { background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% 28px; }
+
+/* Tape */
+@keyframes tape { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tape-track { animation: tape 70s linear infinite; }
+.tape:hover .tape-track, .tape:focus-within .tape-track { animation-play-state: paused; }
+
+/* Chart */
+@keyframes draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+.chart-draw { animation: draw 1.6s cubic-bezier(0.22, 0.8, 0.2, 1) both; }
+@keyframes fade-in { from { opacity: 0; } }
+.chart-fade { animation: fade-in 1.2s 0.9s ease-out both; }
+@keyframes pop { 0% { opacity: 0; transform: scale(0.2); } 70% { transform: scale(1.25); } 100% { opacity: 1; transform: scale(1); } }
+.chart-mark { animation: pop 0.5s 1s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+@keyframes halo { 0% { opacity: 0.35; transform: scale(0.5); } 100% { opacity: 0; transform: scale(2.4); } }
+.chart-halo { animation: halo 2s ease-out infinite; }
+
+/* The pass */
+@keyframes ping { 0% { opacity: 0.7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
+.pass-ping { animation: ping 1.3s ease-out infinite; }
+.pass-sweep { opacity: 0; background: linear-gradient(90deg, transparent, var(--go), transparent); background-size: 30% 100%; background-repeat: no-repeat; }
+@keyframes sweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.is-working .pass-sweep { opacity: 0.9; animation: sweep 1.5s linear infinite; }
+
+/* The seal coming down on a receipt */
+.stamp { display: grid; place-items: center; align-content: center; width: 78px; height: 78px; border: 1.5px solid currentColor; border-radius: 12px; transform: rotate(-6deg); animation: stamp 0.55s 0.9s cubic-bezier(0.2, 1.2, 0.3, 1) both; }
+.stamp-seal { color: var(--src); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+@keyframes stamp { 0% { opacity: 0; transform: rotate(-16deg) scale(2); } 60% { opacity: 1; transform: rotate(-4deg) scale(0.94); } 100% { opacity: 1; transform: rotate(-6deg) scale(1); } }
+
+.slip { position: relative; }
+.slip::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--slip, var(--line)); }
+.slip-flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 1px var(--paper), 0 0 40px rgba(153, 69, 255, 0.35); } 100% { box-shadow: 0 0 0 1px transparent; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tape-track, .chart-draw, .chart-fade, .chart-mark, .chart-halo, .pass-ping, .is-working .pass-sweep, .stamp, .slip-flash { animation: none; }
+}
+
+/* The PerkOS mark (two shapes that read as a P), drawn from the real logo file as a mask and filled with the theme gradient. */
+.perkos-mark { display: inline-block; aspect-ratio: 284 / 239; background: var(--sol); -webkit-mask: url(/brand/perkos-mark.svg) center / contain no-repeat; mask: url(/brand/perkos-mark.svg) center / contain no-repeat; }
