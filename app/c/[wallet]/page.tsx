@@ -6,6 +6,9 @@ import { BRAND } from "@/lib/config";
 import { creatorPage, creatorSummary } from "@/lib/creator-page";
 import { linkUrl } from "@/lib/social";
 
+/** Rendered per request with the desk's live data (what X fetches when the link is shared), so it may block. */
+export const instant = false;
+
 type Props = { params: Promise<{ wallet: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
