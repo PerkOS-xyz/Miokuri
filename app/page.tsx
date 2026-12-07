@@ -564,7 +564,7 @@ export default function Page() {
                           {r.txUrl && <a className="link" href={r.txUrl} target="_blank" rel="noreferrer">swap tx</a>}
                           {r.anchorUrl ? <a className="link" href={r.anchorUrl} target="_blank" rel="noreferrer">on-chain anchor</a> : <span>not anchored{r.anchor?.error ? `: ${r.anchor.error}` : ""}</span>}
                           <a className="link" href={r.signal.evidenceUrl || undefined} target="_blank" rel="noreferrer">source evidence</a>
-                          <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} />
+                          <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} /> <a href={`/r/${r.id}`} target="_blank" rel="noreferrer" className="ml-2 underline underline-offset-2 hover:text-paper" title="A page for this decision, with a card for X">Share ↗</a>
                           {(r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && s.markets.some((x: Any) => x.pda === r.signal.marketPda) && (
                             <button onClick={() => copyDecision(r)} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? `Copy · ${stake} mUSDC` : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>
                           )}

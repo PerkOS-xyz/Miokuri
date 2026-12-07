@@ -1,0 +1,62 @@
+import { hydrate, load } from "./store";
+import { anchor, venue } from "./wiring";
+
+/**
+ * One decision, ready to share: what the market asked, what Miokuri decided and the math behind it, how it looks at
+ * today's price (good or bad, both shown), and how to check it on Solana. Read from the desk's own receipt.
+ */
+const tok = (side: "yes" | "no", pYes: number) => (side === "yes" ? pYes : 1 - pYes);
+const GATE: Record<string, string> = { freshness: "the signal was too old", edge: "the edge didn't clear the cost of copying", sizing: "there was too little room to size it", exposure: "the desk's limits were full", mandate: "the source isn't trusted for real money" };
+
+export async function receiptPage(id: string) {
+  if (!/^r\d{1,7}-\d{1,9}$/.test(id)) return null;
+  await hydrate();
+  const d = load();
+  const r = d.receipts.find((x) => x.id === id);
+  if (!r) return null;
+  const v = venue(), an = anchor();
+  const market = d.markets.find((m) => m.pda === r.signal.marketPda);
+  // Today's price: the last source price the desk recorded for this market.
+  const last = [...d.receipts].reverse().find((x) => x.signal.marketPda === r.signal.marketPda && x.signal.sourceType === "market_prob");
+  const now = last ? tok(r.signal.side, last.signal.pSource) : null;
+  const failed = r.risk.gates.find((g) => !g.pass) ?? null;
+  const c = r.risk.costs;
+  const ex = r.execution;
+
+  let verdict: "Bought" | "Practice" | "Said no" | "Failed";
+  let then: number | null = null;
+  if (r.outcome === "COPIED" && ex && !ex.error) { verdict = "Bought"; then = ex.amountInUsdc / Math.max(ex.sharesOut, 1e-9); }
+  else if (r.outcome === "PAPER" && ex && !ex.error) { verdict = "Practice"; then = ex.avgPrice; }
+  else if (r.outcome === "NOT_COPIED") { verdict = "Said no"; if (failed?.id === "edge" && r.risk.pAmm != null) then = tok(r.signal.side, r.risk.pAmm) + c.totalCost; }
+  else verdict = "Failed";
+  const perShare = then != null && now != null ? now - then : null;
+  const judged = perShare != null && Date.now() - r.ts >= 10 * 60_000;
+  const result = !judged ? null
+    : verdict === "Said no" ? (perShare! < 0 ? { good: true, text: `Saying no avoided a ${Math.abs(Math.round(perShare! * 100))}¢-a-share loss so far` } : { good: false, text: `Saying no missed ${Math.round(perShare! * 100)}¢ a share so far` })
+    : { good: perShare! >= 0, text: `${perShare! >= 0 ? "Up" : "Down"} ${Math.abs(Math.round(perShare! * 100))}¢ a share at today's price` };
+
+  return {
+    id: r.id, ts: r.ts, outcome: r.outcome, verdict, side: r.signal.side,
+    question: market?.name ?? "A market Miokuri watched",
+    /** "Bought NO" / "Passed on YES": reads right for either side. */
+    action: `${verdict === "Said no" ? "Passed on" : verdict === "Failed" ? "Failed to buy" : verdict} ${r.signal.side.toUpperCase()}`,
+    /** How the outside signal priced it, in words that fit the kind of signal. */
+    sourceLine: r.signal.sourceType === "wallet" ? `A tracked Polymarket wallet paid` : r.signal.sourceType === "x_call" ? `A call on X put ${r.signal.side.toUpperCase()} at` : `Polymarket put ${r.signal.side.toUpperCase()} at`,
+    crowd: tok(r.signal.side, r.signal.pSource), quote: r.risk.pAmm != null ? tok(r.signal.side, r.risk.pAmm) : null,
+    math: { gap: c.gapGross, cost: c.totalCost, net: c.edgeNet, bar: Number(r.risk.gates.find((g) => g.id === "edge")?.detail.match(/needs ([\d.]+) pts/)?.[1] ?? NaN) / 100 },
+    why: r.outcome === "NOT_COPIED" ? (failed ? GATE[failed.id] ?? failed.label : "the trader passed") : null,
+    headline: r.headline, then, now, result,
+    usdc: ex && !ex.error && r.outcome === "COPIED" ? ex.amountInUsdc : null,
+    root: r.root, anchorUrl: r.anchor?.tx ? an.url(r.anchor.tx) : null, txUrl: ex?.tx ? v.txUrl(ex.tx) : null,
+  };
+}
+
+export type ReceiptPage = NonNullable<Awaited<ReturnType<typeof receiptPage>>>;
+
+/** One line for link previews. */
+export function receiptSummary(p: ReceiptPage): string {
+  const pts = (x: number) => `${(x * 100).toFixed(1)} pts`;
+  const m = p.math;
+  const math = Number.isFinite(m.bar) ? `gap ${pts(m.gap)} − cost ${pts(m.cost)} = ${pts(m.net)} net, needs ${pts(m.bar)}` : `net edge ${pts(m.net)}`;
+  return `${p.action}: ${math}.${p.why ? ` Stopped because ${p.why}.` : ""}${p.result ? ` ${p.result.text}.` : ""} Hashed and anchored on Solana.`;
+}

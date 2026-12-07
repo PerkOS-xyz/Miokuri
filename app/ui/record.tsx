@@ -105,6 +105,7 @@ export function TrackRecord({ s }: { s: Any }) {
                     <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} />
                     {r.anchorUrl && <a className="link text-mute" href={r.anchorUrl} target="_blank" rel="noreferrer">On Solana ↗</a>}
                     <a className="link text-mute" href={`/api/receipt/${r.id}?raw=1`} download title="The exact bytes that were hashed">Download</a>
+                    <a className="link text-paper" href={`/r/${r.id}`} target="_blank" rel="noreferrer" title="A page for this decision, with a card for X">Share ↗</a>
                   </div>
                 </li>
               );
