@@ -6,6 +6,7 @@ import { type Any, Counter, OUTCOME, Tape, ago, kindOf, pct, pts, short } from "
 import { type History, LiveChart, type Tick } from "./ui/LiveChart";
 import { Pass } from "./ui/Pass";
 import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
+import { TrackRecord } from "./ui/record";
 import { PerpsPaper } from "./ui/perps";
 import { Landing } from "./ui/landing";
 import type { CopyRequest, Me } from "./visitor";
@@ -321,6 +322,7 @@ export default function Page() {
           </div>
         </section>
         )}
+        {connected && <TrackRecord s={s} />}
 
         {(err || s.warnings.length > 0 || noSol || !s.llmLive || s.readOnly) && (
           <section className="mt-6 space-y-2 text-[13px]">

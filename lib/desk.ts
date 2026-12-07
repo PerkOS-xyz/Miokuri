@@ -2,6 +2,7 @@ import { BRAND, MODELS, RAILS } from "./config";
 import { llmLive } from "./llm";
 import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOnly, writerOk } from "./store";
 import { receiptRoot } from "./receipt";
+import { trackRecord } from "./record";
 import { anchor, execRef, judge, source, sourceById, stateStore, venue } from "./wiring";
 import { applyLesson, effective, learningOn, proposeLessons } from "./learning";
 import { perpsOn, readPerps } from "./perps";
@@ -476,6 +477,9 @@ export async function snapshot() {
   ] as [Role, string, boolean][]).map(([role, model, spends]) => ({ role, model, live: role === "risk" ? true : live, lastAction: d.fleet[role].lastAction, lastAt: d.fleet[role].lastAt, spendsFunds: spends }));
   const b = briefs(marks);
   const j = judge();
+  const venueMarks = new Map<string, number>();
+  d.markets.forEach((mk, i) => { const p = accts[i]?.price; if (p != null) venueMarks.set(mk.pda, p); });
+  const rec = trackRecord(d.receipts, marks, venueMarks);
   return {
     brand: BRAND, network: v.network, venue: { id: v.id, name: v.name, network: v.network, unit: v.unit }, source: { id: src.id, name: src.name }, anchor: { id: anc.id, name: anc.name, network: anc.network },
     adminOpen: adminOpen(), adminConfigured: Boolean(process.env.ADMIN_TOKEN), store: { id: stateStore().id, shared: remote() }, readOnly: readOnly(), llmLive: live, turn: d.turn, killSwitch: d.killSwitch, wallet: { ...bal, explorer: bal.address ? v.accountUrl(bal.address) : "" },
@@ -494,6 +498,7 @@ export async function snapshot() {
     totals: { receipts: d.receipts.length, copied: d.receipts.filter((r) => r.outcome === "COPIED").length, paper: d.receipts.filter((r) => r.outcome === "PAPER").length,
       refused: d.receipts.filter((r) => r.outcome === "NOT_COPIED").length, visitorTrades: d.visitorTrades.length, visitors: new Set(d.visitorTrades.map((v) => v.wallet)).size, spentUsdc: Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2)), ledgerEntries: d.ledger.length, inferenceUsd: Number(d.inferenceUsdTotal.toFixed(5)) },
     // Confirmed buys, newest first: the record the spending caps are computed from.
+    record: { ...rec, rows: rec.rows.map((x) => ({ ...x, anchorUrl: x.anchorTx ? anc.url(x.anchorTx) : null })) },
     ledger: d.ledger.slice(-40).reverse().map((e) => ({ ...e, txUrl: v.txUrl(e.tx) })),
     events: d.events.slice(-40).reverse(), pendingCalls: d.pendingCalls.length, warnings: [...new Set(warnings)],
   };

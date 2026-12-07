@@ -1,0 +1,124 @@
+"use client";
+
+import { useState } from "react";
+import { Verify } from "./extras";
+import { type Any, ago } from "./kit";
+
+const usd = (x: number) => `${x < 0 ? "−" : ""}$${Math.abs(x).toFixed(2)}`;
+const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}$${Math.abs(x).toFixed(2)}`;
+const cents = (x: number) => `${Math.round(x * 100)}¢`;
+const shortQ = (q: string) => q.replace(/^Will (the )?/, "").replace(/ by December 31, 2026\?$| in 2026\?$| of 2026\?$| 2026\?$/, "").replace(/\?$/, "");
+const KIND: Record<string, { word: string; tone: string }> = {
+  bought: { word: "Bought", tone: "text-go" },
+  practice: { word: "Practice", tone: "text-hold" },
+  "let-go": { word: "Said no", tone: "text-wash" },
+};
+
+/**
+ * The public track record: every buy and every no, marked at today's price, in plain dollars. The bad news is shown
+ * with the same weight as the good (a no that missed a gain is a missed gain). Each row links its receipt on Solana
+ * and can be re-hashed in the visitor's browser, so nothing here has to be taken on trust.
+ */
+export function TrackRecord({ s }: { s: Any }) {
+  const rec = s.record;
+  const [all, setAll] = useState(false);
+  if (!rec) return null;
+  const sourceName: string = s.source?.name ?? "Polymarket";
+  const nameOf = (pda: string) => { const m = s.markets.find((x: Any) => x.pda === pda); return m ? shortQ(m.name) : "A market it no longer watches"; };
+  const b = rec.bought, n = rec.letGo;
+  const rows: Any[] = all ? rec.rows : rec.rows.slice(0, 6);
+
+  return (
+    <section className="mt-14" aria-label="Track record" id="track-record">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-[28px]">The record, in public</h2>
+        <span className="text-[12.5px] text-dim">every yes and every no, marked at {sourceName}&apos;s price right now</span>
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+        {/* Buys */}
+        <div className="rounded-2xl border border-line p-5">
+          <p className="text-[12.5px] text-mute">When it said yes</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-paper">
+            Bought <span className="num">{b.n}</span> time{b.n === 1 ? "" : "s"} with <span className="num">{usd(b.usdc)}</span>, fees included.
+          </p>
+          {b.marked > 0 ? (
+            <>
+              <p className="num mt-3 text-[30px] leading-none"><span className={b.pnl >= 0 ? "text-go" : "text-alert"}>{signed(b.pnl)}</span></p>
+              <p className="mt-2 text-[12.5px] leading-relaxed text-mute">
+                Its shares are worth {usd(b.value)} at {sourceName}&apos;s price{b.marked < b.n ? ` (${b.marked} of ${b.n} buys still have a price)` : ""}. At the pool&apos;s own price: {usd(b.valueAtVenue)}.
+              </p>
+            </>
+          ) : <p className="mt-3 text-[13px] text-mute">No buy has a price to mark against yet.</p>}
+        </div>
+
+        {/* Noes */}
+        <div className="rounded-2xl border border-line p-5">
+          <p className="text-[12.5px] text-mute">When it said no</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-paper">
+            Said no <span className="num">{n.n}</span> times. <span className="num">{n.judged}</span> of those were about the price and are old enough to judge.
+          </p>
+          {n.judged > 0 ? (
+            <>
+              <div className="mt-3 flex items-end gap-5">
+                <div><p className="num text-[30px] leading-none text-go">{n.avoided}</p><p className="mt-1.5 text-[11.5px] text-dim">would have lost</p></div>
+                <div><p className="num text-[30px] leading-none text-hold">{n.missed}</p><p className="mt-1.5 text-[11.5px] text-dim">would have gained</p></div>
+              </div>
+              <p className="mt-3 text-[12.5px] leading-relaxed text-mute">
+                Buying one share on each of those noes would be <span className={n.oneShareEach <= 0 ? "text-go" : "text-hold"}>{signed(n.oneShareEach)}</span> today
+                {n.oneShareEach <= 0 ? ": saying no kept that money." : ": so far the noes have cost that. It goes on the record too."}
+              </p>
+            </>
+          ) : <p className="mt-3 text-[13px] text-mute">Noes are judged after ten minutes, once the price has had time to move.</p>}
+        </div>
+
+        {/* Verify */}
+        <div className="rounded-2xl border border-line p-5">
+          <p className="text-[12.5px] text-mute">Don&apos;t trust us, check</p>
+          <p className="mt-2 text-[14px] leading-relaxed text-paper">Every decision is a receipt. Its fingerprint (a SHA-256 hash) is written on Solana the moment it&apos;s made, so it can&apos;t be edited later.</p>
+          <ol className="mt-3 space-y-1.5 text-[12.5px] leading-relaxed text-mute">
+            <li>1. Pick any row below and press <span className="text-paper">Verify</span>: your browser recomputes the hash.</li>
+            <li>2. Open <span className="text-paper">On Solana</span> and compare it with the one in the transaction.</li>
+            <li>3. Or download the receipt and run <code className="num text-paper">shasum -a 256</code> on it yourself.</li>
+          </ol>
+        </div>
+      </div>
+
+      {rows.length > 0 && (
+        <div className="mt-5 overflow-hidden rounded-2xl border border-line">
+          <ul className="divide-y divide-line">
+            {rows.map((r) => {
+              const good = r.perShare == null ? null : r.kind === "let-go" ? r.perShare <= 0 : r.perShare >= 0;
+              return (
+                <li key={r.id} className="grid gap-x-4 gap-y-1.5 px-4 py-3 text-[13px] sm:grid-cols-[92px_1fr_auto] sm:items-center">
+                  <span className={`text-[12px] font-medium uppercase tracking-wider ${KIND[r.kind]?.tone}`}>{KIND[r.kind]?.word}</span>
+                  <div className="min-w-0">
+                    <p className="truncate text-paper/90">{nameOf(r.marketPda)} · <span className="uppercase">{r.side}</span></p>
+                    <p className="num mt-0.5 text-[12px] text-mute">
+                      {r.kind === "let-go" ? "would have cost" : "paid"} {cents(r.then)} a share · now {r.now == null ? "no price" : cents(r.now)}
+                      {r.perShare != null && <> · <span className={good ? "text-go" : "text-hold"}>{r.perShare > 0 ? "+" : ""}{cents(r.perShare)}{r.kind === "let-go" ? (good ? " avoided" : " missed") : ""}</span></>}
+                      {" · "}{ago(r.ts)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+                    <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} />
+                    {r.anchorUrl && <a className="link text-mute" href={r.anchorUrl} target="_blank" rel="noreferrer">On Solana ↗</a>}
+                    <a className="link text-mute" href={`/api/receipt/${r.id}?raw=1`} download title="The exact bytes that were hashed">Download</a>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {rec.rows.length > 6 && (
+            <button onClick={() => setAll(!all)} className="w-full border-t border-line py-2.5 text-[12.5px] text-mute hover:text-paper">
+              {all ? "Show fewer" : `Show the last ${rec.rows.length}`}
+            </button>
+          )}
+        </div>
+      )}
+      <p className="mt-3 text-[12px] leading-relaxed text-dim">
+        Test money on Solana devnet. The markets haven&apos;t resolved yet, so every number here moves with the price. A no counts as avoided when buying then, after the costs the crew quoted, would be worth less now. Past results don&apos;t predict future ones.
+      </p>
+    </section>
+  );
+}

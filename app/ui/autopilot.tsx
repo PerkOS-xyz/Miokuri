@@ -107,6 +107,12 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
           <Pick label="Most per trade" values={PER_TRADE} value={draft.perTradeUsdc} set={(v) => setDraft({ ...draft, perTradeUsdc: v, perDayUsdc: Math.max(draft.perDayUsdc, v), totalUsdc: Math.max(draft.totalUsdc, draft.perDayUsdc, v) })} />
           <Pick label="Most per day (on Solana)" values={PER_DAY} value={draft.perDayUsdc} set={(v) => setDraft({ ...draft, perDayUsdc: v, perTradeUsdc: Math.min(draft.perTradeUsdc, v), totalUsdc: Math.max(draft.totalUsdc, v) })} />
           <Pick label="Most in total" values={TOTAL} value={draft.totalUsdc} set={(v) => setDraft({ ...draft, totalUsdc: v, perDayUsdc: Math.min(draft.perDayUsdc, v), perTradeUsdc: Math.min(draft.perTradeUsdc, v) })} />
+          <Safety rows={[
+            ["Worst case", `you lose at most ${usd(draft.totalUsdc)}, and only money you move into its wallet`],
+            ["In one day", `at most ${usd(draft.perDayUsdc)}, enforced by Solana`],
+            ["Never", "your own wallet, other apps, or withdrawing to anyone but you"],
+            ["Stop it", "Revoke on Solana, one signature, any time"],
+          ]} />
           <button onClick={turnOn} disabled={!!busy} className="mt-4 w-full rounded-xl bg-paper py-2.5 text-[14px] font-medium text-ink disabled:opacity-60">{busy || "Turn on autopilot"}</button>
           <p className="mt-2 text-[12px] leading-relaxed text-dim">You sign three times: your limits, then two Solana transactions that create your autopilot wallet (you own it) and give Miokuri a limited role inside it. Limits are enforced by code and by Solana, not by the AI. Revoke any time.</p>
           {ap.exists && (
@@ -128,6 +134,20 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             <Stat k="Spent today" v={`${usd(ap.spent.day)} / ${usd(saved?.perDayUsdc ?? 0)}`} />
             <Stat k="Spent in total" v={`${usd(ap.spent.total)} / ${usd(saved?.totalUsdc ?? 0)}`} />
           </div>
+          {(() => {
+            const total = saved?.totalUsdc ?? 0, day = saved?.perDayUsdc ?? 0;
+            const leftTotal = Math.max(0, Math.min(ap.balance, total - ap.spent.total));
+            const leftToday = Math.max(0, Math.min(leftTotal, day - ap.spent.day));
+            const worst = Math.min(total, ap.spent.total + ap.balance);
+            return (
+              <Safety rows={[
+                ["Worst case", `${usd(worst)}: the ${usd(ap.spent.total)} already in bets could end at $0, plus the most it can still spend`],
+                ["Can still spend", `${usd(leftToday)} today, ${usd(leftTotal)} in total`],
+                ["Never", "your own wallet, other apps, or withdrawing to anyone but you"],
+                ["Stop it", "Pause here, or Revoke on Solana below: one signature"],
+              ]} />
+            );
+          })()}
           <p className="mt-3 text-[12.5px] text-mute">
             Up to {usd(saved?.perTradeUsdc ?? 0)} a trade. The daily cap and &ldquo;pm-AMM only&rdquo; are enforced by Solana in{" "}
             {ap.account && <a className="link" href={solscan("account", ap.account)} target="_blank" rel="noreferrer">your autopilot wallet ↗</a>}.
@@ -176,6 +196,20 @@ function Pick({ label, values, value, set }: { label: string; values: number[]; 
         ))}
       </div>
     </div>
+  );
+}
+
+/** The worst case in dollars and what the autopilot can never do, in plain words, before and after turning it on. */
+function Safety({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="mt-4 rounded-xl border border-go/30 bg-go/5 px-4 py-3 text-[12.5px]" aria-label="Safety">
+      {rows.map(([k, v]) => (
+        <div key={k} className="grid grid-cols-[110px_1fr] gap-2 py-1">
+          <dt className={k === "Worst case" ? "font-medium text-paper" : "text-mute"}>{k}</dt>
+          <dd className={k === "Worst case" ? "text-paper" : "text-mute"}>{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
