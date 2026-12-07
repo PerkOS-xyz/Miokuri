@@ -117,6 +117,7 @@ export async function POST(req: Request) {
     // A save that doesn't mention the autopilot (an older page) keeps whatever was signed before.
     // A practice may only run a template or a strategy this wallet can see (free, its own, or subscribed).
     if (clean.practice && !rulesFor(d, clean.practice.template, key)) throw new Error("subscribe to that strategy first");
+    if (clean.autopilot?.follow && !rulesFor(d, clean.autopilot.follow, key)) throw new Error("follow or subscribe to that strategy before the autopilot can follow it");
     // Same for the practice; a new strategy or amount starts counting now, an unchanged one keeps its start.
     const was = prev?.practice ?? null;
     const practice = b.payload.practice === undefined ? was

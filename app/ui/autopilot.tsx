@@ -42,6 +42,16 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
   const addr = wallet.publicKey?.toBase58() ?? "";
   if (!ap?.available || !addr) return null;
   const on = !!saved?.on && ap.granted;
+  const followable = [
+    { id: "desk", label: "Miokuri's own buys" },
+    ...(me.social?.following ?? []).filter((f) => f.active).map((f) => ({ id: `strategy:${f.id}`, label: `${f.name} by ${f.creator?.name ?? "a creator"}` })),
+    ...(me.social?.strategies ?? []).map((f) => ({ id: `strategy:${f.id}`, label: `${f.name} (yours)` })),
+  ].filter((x, i, all) => all.findIndex((y) => y.id === x.id) === i);
+  const followingNow = followable.find((x) => x.id === (saved?.follow ?? "desk"))?.label ?? "Miokuri's own buys";
+  const changeFollow = (id: string) => run("Follow", async () => {
+    await saveRules({ ...(saved ?? draft), follow: id === "desk" ? undefined : id });
+    return { text: `Now following: ${followable.find((x) => x.id === id)?.label}.` };
+  });
 
   const run = async (label: string, fn: () => Promise<{ text: string; tx?: string } | void>) => {
     setBusy(label); setMsg(null);
@@ -107,6 +117,14 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
           <Pick label="Most per trade" values={PER_TRADE} value={draft.perTradeUsdc} set={(v) => setDraft({ ...draft, perTradeUsdc: v, perDayUsdc: Math.max(draft.perDayUsdc, v), totalUsdc: Math.max(draft.totalUsdc, draft.perDayUsdc, v) })} />
           <Pick label="Most per day (on Solana)" values={PER_DAY} value={draft.perDayUsdc} set={(v) => setDraft({ ...draft, perDayUsdc: v, perTradeUsdc: Math.min(draft.perTradeUsdc, v), totalUsdc: Math.max(draft.totalUsdc, v) })} />
           <Pick label="Most in total" values={TOTAL} value={draft.totalUsdc} set={(v) => setDraft({ ...draft, totalUsdc: v, perDayUsdc: Math.min(draft.perDayUsdc, v), perTradeUsdc: Math.min(draft.perTradeUsdc, v) })} />
+          {followable.length > 1 && (
+            <label className="mt-3 block text-[12.5px] text-mute">What it copies
+              <select value={draft.follow ?? "desk"} onChange={(e) => setDraft({ ...draft, follow: e.target.value === "desk" ? undefined : e.target.value })}
+                className="mt-1 block w-full rounded-lg border border-line bg-ink-3 px-3 py-2 text-[13px] text-paper">
+                {followable.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              </select>
+            </label>
+          )}
           <Safety rows={[
             ["Worst case", `you lose at most ${usd(draft.totalUsdc)}, and only money you move into its wallet`],
             ["In one day", `at most ${usd(draft.perDayUsdc)}, enforced by Solana`],
@@ -150,6 +168,7 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             );
           })()}
           <p className="mt-3 text-[12.5px] text-mute">
+            Following <span className="text-paper">{followingNow}</span>.{" "}
             Up to {usd(saved?.perTradeUsdc ?? 0)} a trade. The daily cap and &ldquo;pm-AMM only&rdquo; are enforced by Solana in{" "}
             {ap.account && <a className="link" href={solscan("account", ap.account)} target="_blank" rel="noreferrer">your autopilot wallet ↗</a>}.
           </p>
@@ -160,6 +179,15 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             <button onClick={fund} disabled={!!busy} className="flex-1 rounded-lg bg-paper py-1.5 text-[13px] font-medium text-ink disabled:opacity-60">{busy === "Add money" ? "Approve in your wallet…" : "Add test money"}</button>
             <button onClick={checkNow} disabled={!!busy || !on} className="rounded-lg border border-line px-3 py-1.5 text-[13px] text-mute hover:text-paper disabled:opacity-50">{busy === "Check now" ? "Checking…" : "Check now"}</button>
           </div>
+          {followable.length > 1 && (
+            <label className="mt-4 block text-[12.5px] text-mute">What it copies
+              <select value={saved?.follow ?? "desk"} disabled={!!busy} onChange={(e) => changeFollow(e.target.value)}
+                className="mt-1 block w-full rounded-lg border border-line bg-ink-3 px-3 py-2 text-[13px] text-paper disabled:opacity-60">
+                {followable.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              </select>
+              <span className="mt-1 block text-[11.5px] text-dim">Changing it asks for one signature. A strategy&apos;s picks are bought within 30 minutes, never above what the strategy would pay.</span>
+            </label>
+          )}
           <p className="mt-5 text-[12.5px] text-mute">You&apos;re in control</p>
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
             {on

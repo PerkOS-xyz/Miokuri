@@ -236,7 +236,7 @@ export interface DeskData {
   perpReceipts: PerpReceipt[];
   perpSeq: number;
   stakeToday: { day: string; n: number };
-  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string; /** Placed by the autopilot with the visitor's delegated permission. */ auto?: boolean; /** Miokuri's fee paid in the same transaction, read from the chain. */ fee?: number }[];
+  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string; /** Placed by the autopilot with the visitor's delegated permission. */ auto?: boolean; /** Miokuri's fee paid in the same transaction, read from the chain. */ fee?: number; /** What the autopilot was following: "desk" or "strategy:<id>". */ via?: string }[];
   /** What the autopilot did or declined for each visitor, newest last. Public facts only. */
   autopilotLog: AutopilotNote[];
   /** Capped noes that repeated a receipt (same market and side, caps full, no buy since): counted here instead of re-written. */
@@ -295,6 +295,8 @@ export interface AutopilotRules {
   perDayUsdc: number;
   /** Most mUSDC the autopilot may ever spend until the visitor raises it. */
   totalUsdc: number;
+  /** What it copies: "desk" (Miokuri's own buys, the default) or "strategy:<id>" (a creator's strategy the visitor may see). */
+  follow?: string;
 }
 
 export interface AutopilotNote {

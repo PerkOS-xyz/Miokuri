@@ -1,4 +1,6 @@
 import { feeConfig, splitFee } from "./fees";
+import { rulesFor } from "./social-view";
+import type { Followed } from "./autopilot";
 import { load, log, save, withLock } from "./store";
 import { agentWallets, venue } from "./wiring";
 import { pickTrade, spentBy } from "./autopilot";
@@ -34,7 +36,7 @@ export async function runAutopilot(opts: { only?: string } = {}) {
   const accts = await v.readMarkets(d0.markets.map((m) => m.pda));
   const live = new Set(d0.markets.filter((_, i) => accts[i] && !accts[i]!.resolved && !accts[i]!.expired).map((m) => m.pda));
   const notes: AutopilotNote[] = [];
-  const trades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; copyOf: string; auto: true; fee?: number }[] = [];
+  const trades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; copyOf: string; auto: true; fee?: number; via?: string }[] = [];
   const fees = feeConfig();
 
   for (const wallet of wallets) {
@@ -47,21 +49,30 @@ export async function runAutopilot(opts: { only?: string } = {}) {
       const copied = new Set(d0.visitorTrades.filter((t) => t.wallet === wallet && t.copyOf).map((t) => t.copyOf!));
       // The fee is only charged where the owner granted the fee role; older grants copy without it.
       const bps = acct.feeRole ? fees.bps : 0;
-      const pick = pickTrade({ receipts: d0.receipts, rules: m.autopilot!, minEdgeBps: m.strategy?.minEdgeBps, copied, live, spent: spentBy(d0, wallet, Date.now()), balance: bal.quote, now: Date.now(), feeBps: bps });
+      // Following a creator's strategy: only while the visitor may see it (free, their own, or an active subscription).
+      const followKey = m.autopilot!.follow ?? "desk";
+      let follow: Followed | null = null;
+      if (followKey !== "desk") {
+        const r = rulesFor(d0, followKey, wallet);
+        if (!r) { note("skipped", "Your access to the strategy you follow ended (subscription expired or it was unpublished). Renew it or pick what to follow again."); continue; }
+        const mine = d0.visitorTrades.filter((t) => t.wallet === wallet && t.auto && t.via === followKey && Date.now() - t.ts < 86_400_000);
+        follow = { id: followKey.slice(9), name: r.name, rules: r.rules, today: { taken: new Set(mine.map((t) => `${t.marketPda}:${t.side}`)), count: mine.length } };
+      }
+      const pick = pickTrade({ receipts: d0.receipts, rules: m.autopilot!, minEdgeBps: follow ? undefined : m.strategy?.minEdgeBps, copied, live, spent: spentBy(d0, wallet, Date.now()), balance: bal.quote, now: Date.now(), feeBps: bps, follow });
       if (!pick.ok) { note("skipped", pick.why); continue; }
       const r = pick.receipt;
       const market = accts[d0.markets.findIndex((x) => x.pda === r.signal.marketPda)]!;
       // The amount is all-in: the fee comes out of it, the rest buys shares, and the per-share limit counts both.
       const { fee, trade } = splitFee(pick.amount, bps);
       const quote = v.quoteBuy(market, r.signal.side, trade);
-      const maxAvg = r.risk.mandate!.maxAvgPrice;
+      const maxAvg = pick.maxAvg;
       const allIn = pick.amount / quote.sharesOut;
       if (allIn > maxAvg) {
-        note("skipped", `Price moved: ${r.signal.side.toUpperCase()} would cost ${(allIn * 100).toFixed(1)}¢ a share${fee > 0 ? " with the fee" : ""}, above Miokuri's limit of ${(maxAvg * 100).toFixed(1)}¢. Nothing sent.`, { receiptId: r.id });
+        note("skipped", `Price moved: ${r.signal.side.toUpperCase()} would cost ${(allIn * 100).toFixed(1)}¢ a share${fee > 0 ? " with the fee" : ""}, above ${pick.limitOf} of ${(maxAvg * 100).toFixed(1)}¢. Nothing sent.`, { receiptId: r.id });
         continue;
       }
       const tx = await v.buyFrom(acct, market, quote, 150, pick.amount / maxAvg, fee > 0 ? { amount: fee, to: fees.wallet } : undefined);
-      trades.push({ wallet, tx, side: r.signal.side, usdc: pick.amount, marketPda: r.signal.marketPda, ts: Date.now(), copyOf: r.id, auto: true, ...(fee > 0 ? { fee } : {}) });
+      trades.push({ wallet, tx, side: r.signal.side, usdc: pick.amount, marketPda: r.signal.marketPda, ts: Date.now(), copyOf: r.id, auto: true, via: pick.via, ...(fee > 0 ? { fee } : {}) });
       note("bought", `Copied ${r.id}: bought ${quote.sharesOut.toFixed(2)} ${r.signal.side.toUpperCase()} for $${pick.amount.toFixed(2)}${fee > 0 ? ` (Miokuri fee $${fee.toFixed(3)} included)` : ""}. ${pick.why}`, { receiptId: r.id, tx });
     } catch (e) {
       const msg = (e as Error).message.split("\n")[0];

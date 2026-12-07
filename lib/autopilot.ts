@@ -1,4 +1,5 @@
 import { barOf, feePoints } from "./fees";
+import { takes, type Rules } from "./practice";
 import type { AutopilotRules, DeskData, Receipt } from "./types";
 
 /**
@@ -12,6 +13,11 @@ import type { AutopilotRules, DeskData, Receipt } from "./types";
 const DAY = 86_400_000;
 /** Only recent decisions: older ones were priced for a market that has moved on. */
 export const AUTOPILOT_MAX_AGE_MS = 6 * 3600_000;
+/** A strategy's pick is a price the desk was quoted a moment ago: act on it soon or not at all. */
+export const STRATEGY_PICK_MAX_AGE_MS = 30 * 60_000;
+
+/** A creator's strategy the autopilot follows, and what it already did for it today (one per market and side a day, and the strategy's own daily count). */
+export interface Followed { id: string; name: string; rules: Rules; today: { taken: Set<string>; count: number } }
 
 export interface Spent { day: number; total: number }
 
@@ -21,7 +27,7 @@ export function spentBy(d: Pick<DeskData, "visitorTrades">, wallet: string, now:
 }
 
 export type AutoPick =
-  | { ok: true; receipt: Receipt; amount: number; why: string }
+  | { ok: true; receipt: Receipt; amount: number; why: string; /** All-in price limit per share. */ maxAvg: number; /** "desk" or "strategy:<id>". */ via: string; limitOf: string }
   | { ok: false; why: string };
 
 /**
@@ -34,7 +40,7 @@ export type AutoPick =
  */
 export function pickTrade(a: {
   receipts: Receipt[]; rules: AutopilotRules; minEdgeBps?: number; copied: Set<string>; live: Set<string>;
-  spent: Spent; balance: number; now: number; feeBps?: number;
+  spent: Spent; balance: number; now: number; feeBps?: number; follow?: Followed | null;
 }): AutoPick {
   const { rules, spent } = a;
   if (!rules.on) return { ok: false, why: "Autopilot is off." };
@@ -43,6 +49,7 @@ export function pickTrade(a: {
   if (leftDay < 1) return { ok: false, why: `Reached today's limit of $${rules.perDayUsdc}. It picks up again within 24 hours.` };
   const amount = Math.floor(Math.min(rules.perTradeUsdc, leftDay, leftTotal, a.balance) * 100) / 100;
   if (amount < 1) return { ok: false, why: "Not enough test money in your wallet for a trade." };
+  if (a.follow) return pickFromStrategy(a.follow, a, amount);
   const fresh = a.receipts
     .filter((r) => r.outcome === "COPIED" && r.risk.mandate && a.now - r.ts < AUTOPILOT_MAX_AGE_MS && a.live.has(r.signal.marketPda) && !a.copied.has(r.id))
     .filter((r) => a.minEdgeBps == null || r.risk.costs.edgeNet * 10_000 >= a.minEdgeBps)
@@ -52,5 +59,30 @@ export function pickTrade(a: {
   const r = clears[0];
   if (!r && fresh.length) return { ok: false, why: `Miokuri's recent buy doesn't clear its own bar once the ${(fee / 100).toFixed(2)}% fee is counted, so it isn't copied.` };
   if (!r) return { ok: false, why: "Nothing new to copy: Miokuri hasn't bought anything recent that fits your rules." };
-  return { ok: true, receipt: r, amount, why: `Miokuri bought ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };
+  return { ok: true, receipt: r, amount, maxAvg: r.risk.mandate!.maxAvgPrice, via: "desk", limitOf: "Miokuri's limit",
+    why: `Miokuri bought ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };
+}
+
+/**
+ * Following a creator's strategy: the newest decision (under 30 minutes old, live market, not copied yet) that the
+ * strategy's own rules take after costs and Miokuri's fee, inside the strategy's daily count and one per market and
+ * side a day. The price limit is what the strategy would pay (the quote plus Risk's costs plus the fee, all-in), or
+ * Miokuri's own limit when Miokuri bought that decision itself.
+ */
+function pickFromStrategy(f: Followed, a: { receipts: Receipt[]; copied: Set<string>; live: Set<string>; now: number; feeBps?: number }, amount: number): AutoPick {
+  if (f.today.count >= f.rules.perDay) return { ok: false, why: `${f.name} already made its ${f.rules.perDay} trade${f.rules.perDay === 1 ? "" : "s"} for today.` };
+  const fee = a.feeBps ?? 0;
+  const pick = a.receipts
+    .filter((r) => a.now - r.ts < STRATEGY_PICK_MAX_AGE_MS && a.live.has(r.signal.marketPda) && !a.copied.has(r.id) && !f.today.taken.has(`${r.signal.marketPda}:${r.signal.side}`))
+    .map((r) => ({ r, t: takes(f.rules, r, fee) }))
+    .filter((x) => x.t.ok)
+    .sort((x, y) => y.r.ts - x.r.ts)[0];
+  if (!pick) return { ok: false, why: `Nothing new from ${f.name}: none of Miokuri's last decisions fit its rules.` };
+  const r = pick.r;
+  // When Miokuri itself bought that decision, its own buy moved the price: a follower may pay up to the limit Miokuri
+  // allowed itself, the same rule as copying Miokuri directly.
+  const deskLimit = r.outcome === "COPIED" && r.risk.mandate ? r.risk.mandate.maxAvgPrice : 0;
+  const maxAvg = Number(Math.max(pick.t.then, deskLimit).toFixed(4));
+  return { ok: true, receipt: r, amount, maxAvg, via: `strategy:${f.id}`, limitOf: deskLimit > pick.t.then ? "Miokuri's limit" : `${f.name}'s limit`,
+    why: `${f.name} takes ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };
 }

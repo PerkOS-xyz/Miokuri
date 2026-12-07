@@ -23,8 +23,9 @@ function canonical(v: unknown): string {
 /** The exact text the wallet signs. Readable in the wallet's prompt: it says what is being saved, for which wallet, when. */
 export function memberMessage(wallet: string, ts: number, payload: MemberPayload): string {
   const a = payload.autopilot;
+  const what = a?.follow && a.follow !== "desk" ? `follow ${a.follow.replace("strategy:", "strategy ")}` : "copy Miokuri's buys";
   const auto = a?.on
-    ? `\nAutopilot ON: copy Miokuri's buys from this wallet, at most ${a.perTradeUsdc} test mUSDC a trade, ${a.perDayUsdc} a day, ${a.totalUsdc} in total.`
+    ? `\nAutopilot ON: ${what} from this wallet, at most ${a.perTradeUsdc} test mUSDC a trade, ${a.perDayUsdc} a day, ${a.totalUsdc} in total.`
     : "";
   const pr = payload.practice ? templateById(payload.practice.template)?.name ?? payload.practice.template : null;
   const practice = pr ? `\nPractice: ${pr}, ${payload.practice!.stakeUsdc} pretend dollars a trade. No money moves.` : "";
@@ -41,7 +42,9 @@ export function cleanAutopilot(p: unknown): AutopilotRules | null {
   if (!(perTrade >= 1 && perTrade <= L.autoPerTradeMax)) throw new Error(`autopilot: 1 to ${L.autoPerTradeMax} a trade`);
   if (!(perDay >= perTrade && perDay <= L.autoPerDayMax)) throw new Error(`autopilot: a day must be at least one trade and at most ${L.autoPerDayMax}`);
   if (!(total >= perDay && total <= L.autoTotalMax)) throw new Error(`autopilot: the total must be at least a day and at most ${L.autoTotalMax}`);
-  return { on: o.on === true, perTradeUsdc: perTrade, perDayUsdc: perDay, totalUsdc: total };
+  const follow = o.follow == null || o.follow === "desk" ? undefined : String(o.follow);
+  if (follow && !/^strategy:s\d{1,6}$/.test(follow)) throw new Error("autopilot: unknown thing to follow");
+  return { on: o.on === true, perTradeUsdc: perTrade, perDayUsdc: perDay, totalUsdc: total, ...(follow ? { follow } : {}) };
 }
 
 /** A practice choice, cleaned; throws on an unknown template or a stake that isn't offered. */
