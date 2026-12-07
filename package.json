@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --import ./tests/reg.mjs --experimental-strip-types --no-warnings tests/learning.test.mjs"
   },
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",

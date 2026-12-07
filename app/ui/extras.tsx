@@ -76,7 +76,7 @@ export function Learned({ learning }: { learning: Any }) {
         <span className={`label ${learning?.on ? "text-go" : "text-dim"}`}>{learning?.on ? "autolearning on" : "learning paused"}</span>
       </div>
       <p className="mt-1.5 text-[12.5px] leading-relaxed text-mute">
-        After every turn the desk marks its own receipts at the source&apos;s current price: what its copies are worth, and what the signals it let go would have made after costs. When a source&apos;s record is clear, it moves one setting one small step, inside the rails. Risk never learns.
+        After every turn the desk marks its own receipts at the source&apos;s current price: what its copies are worth, and what the signals it let go would have made after costs. When a source&apos;s record is clear, it moves one setting one small step, inside the rails. Each lesson counts only decisions made since the previous one, and it never asks for more than 0.3 pts less edge than the Strategist set. Risk never learns.
       </p>
       {lessons.length === 0 ? (
         <p className="mt-3 text-[12.5px] text-dim">No lesson yet: no source has a clear enough record. A move needs at least three decisions, each ten minutes old, pointing the same way.</p>

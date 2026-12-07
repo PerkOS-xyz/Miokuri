@@ -79,7 +79,7 @@ When a source has a clear enough record (at least three decisions, each at least
 - **Demote:** switch the source from execute to paper.
 - **Promote:** switch the source from paper to execute.
 
-Each move is a **Lesson**. It is hashed like a receipt, anchored on-chain as `perkos-agent:v1:LESSON:<root>` and can be checked at `/api/receipt/<id>`. Every value stays inside the rails, and Risk clamps it again. A source that has been set to ignore is never followed again. To freeze learning, set `LEARNING=off`.
+Each move is a **Lesson**. It is hashed like a receipt, anchored on-chain as `perkos-agent:v1:LESSON:<root>` and can be checked at `/api/receipt/<id>`. A lesson counts only decisions made since the previous lesson on that source, so no decision is evidence twice. Learning never asks for more than 0.3 pts less edge than the Strategist set. Every value stays inside the rails, and Risk clamps it again. A source that has been set to ignore is never followed again. To freeze learning, set `LEARNING=off`.
 
 Still venue-specific on purpose: the visitor's burner wallet in the browser (`lib/burner/*`,
 `lib/solana/pm-amm-helpers.ts`) signs pm-AMM transactions directly, and `scripts/spike.cjs` and
