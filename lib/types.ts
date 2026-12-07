@@ -33,6 +33,8 @@ export interface Source {
   promo: boolean;
   promoReasons: string[];
   addedAt: number;
+  /** For a followed wallet: the mirror it was picked for. Its fills are only read there. */
+  marketPda?: string;
 }
 
 export interface Signal {

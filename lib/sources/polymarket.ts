@@ -1,5 +1,8 @@
 import type { MarketSource, SourceHolder, SourceMarketRef, SourceQuote, SourceTrade } from "../ports";
 
+/** How far ahead a question may close and still be mirrored (pm-AMM has no limit of its own; this keeps markets short). */
+const MIRROR_MAX_DAYS = 120;
+
 /** Market-source adapter: Polymarket's public, key-less APIs. Everything Polymarket-specific stays in this file. */
 const GAMMA = "https://gamma-api.polymarket.com";
 const DATA = "https://data-api.polymarket.com/v2";
@@ -59,7 +62,9 @@ export const polymarketSource: MarketSource = {
       .map(toQuote)
       .filter((m) => {
         const days = (Date.parse(m.endDate) - now) / 86_400_000;
-        return m.pYes >= 0.12 && m.pYes <= 0.88 && days >= 1.5 && days <= 45 && Buffer.byteLength(m.question) <= maxQuestionBytes;
+        // Questions longer than the venue allows still qualify: the venue gets a shortened name, the desk keeps the full one.
+        void maxQuestionBytes;
+        return m.pYes >= 0.1 && m.pYes <= 0.9 && days >= 1.5 && days <= MIRROR_MAX_DAYS;
       });
   },
 

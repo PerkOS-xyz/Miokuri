@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Connection, PublicKey } from "@solana/web3.js";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import type { MarketAccount } from "@pm-amm/sdk";
-import { DEVNET, getBalances } from "@/lib/burner/burner";
+import { DEVNET, createBurnerClient, getBalances } from "@/lib/burner/burner";
 import { fetchMarkets, marketState, minOutput, quoteSwap } from "@/lib/solana/pm-amm-helpers";
 import { memberMessage, type MemberPayload } from "@/lib/member";
 import type { MemberStrategy } from "@/lib/types";
@@ -54,17 +54,19 @@ export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () 
   const [msg, setMsg] = useState<{ text: string; url?: string; copied?: boolean } | null>(null);
   const [gasAsked, setGasAsked] = useState(false);
   const pdas = markets.map((m) => m.pda).join(",");
+  // Quotes are readable before connecting: a throwaway, never-funded key that only reads the markets.
+  const reader = useMemo(() => client ?? createBurnerClient(new Connection(DEVNET.rpc, "confirmed"), Keypair.generate()), [client]);
 
   const read = useCallback(async () => {
-    if (!client || !pdas || document.visibilityState === "hidden") return;
+    if (!pdas || document.visibilityState === "hidden") return;
     try {
       const list = pdas.split(",");
-      const rows = await fetchMarkets(client, list.map((p) => new PublicKey(p)));
+      const rows = await fetchMarkets(reader, list.map((p) => new PublicKey(p)));
       const next: Record<string, MarketAccount> = {};
       rows.forEach((r, i) => { if (r) next[list[i]] = r; });
       setAccts(next);
     } catch { /* RPC rate limit: next tick */ }
-  }, [client, pdas]);
+  }, [reader, pdas]);
   useEffect(() => { const first = setTimeout(read, 0); const t = setInterval(read, 20_000); return () => { clearTimeout(first); clearInterval(t); }; }, [read]);
 
   // The public faucet sometimes has no SOL to give: the agent covers the visitor's fees once.

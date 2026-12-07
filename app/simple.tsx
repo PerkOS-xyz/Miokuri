@@ -25,6 +25,8 @@ const AMOUNTS = [1, 5, 10, 25];
 const usd = (x: number) => `$${x.toFixed(2)}`;
 const pc = (p: number) => `${Math.round(p * 100)}%`;
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
+/** A question short enough for a chip: drop "Will", the year and the question mark. */
+const shortQ = (q: string) => q.replace(/^Will (the )?/, "").replace(/ by December 31, 2026\?$| in 2026\?$| of 2026\?$| 2026\?$/, "").replace(/\?$/, "");
 const daysLeft = (endTs: number) => {
   const s = endTs - Math.floor(Date.now() / 1000);
   if (s <= 0) return "closed";
@@ -105,13 +107,18 @@ export default function SimpleDesk(p: Props) {
       </header>
 
       {markets.length > 1 && (
-        <nav className="mt-5 flex gap-2 overflow-x-auto text-[13px]" aria-label="Markets">
-          {markets.map((x: Any, i: number) => (
-            <button key={x.pda} onClick={() => { setMarketIdx(i); setSide(null); setAsk(null); }}
-              className={`shrink-0 rounded-full border px-3 py-1 ${i === marketIdx ? "border-paper text-paper" : "border-line text-mute hover:text-paper"}`}>
-              {x.name.replace(/^Will /, "").replace(/\?$/, "")}
-            </button>
-          ))}
+        <nav className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1 text-[13px]" aria-label="Markets">
+          {markets.map((x: Any, i: number) => {
+            const g = x.pSource != null && x.pAmm != null ? Math.abs(x.pSource - x.pAmm) : 0;
+            return (
+              <button key={x.pda} onClick={() => { setMarketIdx(i); setSide(null); setAsk(null); }} title={x.name}
+                className={`flex max-w-[260px] shrink-0 items-center gap-2 rounded-full border px-3 py-1 ${i === marketIdx ? "border-paper text-paper" : "border-line text-mute hover:text-paper"}`}>
+                <span className="truncate">{shortQ(x.name)}</span>
+                {x.pSource != null && <span className="num shrink-0 text-[11.5px] text-src">{pc(x.pSource)}</span>}
+                {g >= 0.03 && <span className="shrink-0 rounded-full bg-go/15 px-1.5 text-[10.5px] text-go" title="The price here is off from the crowd: one side is cheap">deal</span>}
+              </button>
+            );
+          })}
         </nav>
       )}
 

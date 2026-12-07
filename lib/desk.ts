@@ -79,13 +79,15 @@ async function openMirrorHeld(sourceMarketId?: string): Promise<MirrorMarket> {
       pm = pick;
     }
     if (d.markets.find((m) => m.sourceId === src.id && m.source.id === pm.id)) throw new Error("this market is already mirrored");
-    if (Buffer.byteLength(pm.question) > v.marketNameMaxBytes) throw new Error(`question is longer than the ${v.marketNameMaxBytes}-byte market name limit`);
+    // The venue's name field is short: a long question goes on-chain shortened; the desk keeps it whole.
+    let onchainName = pm.question;
+    while (Buffer.byteLength(onchainName) > v.marketNameMaxBytes) onchainName = onchainName.slice(0, -2).trimEnd() + "…";
     const past = await src.priceAgo(pm, 24);
     const p0 = past?.p ?? pm.pYes;
     const bps = Math.min(9900, Math.max(100, Math.round(p0 * 10_000)));
-    const duration = Math.min(Math.max(Math.floor((Date.parse(pm.endDate) - Date.now()) / 1000), 3600), 45 * 86_400);
+    const duration = Math.min(Math.max(Math.floor((Date.parse(pm.endDate) - Date.now()) / 1000), 3600), 120 * 86_400);
     log("desk", `Opening mirror market for "${pm.question}" at ${(bps / 100).toFixed(1)}%`);
-    const made = await v.createMarket({ name: pm.question, durationSecs: duration, initialPriceBps: bps, deposit: RAILS.mirrorDepositUsdc });
+    const made = await v.createMarket({ name: onchainName, durationSecs: duration, initialPriceBps: bps, deposit: RAILS.mirrorDepositUsdc });
     const ref = { id: pm.id, slug: pm.slug, eventSlug: pm.eventSlug, question: pm.question, conditionId: pm.conditionId, yesTokenId: pm.yesTokenId, endDate: pm.endDate, rule: pm.rule };
     const mk: MirrorMarket = {
       pda: made.ref, marketId: made.marketId, name: pm.question, createdAt: Date.now(), endTs: Math.floor(Date.now() / 1000) + duration,
@@ -100,7 +102,7 @@ async function openMirrorHeld(sourceMarketId?: string): Promise<MirrorMarket> {
       for (const h of await src.topHolders(ref, 6)) {
         const t = await src.walletTrades(h.wallet, ref, 3);
         if (t.some((x) => x.side === "BUY")) {
-          addSource({ id: `wallet:${h.wallet}`, type: "wallet", label: walletLabel(h), url: src.walletUrl(h.wallet), evidence: 5, promo: false, promoReasons: [], addedAt: Date.now() });
+          addSource({ id: `wallet:${h.wallet}`, type: "wallet", label: walletLabel(h), url: src.walletUrl(h.wallet), evidence: 5, promo: false, promoReasons: [], addedAt: Date.now(), marketPda: mk.pda });
           break;
         }
       }
@@ -144,7 +146,7 @@ async function followActive(mk: MirrorMarket): Promise<string | null> {
     const w = await from.mostActiveBuyer(mk.source, 6);
     if (!w) return null;
     const label = walletLabel(w);
-    addSource({ id: `wallet:${w.wallet}`, type: "wallet", label, url: from.walletUrl(w.wallet), evidence: 5, promo: false, promoReasons: [], addedAt: Date.now() });
+    addSource({ id: `wallet:${w.wallet}`, type: "wallet", label, url: from.walletUrl(w.wallet), evidence: 5, promo: false, promoReasons: [], addedAt: Date.now(), marketPda: mk.pda });
     return label;
   } catch (e) { log("scout", `Could not find an active wallet: ${(e as Error).message}`); return null; }
 }
@@ -316,15 +318,18 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
     const pNow = new Map<string, number>();
     const queue: { sig: Signal; cost: number; model: string }[] = [];
 
-    for (const [i, mk] of d.markets.entries()) {
+    // Markets are read in parallel so a desk with many mirrors still fits the turn's time budget.
+    // A followed wallet is only read on the mirror it was picked for (older ones: the mirrors that existed when it was added).
+    const readsWallet = (src: Source, mk: MirrorMarket) => (src.marketPda ? src.marketPda === mk.pda : mk.createdAt <= src.addedAt + 3_600_000);
+    await Promise.all(d.markets.map(async (mk, i) => {
       const acct = accts[i];
-      if (!acct) continue;
+      if (!acct) return;
       const pAmm = acct.price;
       // Each mirror is read through the adapter it was opened with; a mirror whose source has no adapter here is skipped, loudly.
       let src0: MarketSource;
       let pm: SourceQuote;
       try { src0 = sourceById(mk.sourceId); pm = await src0.market(mk.source.id); }
-      catch (e) { log("scout", `Source read failed for "${mk.name.slice(0, 32)}…": ${short(e)}`); continue; }
+      catch (e) { log("scout", `Source read failed for "${mk.name.slice(0, 32)}…": ${short(e)}`); return; }
       pNow.set(mk.pda, pm.pYes);
       for (const src of d.sources) {
         try {
@@ -334,7 +339,7 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
             if (moved) queue.push({ sig: marketProbSignal(src0, mk, src, pm, pAmm), cost: 0, model: "deterministic reader" });
             else log("scout", `No change on "${mk.name.slice(0, 32)}…" (${src0.name} ${(pm.pYes * 100).toFixed(1)}%, ${v.name} ${(pAmm * 100).toFixed(1)}%)`);
             d.lastCheck[src.id + mk.pda] = { pSource: pm.pYes, pAmm, verdict: "", at: Date.now() };
-          } else if (src.type === "wallet") {
+          } else if (src.type === "wallet" && readsWallet(src, mk)) {
             for (const sig of await walletSignals(src0, mk, src, seen)) queue.push({ sig, cost: 0, model: "deterministic reader" });
           }
         } catch (e) { log("scout", `Source ${src.label} failed: ${(e as Error).message}`); }
@@ -348,7 +353,7 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
         else log("scout", `Call from ${src.label} has no clear side: nothing to copy${r.judged ? ` (judge: ${r.judged.side} p ${r.judged.pSide.toFixed(2)}, on topic p ${r.judged.pOnTopic.toFixed(2)})` : ""}`);
       }
       d.pendingCalls = d.pendingCalls.filter((c) => c.marketPda !== mk.pda);
-    }
+    }));
     log("scout", `${queue.length} signal${queue.length === 1 ? "" : "s"} structured`);
 
     if (!d.strategy || d.turn % 12 === 0) {

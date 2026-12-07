@@ -41,14 +41,14 @@ export const RAILS = {
   /** Minimum evidence level a source needs before real execution (below = paper only). */
   minEvidenceToExecute: 3,
   mandateTtlSec: 120,
-  mirrorDepositUsdc: 150,
+  mirrorDepositUsdc: 100,
   /**
    * Rotation: when no live mirror has this much room left under the market cap, the desk opens the next one by
    * itself (the outside question that moved most in 24 h), up to `maxLiveMirrors`, keeping `mirrorReserveUsdc`
    * in the wallet after the deposit. On a test network it may refill from the faucet first.
    */
   rotateBelowRoomUsdc: 5,
-  maxLiveMirrors: 6,
+  maxLiveMirrors: 14,
   mirrorReserveUsdc: 60,
 };
 
