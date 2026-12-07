@@ -40,14 +40,14 @@ const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 /** Signing time for a save (called from an event handler, never during render). */
 const nowMs = () => Date.now();
 const solTx = (sig: string) => `https://solscan.io/tx/${sig}?cluster=devnet`;
-const ready = (w: PageWallet | null): w is PageWallet & { publicKey: PublicKey } => !!w && !!w.publicKey && !!w.client && (w.status === "ready" || w.status === "error");
+export const ready = (w: PageWallet | null): w is PageWallet & { publicKey: PublicKey } => !!w && !!w.publicKey && !!w.client && (w.status === "ready" || w.status === "error");
 
 export default function VisitorViews(props: Props) {
   return props.view === "mydesk" ? <MyDesk {...props} /> : <TradeMirrors {...props} />;
 }
 
 /** Reading the mirrors, buying, copying and topping up: shared by both views. */
-function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () => void) {
+export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () => void) {
   const client = wallet?.client ?? null, publicKey = wallet?.publicKey ?? null, balances = wallet?.balances ?? null;
   const [accts, setAccts] = useState<Record<string, MarketAccount>>({});
   const [busy, setBusy] = useState("");

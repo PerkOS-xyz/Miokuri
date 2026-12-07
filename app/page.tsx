@@ -12,6 +12,7 @@ import type { PageWallet } from "./wallet-root";
 const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => <p className="text-sm text-mute">Loading…</p> });
 // One wallet connection for the whole page, loaded in the browser only.
 const WalletRoot = dynamic(() => import("./wallet-root"), { ssr: false });
+const Terminal = dynamic(() => import("./terminal"), { ssr: false, loading: () => <p className="p-8 text-sm text-mute">Opening your desk…</p> });
 
 const AUTO_MIN = process.env.NEXT_PUBLIC_AUTO_TURN_MIN || "";
 const RECEIPTS_PAGE = 8;
@@ -239,7 +240,11 @@ export default function Page() {
   return (
     <>
       <WalletRoot onWallet={setWallet} />
-      {view === "desk" && <Tape receipts={s.receipts} onPick={pick} />}
+      {view === "me" && hasMarkets ? (
+        <Terminal s={s} wallet={wallet} me={me} reloadMe={reloadMe} refresh={refresh} marketIdx={marketIdx} setMarketIdx={setMarketIdx}
+          history={history} ticks={ticks} connect={connect} goDesk={() => setView("desk")} onPick={(id) => { setView("desk"); setTimeout(() => pick(id), 300); }} />
+      ) : (<>
+      <Tape receipts={s.receipts} onPick={pick} />
       <main className="mx-auto max-w-[1280px] px-5 pb-24 pt-6">
         {/* Identity */}
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -287,11 +292,6 @@ export default function Page() {
           </div>
         </header>
 
-        {view === "me" && hasMarkets ? (
-          <div className="mt-6">
-            <Visitor view="mydesk" wallet={wallet} me={me} reloadMe={reloadMe} markets={visitorMarkets} sources={visitorSources} copy={null} onCopyDone={() => setCopyReq(null)} onTrade={refresh} connect={connect} goMe={() => setView("me")} />
-          </div>
-        ) : (<>
 
         {/* What it is, and the number that says it */}
         <section className="mt-10 grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
@@ -580,7 +580,6 @@ export default function Page() {
           </div>
         </div>
 
-        </>)}
 
         <footer className="mt-14 border-t border-line pt-5 text-[11.5px] leading-relaxed text-dim">
           Devnet only: test tokens with no value. Not financial advice and no promise of returns. {s.brand.name} · {s.brand.descriptor}. {s.brand.builtBy}.
@@ -597,6 +596,7 @@ export default function Page() {
           )}
         </footer>
       </main>
+      </>)}
     </>
   );
 }

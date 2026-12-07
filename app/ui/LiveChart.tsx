@@ -43,14 +43,16 @@ function fromReceipts(market: Any, receipts: Any[]): { venue: Pt[]; source: Pt[]
   return { venue, source, marks };
 }
 
-export function LiveChart({ market, receipts, history, ticks, venueName, sourceName, picked, onPick }: {
+export function LiveChart({ market, receipts, history, ticks, venueName, sourceName, picked, onPick, height }: {
   market: Any; receipts: Any[]; history: History; ticks: Tick[]; venueName: string; sourceName: string; picked: string | null; onPick: (id: string) => void;
+  /** Fixed chart height (the terminal fills its panel); default depends on width. */
+  height?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(760);
   const [range, setRange] = useState("all");
   const [hover, setHover] = useState<number | null>(null);
-  const h = w < 560 ? 250 : 330;
+  const h = height ?? (w < 560 ? 250 : 330);
 
   useEffect(() => {
     const el = box.current;
