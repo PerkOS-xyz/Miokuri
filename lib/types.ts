@@ -236,11 +236,13 @@ export interface DeskData {
   perpReceipts: PerpReceipt[];
   perpSeq: number;
   stakeToday: { day: string; n: number };
-  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string; /** Placed by the autopilot with the visitor's delegated permission. */ auto?: boolean }[];
+  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string; /** Placed by the autopilot with the visitor's delegated permission. */ auto?: boolean; /** Miokuri's fee paid in the same transaction, read from the chain. */ fee?: number }[];
   /** What the autopilot did or declined for each visitor, newest last. Public facts only. */
   autopilotLog: AutopilotNote[];
   /** Capped noes that repeated a receipt (same market and side, caps full, no buy since): counted here instead of re-written. */
   capRepeats: Record<string, { skipped: number; lastAt: number }>;
+  /** Wallets waiting for the Pro plan (address and time only). */
+  waitlist: { wallet: string; ts: number; plan: "pro" }[];
   /** Everything the desk learned from its own receipts, oldest first. */
   lessons: Lesson[];
   lessonSeq: number;

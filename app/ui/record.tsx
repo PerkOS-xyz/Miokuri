@@ -117,6 +117,7 @@ export function TrackRecord({ s }: { s: Any }) {
           )}
         </div>
       )}
+      <Earns e={s.economics} />
       <p className="mt-3 text-[12px] leading-relaxed text-dim">
         Test money on Solana devnet. The markets haven&apos;t resolved yet, so every number here moves with the price. A no counts as avoided when buying then, after the costs the crew quoted, would be worth less now. Past results don&apos;t predict future ones.
       </p>
@@ -135,6 +136,47 @@ export function DeskFull({ caps }: { caps: Any }) {
         ? <span className="text-paper">Desk full for today: it spent its ${caps.dailyCap} daily limit{when}.</span>
         : <span className="text-paper">Some markets are at their limit.</span>}
       {caps.repeats > 0 && <span className="text-mute">{caps.repeats} repeat{caps.repeats === 1 ? "" : "s"} of the same capped answer were counted, not written again.</span>}
+    </div>
+  );
+}
+
+/**
+ * How Miokuri earns, said plainly and with its own numbers: a small fee on copies only, taken in the same transaction,
+ * what one decision costs in AI, and how many of its yes decisions would still be a yes for a copier at each fee level.
+ */
+function Earns({ e }: { e: Any }) {
+  if (!e) return null;
+  const pct = (bps: number) => `${Number((bps / 100).toFixed(2))}%`;
+  const s = e.sensitivity;
+  return (
+    <div className="mt-5 rounded-2xl border border-line p-5" aria-label="How Miokuri earns">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-[16px] text-paper">How Miokuri earns</p>
+        <a className="link text-[12px] text-mute" href={e.feeAccountUrl} target="_blank" rel="noreferrer">Fee account on Solana ↗</a>
+      </div>
+      <div className="mt-3 grid gap-5 text-[13px] leading-relaxed text-mute lg:grid-cols-3">
+        <p>
+          <span className="text-paper">{pct(e.feeBps)} of each trade you copy</span>, taken from your own wallet in the same transaction as the buy and sent only to Miokuri&apos;s fee account. Your own moves are free, and Miokuri never holds your money.
+          <span className="num mt-2 block text-dim">So far: {usd(e.feesCollected)} from {e.feeCopies} copied trade{e.feeCopies === 1 ? "" : "s"} (test money)</span>
+        </p>
+        <p>
+          <span className="text-paper">The fee is a cost like any other.</span> A copy only goes through when the edge still clears the bar after the fee, and the price limit counts the fee too.
+          <span className="num mt-2 block text-dim">AI cost per decision: ${e.aiPerDecision.toFixed(4)}, decided once for everyone</span>
+        </p>
+        {s?.yes > 0 && (
+          <div>
+            <p className="text-paper">Of its {s.yes} yes decisions, still a yes for you with a fee of</p>
+            <ul className="num mt-2 grid grid-cols-5 gap-1.5 text-center">
+              {s.levels.map((l: Any) => (
+                <li key={l.bps} className={`rounded-lg border px-1 py-1.5 ${l.bps === e.feeBps ? "border-paper/60 text-paper" : "border-line"}`}>
+                  <span className="block text-[15px]">{l.stillYes}</span>
+                  <span className="block text-[10.5px] text-dim">{pct(l.bps)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -5,9 +5,10 @@ import { quoteSwap } from "@/lib/solana/pm-amm-helpers";
 import { GATE_WORDS, crewForMove, narrate, payout } from "@/lib/explain";
 import { AgentGraph } from "./ui/agent-graph";
 import { Autopilot } from "./ui/autopilot";
+import { ProPlan } from "./ui/pro";
 import { type Any, ago } from "./ui/kit";
 import { WalletMenu } from "./ui/wallet-menu";
-import { DEFAULT_STRATEGY, ready, useTrader, type CopyRequest, type Me } from "./visitor";
+import { DEFAULT_STRATEGY, FEE, ready, useTrader, type CopyRequest, type Me } from "./visitor";
 import type { PageWallet } from "./wallet-root";
 
 interface Props {
@@ -282,6 +283,7 @@ export default function SimpleDesk(p: Props) {
                   {t.busy ? "Sign in your wallet…" : copyable ? `Copy Miokuri: ${S} for ${usd(amt)}` : `Buy ${S} for ${usd(amt)}`}
                 </button>
               )}
+              {conn && copyable && FEE.bps > 0 && <p className="mt-2 text-center text-[12px] text-dim">Includes Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% copy fee ({usd(amt * FEE.bps / 10_000)}), paid in the same transaction. Your own moves are free.</p>}
               <button onClick={() => setPassed(true)} className="mt-2 w-full py-1.5 text-[13px] text-mute hover:text-paper">Let it go</button>
               {passed && <p className="text-center text-[12.5px] text-mute">Good. Passing is often the right call, and it costs nothing.</p>}
               {t.msg && <p className="mt-2 text-[12.5px] text-mute">{t.msg.text} {t.msg.url && <a className="link" href={t.msg.url} target="_blank" rel="noreferrer">See it on Solana ↗</a>}</p>}
@@ -312,6 +314,7 @@ export default function SimpleDesk(p: Props) {
           </section>
 
           {conn && me && <Autopilot wallet={wallet} me={me} reloadMe={p.reloadMe} />}
+          {conn && me && wallet?.publicKey && <ProPlan me={me} wallet={wallet.publicKey.toBase58()} reloadMe={p.reloadMe} />}
         </aside>
       </div>
 

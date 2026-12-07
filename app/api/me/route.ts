@@ -1,3 +1,5 @@
+import { geoOf } from "@/lib/geo";
+import { PRO } from "@/lib/fees";
 import { load, log, save } from "@/lib/store";
 import { agentWallets, venue } from "@/lib/wiring";
 import { spentBy } from "@/lib/autopilot";
@@ -72,7 +74,9 @@ export async function GET(req: Request) {
       log: d.autopilotLog.filter((n) => n.wallet === key).slice(-12).reverse(),
     };
 
-    return { wallet: key, member, positions, copies, matches, autopilot, limits: MEMBER_LIMITS };
+    const geo = geoOf(req.headers);
+    const pro = { usdPerMonth: PRO.usdPerMonth, joined: d.waitlist.some((w) => w.wallet === key), count: d.waitlist.length };
+    return { wallet: key, member, positions, copies, matches, autopilot, limits: MEMBER_LIMITS, geo, pro };
   });
 }
 

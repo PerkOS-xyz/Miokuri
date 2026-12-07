@@ -20,6 +20,12 @@ import { assertDevnet, solWallet } from "../solana/wallet";
  *
  * Checked on devnet before this was written (scripts/swig-spike.mjs): a buy inside the cap passes, a buy over it is
  * refused on-chain, a buy signed before a revoke is refused after it, and the owner withdraws the rest.
+ *
+ * Miokuri's fee uses a SECOND role for the same autopilot key, which may only send the quote token to the fee account,
+ * up to a small daily amount. It is separate because a token destination limit on the buy role would also bind the
+ * buy itself. Checked on devnet (scripts/swig-fee-spike.mjs, variant C): buy + fee in one transaction passes; either
+ * role sending to anyone else, the fee role going over its limit, and the fee role trying to buy are all refused.
+ * Roles are told apart by order: the buy role is added first, the fee role second.
  */
 const ID_SEED = "miokuri:autopilot:v1:";
 /** About a day of slots at 400 ms. Swig windows are counted in slots, not hours. */
@@ -61,8 +67,8 @@ async function load(owner: string) {
   const a = swigAddresses(owner);
   const swig = await fetchNullableSwig(solWallet().conn, a.config, { commitment: "confirmed" });
   const key = agentKey();
-  const role = swig && key ? swig.findRolesByEd25519SignerPk(key.publicKey)[0] ?? null : null;
-  return { ...a, swig, role };
+  const roles = swig && key ? [...swig.findRolesByEd25519SignerPk(key.publicKey)].sort((x, y) => x.id - y.id) : [];
+  return { ...a, swig, role: roles[0] ?? null, feeRole: roles[1] ?? null, roles };
 }
 
 export const swigAgentWallets: AgentWallets = {
@@ -72,7 +78,7 @@ export const swigAgentWallets: AgentWallets = {
 
   async status(owner) {
     const s = await load(owner);
-    return { account: s.wallet.toBase58(), exists: !!s.swig, active: !!s.role };
+    return { account: s.wallet.toBase58(), exists: !!s.swig, active: !!s.role, feeRole: !!s.feeRole };
   },
 
   async grant(owner, a) {
@@ -86,19 +92,28 @@ export const swigAgentWallets: AgentWallets = {
       const create = await getCreateSwigInstruction({ payer: who, id: s.id, authorityInfo: createEd25519AuthorityInfo(who), actions: Actions.set().all().get() });
       return [[plain(create), plain(createAssociatedTokenAccountIdempotentInstruction(who, ata(mint, s.wallet), s.wallet, mint))]];
     }
-    if (s.role) return [];
-    // Step 2: the autopilot's role. Only the venue's programs; at most `perDay` of the quote token per ~day.
+    // The fee role: only to the fee account's token account, at most `fee.perDay` per ~day.
+    const feeAdd = async () => a.fee && a.fee.perDay > 0
+      ? (await getAddAuthorityInstructions(s.swig!, 0, createEd25519AuthorityInfo(key.publicKey),
+        Actions.set().tokenRecurringDestinationLimit({ mint, recurringAmount: BigInt(Math.ceil(a.fee.perDay * UNITS)), window: DAY_SLOTS, destination: ata(mint, new PublicKey(a.fee.to)) }).get(), { payer: who })).map(plain)
+      : [];
+    if (s.role) return s.feeRole || !a.fee ? [] : [await feeAdd()].filter((t) => t.length);
+    // Step 2: the autopilot's buy role. Only the venue's programs; at most `perDay` of the quote token per ~day.
     let actions = Actions.set();
     for (const p of a.programs) actions = actions.programLimit({ programId: new PublicKey(p) });
     actions = actions.tokenRecurringLimit({ mint, recurringAmount: BigInt(Math.round(a.perDay * UNITS)), window: DAY_SLOTS });
     const add = await getAddAuthorityInstructions(s.swig, 0, createEd25519AuthorityInfo(key.publicKey), actions.get(), { payer: who });
+    // Step 3 (the fee role) comes on the next round, once the buy role exists and the order is settled.
     return [add.map(plain)];
   },
 
   async revoke(owner) {
     const s = await load(owner);
-    if (!s.swig || !s.role) return [];
-    return (await getRemoveAuthorityInstructions(s.swig, 0, s.role.id, { payer: new PublicKey(owner) })).map(plain);
+    if (!s.swig || !s.roles.length) return [];
+    // Every role of the autopilot's key (buy and fee), newest first.
+    const out: PlainIx[] = [];
+    for (const r of [...s.roles].reverse()) out.push(...(await getRemoveAuthorityInstructions(s.swig, 0, r.id, { payer: new PublicKey(owner) })).map(plain));
+    return out;
   },
 
   async withdraw(owner, mints) {
@@ -124,14 +139,20 @@ export const swigAgentWallets: AgentWallets = {
     const key = agentKey();
     const s = await load(owner);
     if (!key || !s.swig || !s.role) return null;
-    const swig = s.swig, roleId = s.role.id;
+    const swig = s.swig, roleId = s.role.id, feeRoleId = s.feeRole?.id ?? null, wallet = s.wallet;
     return {
       address: s.wallet.toBase58(),
       payer: key.publicKey.toBase58(),
-      async run(ixs, setup) {
+      feeRole: feeRoleId != null,
+      async run(ixs, setup, fee) {
         await assertDevnet();
         const { conn } = solWallet();
         const inner = await getSignInstructions(swig, roleId, ixs.map(real), false, { payer: key.publicKey });
+        if (fee && fee.amountRaw > 0 && feeRoleId != null) {
+          const mint = new PublicKey(fee.mint), to = new PublicKey(fee.to);
+          setup = [...setup, plain(createAssociatedTokenAccountIdempotentInstruction(key.publicKey, ata(mint, to), to, mint))];
+          inner.push(...await getSignInstructions(swig, feeRoleId, [createTransferInstruction(ata(mint, wallet), ata(mint, to), wallet, BigInt(fee.amountRaw))], false, { payer: key.publicKey }));
+        }
         const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
         const tx = new Transaction({ feePayer: key.publicKey, blockhash, lastValidBlockHeight })
           .add(ComputeBudgetProgram.setComputeUnitLimit({ units: 1_200_000 }), ...setup.map(real), ...inner);
@@ -154,7 +175,7 @@ export const swigAgentWallets: AgentWallets = {
 /** No autopilot: every trade needs the visitor's own signature. */
 export const noAgentWallets: AgentWallets = {
   id: "off", name: "None", live: () => false,
-  status: async (owner) => ({ account: owner, exists: false, active: false }),
+  status: async (owner) => ({ account: owner, exists: false, active: false, feeRole: false }),
   grant: async () => { throw new Error("the autopilot is not available on this deployment"); },
   revoke: async () => [], withdraw: async () => [], actingAs: async () => null,
 };

@@ -6,7 +6,7 @@ import { PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { DEFAULT_AUTOPILOT, memberMessage, type MemberPayload } from "@/lib/member";
 import type { AutopilotRules } from "@/lib/types";
 import type { PlainIx } from "@/lib/ports";
-import type { Me } from "../visitor";
+import { FEE, type Me } from "../visitor";
 import type { PageWallet } from "../wallet-root";
 import { ago } from "./kit";
 
@@ -59,7 +59,7 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
   /** Asks the desk to prepare, then signs and sends each transaction in the visitor's wallet. */
   const signAll = async (action: string, extra: Record<string, unknown> = {}) => {
     let last = "";
-    for (let round = 0; round < 3; round++) {
+    for (let round = 0; round < 4; round++) {
       const { txs } = await api<{ txs: PlainIx[][] }>("/api/autopilot/prepare", { wallet: addr, action, ...extra });
       if (!txs.length) break;
       for (const t of txs) last = await wallet.sendInstructions(t.map(real));
@@ -111,10 +111,11 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             ["Worst case", `you lose at most ${usd(draft.totalUsdc)}, and only money you move into its wallet`],
             ["In one day", `at most ${usd(draft.perDayUsdc)}, enforced by Solana`],
             ["Never", "your own wallet, other apps, or withdrawing to anyone but you"],
+            ["Miokuri fee", `${(FEE.bps / 100).toFixed(1)}% of each copied trade, in the same transaction, only to Miokuri's fee account`],
             ["Stop it", "Revoke on Solana, one signature, any time"],
           ]} />
           <button onClick={turnOn} disabled={!!busy} className="mt-4 w-full rounded-xl bg-paper py-2.5 text-[14px] font-medium text-ink disabled:opacity-60">{busy || "Turn on autopilot"}</button>
-          <p className="mt-2 text-[12px] leading-relaxed text-dim">You sign three times: your limits, then two Solana transactions that create your autopilot wallet (you own it) and give Miokuri a limited role inside it. Limits are enforced by code and by Solana, not by the AI. Revoke any time.</p>
+          <p className="mt-2 text-[12px] leading-relaxed text-dim">You sign four times: your limits, then three Solana transactions that create your autopilot wallet (you own it), give Miokuri a limited role to buy inside it, and a second role that can only pay its fee. Limits are enforced by code and by Solana, not by the AI. Revoke any time.</p>
           {ap.exists && (
             <div className="mt-4 border-t border-line pt-4">
               <p className="text-[12.5px] leading-relaxed text-mute">

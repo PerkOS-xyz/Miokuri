@@ -57,7 +57,7 @@ export interface Venue {
    */
   buy(market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number): Promise<string>;
   /** The same buy, made from a visitor's agent account by the autopilot's limited role. Optional. */
-  buyFrom?(acct: ActingAccount, market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number): Promise<string>;
+  buyFrom?(acct: ActingAccount, market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number, fee?: { amount: number; to: string }): Promise<string>;
   /** Native and quote-token balance of any address (agent accounts included). Optional. */
   balancesOf?(address: string): Promise<{ native: number; quote: number }>;
   /** What an agent role needs on this venue: the programs it calls and the token it spends. Optional. */
@@ -87,7 +87,7 @@ export interface Venue {
    * was signed by `wallet` and touched the market `marketRef`. `ok: false` carries the reason. Throws when the
    * network cannot be asked, so the caller never records what it could not check.
    */
-  verifyTrade(a: { tx: string; wallet: string; marketRef: string }): Promise<{ ok: boolean; reason?: string; quoteSpent?: number }>;
+  verifyTrade(a: { tx: string; wallet: string; marketRef: string; feeTo?: string }): Promise<{ ok: boolean; reason?: string; quoteSpent?: number; feePaid?: number }>;
 
   txUrl(tx: string): string;
   accountUrl(address: string): string;
@@ -230,8 +230,14 @@ export interface ActingAccount {
   address: string;
   /** Who pays fees and rent for `setup` (the autopilot's own key). */
   payer: string;
-  /** Runs `ixs` as `address` under the agent's role; `setup` runs first, outside the role, paid by the agent. Returns the tx id. */
-  run(ixs: PlainIx[], setup: PlainIx[]): Promise<string>;
+  /** Whether the owner granted the fee role: only then can `run` pay Miokuri's fee (and only to the fee account). */
+  feeRole: boolean;
+  /**
+   * Runs `ixs` as `address` under the agent's role; `setup` runs first, outside the role, paid by the agent. With
+   * `fee`, the same transaction also moves that much of the quote token to the fee account, under the fee role.
+   * Returns the tx id.
+   */
+  run(ixs: PlainIx[], setup: PlainIx[], fee?: { mint: string; amountRaw: number; to: string }): Promise<string>;
 }
 
 /**
@@ -245,9 +251,9 @@ export interface AgentWallets {
   /** False when this deployment has no autopilot key. */
   live(): boolean;
   /** The owner's agent account, whether it exists yet, and whether the autopilot's role is active on it. */
-  status(owner: string): Promise<{ account: string; exists: boolean; active: boolean }>;
+  status(owner: string): Promise<{ account: string; exists: boolean; active: boolean; feeRole: boolean }>;
   /** Transactions (each a list of instructions) the OWNER signs, in order: create the account if needed, then grant the role. */
-  grant(owner: string, a: { perDay: number; programs: string[]; quoteMint: string }): Promise<PlainIx[][]>;
+  grant(owner: string, a: { perDay: number; programs: string[]; quoteMint: string; fee?: { to: string; perDay: number } }): Promise<PlainIx[][]>;
   /** One transaction the owner signs to remove the autopilot's role. */
   revoke(owner: string): Promise<PlainIx[]>;
   /** One transaction the owner signs to move these tokens' balances from the agent account to their own wallet. */

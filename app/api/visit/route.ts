@@ -1,3 +1,4 @@
+import { feeConfig } from "@/lib/fees";
 import { load, log, save, withLock } from "@/lib/store";
 import { venue } from "@/lib/wiring";
 import { handle } from "@/lib/http";
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
 
     // Checked before taking the writer lock: the chain may be slow, the desk should not wait on it.
     let checked: Awaited<ReturnType<typeof v.verifyTrade>>;
-    try { checked = await v.verifyTrade({ tx, wallet, marketRef: marketPda }); }
+    try { checked = await v.verifyTrade({ tx, wallet, marketRef: marketPda, feeTo: feeConfig().wallet }); }
     catch { throw new Error(`could not check that transaction on ${v.network} right now: nothing was recorded, try again in a moment`); }
     if (!checked.ok) throw new Error(`trade not recorded: ${checked.reason ?? "it could not be verified"}`);
 
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
       // A copy of a decision counts only when that receipt exists and is the same market and side.
       const of = typeof b.copyOf === "string" ? d.receipts.find((r) => r.id === b.copyOf) : undefined;
       const copyOf = of && of.signal.marketPda === marketPda && of.signal.side === side ? of.id : undefined;
-      d.visitorTrades.push({ wallet, tx, side, usdc, marketPda, ts: Date.now(), ...(copyOf ? { copyOf } : {}) });
+      d.visitorTrades.push({ wallet, tx, side, usdc, marketPda, ts: Date.now(), ...(copyOf ? { copyOf } : {}), ...(checked.feePaid ? { fee: checked.feePaid } : {}) });
       if (d.visitorTrades.length > 1000) d.visitorTrades = d.visitorTrades.slice(-1000);
       log("desk", `Visitor ${wallet.slice(0, 4)}…${wallet.slice(-4)} ${copyOf ? `copied ${copyOf}` : "traded"} ${side.toUpperCase()} from its own wallet`); save();
     }, 25_000);

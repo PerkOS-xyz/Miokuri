@@ -1,3 +1,4 @@
+import { barOf, feePoints } from "./fees";
 import type { AutopilotRules, DeskData, Receipt } from "./types";
 
 /**
@@ -28,11 +29,12 @@ export type AutoPick =
  *  - Only COPIED decisions (Miokuri bought with real test money), younger than 6 h, on a live market.
  *  - Not one this wallet already copied (by hand or by autopilot).
  *  - Only if the visitor's own minimum edge, when set, is met.
+ *  - Only if the desk's edge still clears the same bar after Miokuri's fee (feeBps), at the price the desk allowed.
  *  - Amount: the per-trade limit, cut to what is left of the day and the total, and to the wallet's balance.
  */
 export function pickTrade(a: {
   receipts: Receipt[]; rules: AutopilotRules; minEdgeBps?: number; copied: Set<string>; live: Set<string>;
-  spent: Spent; balance: number; now: number;
+  spent: Spent; balance: number; now: number; feeBps?: number;
 }): AutoPick {
   const { rules, spent } = a;
   if (!rules.on) return { ok: false, why: "Autopilot is off." };
@@ -45,7 +47,10 @@ export function pickTrade(a: {
     .filter((r) => r.outcome === "COPIED" && r.risk.mandate && a.now - r.ts < AUTOPILOT_MAX_AGE_MS && a.live.has(r.signal.marketPda) && !a.copied.has(r.id))
     .filter((r) => a.minEdgeBps == null || r.risk.costs.edgeNet * 10_000 >= a.minEdgeBps)
     .sort((x, y) => y.ts - x.ts);
-  const r = fresh[0];
+  const fee = a.feeBps ?? 0;
+  const clears = fresh.filter((r) => r.risk.costs.edgeNet - feePoints(fee, r.risk.mandate!.maxAvgPrice) >= (barOf(r) ?? 0));
+  const r = clears[0];
+  if (!r && fresh.length) return { ok: false, why: `Miokuri's recent buy doesn't clear its own bar once the ${(fee / 100).toFixed(2)}% fee is counted, so it isn't copied.` };
   if (!r) return { ok: false, why: "Nothing new to copy: Miokuri hasn't bought anything recent that fits your rules." };
   return { ok: true, receipt: r, amount, why: `Miokuri bought ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };
 }

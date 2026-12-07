@@ -1,3 +1,5 @@
+import { geoOf } from "@/lib/geo";
+import { feeConfig } from "@/lib/fees";
 import { PublicKey } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { handle } from "@/lib/http";
@@ -31,9 +33,14 @@ export async function POST(req: Request) {
     const d = load();
 
     if (b.action === "grant") {
+      const geo = geoOf(req.headers);
+      if (geo.enforced && geo.blocked) throw new Error(`the autopilot isn't offered in your country (${geo.country}) yet`);
       const rules = d.members[owner]?.autopilot;
       if (!rules?.on) throw new Error("save your autopilot limits first (signed), then grant");
-      return { txs: await ag.grant(owner, { perDay: rules.perDayUsdc, programs: scope.programs, quoteMint: scope.quoteMint }) };
+      // The fee role may send at most the day's fee on the daily limit (rounded up a cent), and only to the fee account.
+      const fee = feeConfig();
+      const feeDay = fee.bps > 0 ? Math.ceil(rules.perDayUsdc * fee.bps / 100) / 100 + 0.01 : 0;
+      return { txs: await ag.grant(owner, { perDay: rules.perDayUsdc, programs: scope.programs, quoteMint: scope.quoteMint, ...(feeDay > 0 ? { fee: { to: fee.wallet, perDay: feeDay } } : {}) }) };
     }
     if (b.action === "revoke") return { txs: [await ag.revoke(owner)].filter((t) => t.length) };
     if (b.action === "withdraw") {

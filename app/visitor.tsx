@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import type { MarketAccount } from "@pm-amm/sdk";
+import { copyWithFeeIxs } from "@/lib/copy-fee";
+import { feeConfig, splitFee } from "@/lib/fees";
 import { DEVNET, createBurnerClient, getBalances } from "@/lib/burner/burner";
 import { fetchMarkets, marketState, minOutput, quoteSwap } from "@/lib/solana/pm-amm-helpers";
 import { memberMessage, type MemberPayload } from "@/lib/member";
@@ -24,6 +26,8 @@ export interface Me {
   positions: { pda: string; name: string; yes: number; no: number; pAmm: number | null; pSource: number | null; spentHere: number; valueAtAmm: number | null; valueAtSource: number | null }[];
   copies: { tx: string; ts: number; side: string; usdc: number; receiptId: string; headline: string; agentAvg: number | null; maxAvg: number | null; marketPda: string }[];
   matches: { id: string; ts: number; headline: string; sourceId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; edgeNet: number; favorite: boolean; priceNow: number | null; open: boolean }[];
+  geo?: { country: string | null; blocked: boolean; enforced: boolean };
+  pro?: { usdPerMonth: number; joined: boolean; count: number };
 }
 interface Props {
   view: "panel" | "mydesk";
@@ -46,6 +50,8 @@ const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 /** Signing time for a save (called from an event handler, never during render). */
 const nowMs = () => Date.now();
 const solTx = (sig: string) => `https://solscan.io/tx/${sig}?cluster=devnet`;
+/** Miokuri's fee on copies, the same numbers the server checks. */
+export const FEE = feeConfig();
 export const ready = (w: PageWallet | null): w is PageWallet & { publicKey: PublicKey } => !!w && !!w.publicKey && !!w.client && (w.status === "ready" || w.status === "error");
 
 export default function VisitorViews(props: Props) {
@@ -95,16 +101,24 @@ export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () 
       const now = fresh ?? accts[pda];
       if (!now) throw new Error("market not loaded yet");
       const dir = side === "yes" ? "usdcToYes" : "usdcToNo";
-      const q = quoteSwap(now, dir, stake * 1e6);
-      // A copy keeps the agent's own price limit: never more per share than the agent allowed itself.
+      // A copy pays Miokuri's fee out of the amount, in the same transaction; the visitor's own moves are free.
+      const fee = copyOf ? splitFee(stake, FEE.bps) : { fee: 0, trade: stake };
+      const q = quoteSwap(now, dir, fee.trade * 1e6);
+      // A copy keeps the agent's own price limit, all-in: never more per share, fee included, than the agent allowed itself.
       let minOut = minOutput(q, 150);
       if (copyOf) {
         const avg = stake / (q.out / 1e6);
-        if (avg > copyOf.maxAvgPrice) throw new Error(`the price is ${(avg * 100).toFixed(1)}c now, past the agent's limit of ${(copyOf.maxAvgPrice * 100).toFixed(1)}c: nothing was sent`);
+        if (avg > copyOf.maxAvgPrice) throw new Error(`the price is ${(avg * 100).toFixed(1)}c a share${fee.fee > 0 ? " with the fee" : ""} now, past the agent's limit of ${(copyOf.maxAvgPrice * 100).toFixed(1)}c: nothing was sent`);
         minOut = Math.max(minOut, Math.ceil((stake / copyOf.maxAvgPrice) * 1e6));
       }
-      const tx = await client.send.swap(new PublicKey(pda), dir, Math.round(stake * 1e6), minOut);
-      setMsg({ text: `${copyOf ? `Copied ${copyOf.receiptId}: bought` : "Bought"} ${(q.out / 1e6).toFixed(2)} ${side.toUpperCase()} for ${stake} mUSDC.`, url: solTx(tx), copied: !!copyOf });
+      let tx: string;
+      if (fee.fee > 0) {
+        tx = await client.sendIxs(await copyWithFeeIxs({ client, signer: publicKey, market: new PublicKey(pda), acct: now, direction: dir,
+          tradeRaw: Math.round(fee.trade * 1e6), minOutput: minOut, feeRaw: Math.round(fee.fee * 1e6), feeWallet: new PublicKey(FEE.wallet) }));
+      } else {
+        tx = await client.send.swap(new PublicKey(pda), dir, Math.round(stake * 1e6), minOut);
+      }
+      setMsg({ text: `${copyOf ? `Copied ${copyOf.receiptId}: bought` : "Bought"} ${(q.out / 1e6).toFixed(2)} ${side.toUpperCase()} for ${stake} mUSDC${fee.fee > 0 ? ` (Miokuri fee ${fee.fee.toFixed(3)} included)` : ""}.`, url: solTx(tx), copied: !!copyOf });
       await fetch("/api/visit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58(), tx, side, usdc: stake, marketPda: pda, copyOf: copyOf?.receiptId }) }).catch(() => undefined);
       await Promise.all([wallet.refresh(), read()]);
       onTrade();

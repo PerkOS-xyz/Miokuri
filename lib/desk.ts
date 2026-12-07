@@ -4,6 +4,7 @@ import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOn
 import { receiptRoot } from "./receipt";
 import { trackRecord } from "./record";
 import { dailyReset, repeatOf } from "./caps";
+import { feeConfig, feeSensitivity } from "./fees";
 import { anchor, execRef, judge, source, sourceById, stateStore, venue } from "./wiring";
 import { applyLesson, effective, learningOn, proposeLessons } from "./learning";
 import { perpsOn, readPerps } from "./perps";
@@ -495,6 +496,9 @@ export async function snapshot() {
   const rec = trackRecord(d.receipts, marks, venueMarks);
   const day = dailyReset(d.ledger, RAILS.maxDailySpendUsdc);
   const repeats = Object.entries(d.capRepeats).filter(([, x]) => Date.now() - x.lastAt < 24 * 3_600_000);
+  const fee = feeConfig();
+  const paid = d.visitorTrades.filter((t) => (t.fee ?? 0) > 0);
+  const decided = d.receipts.length;
   return {
     brand: BRAND, network: v.network, venue: { id: v.id, name: v.name, network: v.network, unit: v.unit }, source: { id: src.id, name: src.name }, anchor: { id: anc.id, name: anc.name, network: anc.network },
     adminOpen: adminOpen(), adminConfigured: Boolean(process.env.ADMIN_TOKEN), store: { id: stateStore().id, shared: remote() }, readOnly: readOnly(), llmLive: live, turn: d.turn, killSwitch: d.killSwitch, wallet: { ...bal, explorer: bal.address ? v.accountUrl(bal.address) : "" },
@@ -513,6 +517,14 @@ export async function snapshot() {
     totals: { receipts: d.receipts.length, copied: d.receipts.filter((r) => r.outcome === "COPIED").length, paper: d.receipts.filter((r) => r.outcome === "PAPER").length,
       refused: d.receipts.filter((r) => r.outcome === "NOT_COPIED").length, visitorTrades: d.visitorTrades.length, visitors: new Set(d.visitorTrades.map((v) => v.wallet)).size, spentUsdc: Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2)), ledgerEntries: d.ledger.length, inferenceUsd: Number(d.inferenceUsdTotal.toFixed(5)) },
     // Confirmed buys, newest first: the record the spending caps are computed from.
+    // How Miokuri earns and what a decision costs it, in the open: test money on devnet.
+    economics: {
+      feeBps: fee.bps, feeWallet: fee.wallet, feeAccountUrl: v.accountUrl(fee.wallet),
+      feesCollected: Number(paid.reduce((a, t) => a + (t.fee ?? 0), 0).toFixed(6)), feeCopies: paid.length,
+      copies: d.visitorTrades.filter((t) => t.copyOf).length,
+      aiPerDecision: decided ? Number((d.receipts.reduce((a, r) => a + r.inferenceUsd, 0) / decided).toFixed(5)) : 0,
+      sensitivity: feeSensitivity(d.receipts),
+    },
     caps: { dailyCap: RAILS.maxDailySpendUsdc, spentToday: day.spent, full: day.full, resetsAt: day.resetsAt,
       repeats: repeats.reduce((a, [, x]) => a + x.skipped, 0), repeatsOf: Object.fromEntries(repeats.map(([id, x]) => [id, x.skipped])) },
     record: { ...rec, rows: rec.rows.map((x) => ({ ...x, anchorUrl: x.anchorTx ? anc.url(x.anchorTx) : null })) },

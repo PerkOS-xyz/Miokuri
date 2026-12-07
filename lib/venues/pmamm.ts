@@ -101,7 +101,7 @@ export const pmAmmVenue: Venue = {
     return client().send.swap(new PublicKey(market.ref), dir, amountRaw, Math.max(minOutput(q, slippageBps), floorRaw));
   },
 
-  async buyFrom(acct, market, quote, slippageBps, minSharesOut = 0) {
+  async buyFrom(acct, market, quote, slippageBps, minSharesOut = 0, fee) {
     await assertDevnet();
     const { q, dir, amountRaw } = quote.raw as RawQuote;
     const floorRaw = Math.ceil(minSharesOut * UNITS - 1e-6);
@@ -112,7 +112,7 @@ export const pmAmmVenue: Venue = {
     // The account's outcome-token accounts are opened outside the role (by the payer), so the role only ever calls pm-AMM.
     const setup = [raw.yesMint, raw.noMint].map((mint) => toPlain(createAssociatedTokenAccountIdempotentInstruction(payer, ata(mint, owner), owner, mint)));
     const swap = await swapIxFor(owner, new PublicKey(market.ref), raw, dir, amountRaw, Math.max(minOutput(q, slippageBps), floorRaw));
-    return acct.run([toPlain(swap)], setup);
+    return acct.run([toPlain(swap)], setup, fee && fee.amount > 0 ? { mint: SOLANA.usdcMint, amountRaw: Math.floor(fee.amount * UNITS + 1e-6), to: fee.to } : undefined);
   },
 
   agentScope: () => ({ programs: [SOLANA.programId], quoteMint: SOLANA.usdcMint }),
@@ -199,7 +199,7 @@ export const pmAmmVenue: Venue = {
   normalizeAddress: (address) => new PublicKey(String(address)).toBase58(),
   isTxId: (text) => /^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(text),
 
-  async verifyTrade({ tx, wallet, marketRef }) {
+  async verifyTrade({ tx, wallet, marketRef, feeTo }) {
     await assertDevnet(); // also throws when the RPC does not answer
     const { conn } = solWallet();
     let found: Awaited<ReturnType<typeof conn.getTransaction>> = null;
@@ -219,7 +219,10 @@ export const pmAmmVenue: Venue = {
     // What the wallet's quote-token balance actually lost in it.
     const held = (rows: typeof found.meta.preTokenBalances) => (rows ?? []).filter((b) => b.owner === wallet && b.mint === SOLANA.usdcMint).reduce((a, b) => a + Number(b.uiTokenAmount.amount), 0);
     const spent = (held(found.meta.preTokenBalances) - held(found.meta.postTokenBalances)) / UNITS;
-    return { ok: true, quoteSpent: spent > 0 ? spent : undefined };
+    // What the fee account received in it, when a fee account is named: Miokuri's fee, read from the chain.
+    const feeHeld = (rows: typeof found.meta.preTokenBalances) => (rows ?? []).filter((b) => b.owner === feeTo && b.mint === SOLANA.usdcMint).reduce((a, b) => a + Number(b.uiTokenAmount.amount), 0);
+    const fee = feeTo ? (feeHeld(found.meta.postTokenBalances) - feeHeld(found.meta.preTokenBalances)) / UNITS : 0;
+    return { ok: true, quoteSpent: spent > 0 ? spent : undefined, ...(fee > 0 ? { feePaid: Number(fee.toFixed(6)) } : {}) };
   },
 
   txUrl: SOLANA.explorerTx,

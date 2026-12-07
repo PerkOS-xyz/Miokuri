@@ -1,0 +1,21 @@
+import { PRO } from "@/lib/fees";
+import { load, log, save, withLock } from "@/lib/store";
+import { venue } from "@/lib/wiring";
+import { handle } from "@/lib/http";
+
+/** The Pro plan's waitlist: one entry per wallet address, nothing else stored. The price is shown before joining. */
+
+export async function POST(req: Request) {
+  const b = (await req.json().catch(() => ({}))) as { wallet?: string };
+  return handle(async () => {
+    const wallet = venue().normalizeAddress(String(b.wallet));
+    await withLock(async () => {
+      const d = load();
+      if (d.waitlist.some((w) => w.wallet === wallet)) return;
+      if (d.waitlist.length >= PRO.cap) throw new Error("the waitlist is full for now");
+      d.waitlist.push({ wallet, ts: Date.now(), plan: "pro" });
+      log("desk", `Pro waitlist: ${wallet.slice(0, 4)}…${wallet.slice(-4)} joined (${d.waitlist.length})`); save();
+    }, 25_000);
+    return { ok: true, count: load().waitlist.length };
+  }, { write: true });
+}
