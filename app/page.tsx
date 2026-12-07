@@ -7,6 +7,7 @@ import { type History, LiveChart, type Tick } from "./ui/LiveChart";
 import { Pass } from "./ui/Pass";
 import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
 import { PerpsPaper } from "./ui/perps";
+import { Landing } from "./ui/landing";
 import type { CopyRequest, Me } from "./visitor";
 import type { PageWallet } from "./wallet-root";
 import { WalletMenu } from "./ui/wallet-menu";
@@ -276,7 +277,7 @@ export default function Page() {
           {hasMarkets && (
             <nav className="ml-auto flex rounded-xl border border-line p-1 text-[13px]" aria-label="Pages">
               <button onClick={() => setView("desk")} aria-current={view === "desk" ? "page" : undefined}
-                className={`rounded-lg px-3.5 py-1.5 ${view === "desk" ? "bg-paper font-medium text-ink" : "text-mute hover:text-paper"}`}>Miokuri</button>
+                className={`rounded-lg px-3.5 py-1.5 ${view === "desk" ? "bg-ink-3 text-paper" : "text-mute hover:text-paper"}`}>Miokuri</button>
               <button onClick={() => setView("me")} aria-current={view === "me" ? "page" : undefined}
                 className={`relative rounded-lg px-3.5 py-1.5 ${view === "me" ? "bg-go font-medium text-ink" : "text-mute hover:text-paper"}`}>
                 My desk{connected && readyCount > 0 && <span className={`num ml-1.5 rounded-full px-1.5 text-[10.5px] ${view === "me" ? "bg-ink text-go" : "bg-go text-ink"}`}>{readyCount}</span>}
@@ -294,7 +295,11 @@ export default function Page() {
         </header>
 
 
-        {/* What it is, and the number that says it */}
+        {!connected ? (
+          <Landing s={s} onTry={() => connect("me")} onWatch={() => document.getElementById("desk-live")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onOpenMarket={(i) => { setMarketIdx(i); setView("me"); }} />
+        ) : (
+        /* What it is, and the number that says it */
         <section className="mt-10 grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
           <div>
             <p className="font-display text-[30px] leading-[1.22] sm:text-[42px]">It tells you when <em className="text-sol not-italic">not</em> to copy a signal, and proves it.</p>
@@ -315,6 +320,7 @@ export default function Page() {
             </a>
           </div>
         </section>
+        )}
 
         {(err || s.warnings.length > 0 || noSol || !s.llmLive || s.readOnly) && (
           <section className="mt-6 space-y-2 text-[13px]">
@@ -327,7 +333,7 @@ export default function Page() {
         )}
 
         {/* Live: the market on the left, the desk deciding on the right */}
-        <section className="mt-8 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <section id="desk-live" className="mt-8 grid scroll-mt-6 gap-4 lg:grid-cols-[1.4fr_1fr]">
           <div className="panel min-w-0 px-4 py-4 sm:px-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">

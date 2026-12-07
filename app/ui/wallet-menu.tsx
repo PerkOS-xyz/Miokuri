@@ -23,7 +23,7 @@ export function WalletMenu({ wallet, active, onOpenDesk, onConnect }: { wallet: 
   if (!connected) {
     return (
       <button disabled={!wallet || wallet.status === "loading"} onClick={onConnect}
-        className="rounded-lg bg-paper px-3.5 py-1.5 text-xs font-medium text-ink hover:opacity-90 disabled:opacity-60">
+        className="rounded-lg border border-paper/60 px-3.5 py-1.5 text-xs font-medium text-paper hover:bg-paper hover:text-ink disabled:opacity-60">
         {!wallet || wallet.status === "loading" ? "Loading…" : wallet.status === "funding" ? "Getting test funds…" : wallet.canConnectOwn ? "Connect wallet" : "Create a wallet"}
       </button>
     );
