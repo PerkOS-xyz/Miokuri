@@ -7,8 +7,9 @@ export interface MemberPayload { favorites: string[]; strategy: MemberStrategy |
 
 export const MEMBER_LIMITS = {
   favorites: 50, stakeMin: 1, stakeMax: 25, edgeMinBps: 100, edgeMaxBps: 1500, maxAgeMs: 10 * 60_000,
-  /** Autopilot ceilings: test money only, and small on purpose. */
-  autoPerTradeMax: 10, autoPerDayMax: 50, autoTotalMax: 200,
+  /** Autopilot ceilings, small on purpose. With real money the daily cap (enforced on Solana) is also the most that
+   *  could leave a visitor's autopilot wallet in a day if Miokuri's own key were ever stolen. */
+  autoPerTradeMax: NET.isMainnet ? 5 : 10, autoPerDayMax: NET.isMainnet ? 10 : 50, autoTotalMax: NET.isMainnet ? 50 : 200,
 };
 
 export const DEFAULT_AUTOPILOT: AutopilotRules = { on: false, perTradeUsdc: 2, perDayUsdc: 10, totalUsdc: 25 };
@@ -30,7 +31,9 @@ export function memberMessage(wallet: string, ts: number, payload: MemberPayload
     : "";
   const pr = payload.practice ? templateById(payload.practice.template)?.name ?? payload.practice.template : null;
   const practice = pr ? `\nPractice: ${pr}, ${payload.practice!.stakeUsdc} pretend dollars a trade. No money moves.` : "";
-  return `Miokuri: save my desk\nwallet: ${wallet}\ntime: ${ts}\nThis signature only saves settings. It cannot move funds.${auto}${practice}\n${canonical(payload)}`;
+  // Says plainly when the signature lets the autopilot spend, and names the site so a look-alike page's request stands out.
+  const what2 = a?.on ? "This signature saves settings and lets the autopilot buy inside these limits from your autopilot wallet. It cannot touch your own wallet." : "This signature only saves settings. It cannot move funds.";
+  return `Miokuri: save my desk\nsite: miokuri.xyz\nwallet: ${wallet}\ntime: ${ts}\n${what2}${auto}${practice}\n${canonical(payload)}`;
 }
 
 /** Autopilot limits, cleaned; throws on anything out of bounds. */

@@ -1,3 +1,4 @@
+import { NET } from "./network";
 import { PRACTICE, TEMPLATES, type Rules } from "./practice";
 
 /**
@@ -10,8 +11,14 @@ import { PRACTICE, TEMPLATES, type Rules } from "./practice";
  *  - A paid strategy's exact rules and picks are shown to its subscribers; everyone sees its record.
  *  - Test money on devnet. Real-money payments for strategies need a legal review first (see the monetization report).
  */
+/**
+ * Paid strategies take real payments only once switched on for real money (legal review, and the payment and access
+ * checks hardened for it): NEXT_PUBLIC_PAID_STRATEGIES=on. On devnet they are always on, with test money.
+ */
+const PAID = !NET.isMainnet || process.env.NEXT_PUBLIC_PAID_STRATEGIES === "on";
 export const SOCIAL = {
-  prices: [0, 1, 5, 10] as const,
+  prices: (PAID ? [0, 1, 5, 10] : [0]) as readonly number[],
+  paid: PAID,
   periodMs: 30 * 86_400_000,
   /** Creator's share of a paid follow; the rest is Miokuri's. */
   creatorShare: 0.8,
@@ -84,7 +91,7 @@ export function cleanStrategy(p: unknown): Pick<Strategy, "name" | "description"
   if (name.length < 3) throw new Error("give the strategy a name of at least 3 characters");
   const base = TEMPLATES.some((t) => t.id === o.base) ? String(o.base) : "careful";
   const price = Number(o.priceUsdc);
-  if (!(SOCIAL.prices as readonly number[]).includes(price)) throw new Error(`price must be one of ${SOCIAL.prices.join(", ")}`);
+  if (!SOCIAL.prices.includes(price)) throw new Error(SOCIAL.paid ? `price must be one of ${SOCIAL.prices.join(", ")}` : "paid strategies aren't open yet: publish it free");
   return { name, description: clip(o.description, SOCIAL.descMax), rules: cleanRules(o.rules), base, priceUsdc: price };
 }
 

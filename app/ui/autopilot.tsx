@@ -7,6 +7,7 @@ import { PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { DEFAULT_AUTOPILOT, memberMessage, type MemberPayload } from "@/lib/member";
 import type { AutopilotRules } from "@/lib/types";
 import type { PlainIx } from "@/lib/ports";
+import { autopilotAddresses, checkPrepared } from "@/lib/agent-wallets/check";
 import { FEE, type Me } from "../visitor";
 import type { PageWallet } from "../wallet-root";
 import { ago } from "./kit";
@@ -19,7 +20,8 @@ const real = (p: PlainIx) => new TransactionInstruction({
   data: Buffer.from(p.data, "base64"),
 });
 const nowMs = () => Date.now();
-const PER_TRADE = [1, 2, 5], PER_DAY = [5, 10, 20], TOTAL = [10, 25, 50];
+// Real money starts small: at most $10 a day can leave the autopilot wallet, even if Miokuri's own key were stolen.
+const PER_TRADE = [1, 2, 5], PER_DAY = NET.isMainnet ? [5, 10] : [5, 10, 20], TOTAL = [10, 25, 50];
 
 async function api<T>(url: string, body: unknown): Promise<T> {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -67,12 +69,18 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
     const signature = await wallet.signMessage(memberMessage(addr, ts, payload));
     await api("/api/me", { wallet: addr, ts, payload, signature });
   };
-  /** Asks the desk to prepare, then signs and sends each transaction in the visitor's wallet. */
-  const signAll = async (action: string, extra: Record<string, unknown> = {}) => {
+  /**
+   * Asks the desk to prepare, checks every instruction in this page (the right autopilot wallet, no transfer to
+   * anyone else, only the expected programs), then signs and sends each transaction in the visitor's wallet.
+   */
+  const signAll = async (action: "grant" | "fund" | "revoke" | "withdraw", extra: { amount?: number } = {}) => {
     let last = "";
+    const own = await autopilotAddresses(addr, ap.slot ?? 0);
+    if (ap.account && ap.account !== own.wallet) throw new Error("the desk named an autopilot wallet that is not yours. Nothing was sent");
     for (let round = 0; round < 4; round++) {
       const { txs } = await api<{ txs: PlainIx[][] }>("/api/autopilot/prepare", { wallet: addr, action, ...extra });
       if (!txs.length) break;
+      for (const t of txs) checkPrepared(t, { action, owner: addr, config: own.config, wallet: own.wallet, quoteMint: NET.quoteMint, agent: ap.agentKey ?? undefined, fundRaw: extra.amount != null ? BigInt(Math.round(extra.amount * 1e6)) : undefined });
       for (const t of txs) last = await wallet.sendInstructions(t.map(real));
       if (action !== "grant" && action !== "withdraw") break; // grant is two steps (create, then role); withdraw goes a few tokens at a time
     }
@@ -108,12 +116,16 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
         </span>
       </div>
 
+      {(ap.taken ?? 0) > 0 && (
+        <p className="mt-2 rounded-lg border border-hold/40 px-3 py-2 text-[12.5px] leading-relaxed text-hold">Someone else created a wallet at your usual autopilot address. Miokuri ignores it and uses another address that only your wallet controls. Never send money to an autopilot address this page didn&apos;t show you.</p>
+      )}
+
       {!ap.granted ? (
         <>
           <p className="mt-2 text-[14px] leading-relaxed text-mute">Let Miokuri copy its own buys for you, from a wallet you own, inside limits you choose.</p>
           <div className="mt-3 grid grid-cols-2 gap-3 text-[12.5px]">
             <div><p className="text-go">It can</p><ul className="mt-1 space-y-0.5 text-mute"><li>· Copy Miokuri&apos;s buys</li><li>· Spend up to your daily cap</li><li>· Only use pm-AMM</li></ul></div>
-            <div><p className="text-wash">It can&apos;t</p><ul className="mt-1 space-y-0.5 text-mute"><li>· Touch your own wallet</li><li>· Go over your limits</li><li>· Withdraw anything</li></ul></div>
+            <div><p className="text-wash">It can&apos;t</p><ul className="mt-1 space-y-0.5 text-mute"><li>· Touch your own wallet</li><li>· Spend over the daily cap</li><li>· Use any app but pm-AMM</li></ul></div>
           </div>
           <Pick label="Most per trade" values={PER_TRADE} value={draft.perTradeUsdc} set={(v) => setDraft({ ...draft, perTradeUsdc: v, perDayUsdc: Math.max(draft.perDayUsdc, v), totalUsdc: Math.max(draft.totalUsdc, draft.perDayUsdc, v) })} />
           <Pick label="Most per day (on Solana)" values={PER_DAY} value={draft.perDayUsdc} set={(v) => setDraft({ ...draft, perDayUsdc: v, perTradeUsdc: Math.min(draft.perTradeUsdc, v), totalUsdc: Math.max(draft.totalUsdc, v) })} />
@@ -127,9 +139,9 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             </label>
           )}
           <Safety rows={[
-            ["Worst case", `you lose at most ${usd(draft.totalUsdc)}, and only money you move into its wallet`],
-            ["In one day", `at most ${usd(draft.perDayUsdc)}, enforced by Solana`],
-            ["Never", "your own wallet, other apps, or withdrawing to anyone but you"],
+            ["Worst case", `only money you move into its wallet is ever at risk; your limits stop it at ${usd(draft.totalUsdc)} in total`],
+            ["In one day", `at most ${usd(draft.perDayUsdc)} can leave it, enforced by Solana, even if Miokuri's key were stolen`],
+            ["Never", "your own wallet, or any app but pm-AMM"],
             ["Miokuri fee", `${(FEE.bps / 100).toFixed(1)}% of each copied trade, in the same transaction, only to Miokuri's fee account`],
             ["Stop it", "Revoke on Solana, one signature, any time"],
           ]} />

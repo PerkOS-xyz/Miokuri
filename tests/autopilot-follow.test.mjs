@@ -6,7 +6,7 @@ let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok", name); };
 const now = 1_800_000_000_000;
 let seq = 0;
 const rec = (o = {}) => ({
-  id: `r${++seq}`, ts: now - 5 * 60_000, outcome: "NOT_COPIED",
+  id: `r${++seq}`, ts: now - 5 * 60_000, outcome: "COPIED", execution: { mode: "onchain", tx: "T" },
   signal: { side: "yes", marketPda: "M1", sourceType: "market_prob", ...(o.signal ?? {}) },
   risk: { pAmm: 0.4, costs: { totalCost: 0.01, edgeNet: 0.03 }, gates: [], mandate: null, ...(o.risk ?? {}) },
   ...Object.fromEntries(Object.entries(o).filter(([k]) => k !== "signal" && k !== "risk")),
@@ -15,7 +15,11 @@ const rules = { on: true, perTradeUsdc: 2, perDayUsdc: 10, totalUsdc: 25 };
 const strat = (o = {}) => ({ id: "s1", name: "Patient Edge", rules: { sources: "any", minEdge: 0.02, minPrice: 0, maxPrice: 1, perDay: 3 }, today: { taken: new Set(), count: 0 }, ...o });
 const base = (o = {}) => ({ rules, copied: new Set(), live: new Set(["M1", "M2"]), spent: { day: 0, total: 0 }, balance: 20, now, feeBps: 50, ...o });
 
-t("follows a strategy's pick even when the desk itself said no, with the strategy's all-in limit", () => {
+t("never follows a pick Miokuri did not buy on-chain, whatever the strategy's rules (a pasted call can't steer followers)", () => {
+  assert.equal(pickTrade({ ...base(), receipts: [rec({ outcome: "NOT_COPIED", execution: null })], follow: strat() }).ok, false);
+  assert.equal(pickTrade({ ...base(), receipts: [rec({ execution: { mode: "paper" } })], follow: strat() }).ok, false);
+});
+t("follows a strategy's pick of a Miokuri buy, with the strategy's all-in limit", () => {
   const r = rec();
   const p = pickTrade({ ...base(), receipts: [r], follow: strat() });
   assert.equal(p.ok, true); assert.equal(p.receipt.id, r.id); assert.equal(p.via, "strategy:s1");
@@ -23,7 +27,7 @@ t("follows a strategy's pick even when the desk itself said no, with the strateg
   assert.equal(p.maxAvg, 0.412); assert.match(p.limitOf, /Patient Edge/);
 });
 t("when Miokuri itself bought the pick, the follower may pay up to Miokuri's own limit", () => {
-  const r = rec({ outcome: "COPIED", risk: { mandate: { maxAvgPrice: 0.47 } } });
+  const r = rec({ risk: { mandate: { maxAvgPrice: 0.47 } } });
   const p = pickTrade({ ...base(), receipts: [r], follow: strat() });
   assert.equal(p.ok, true); assert.equal(p.maxAvg, 0.47); assert.equal(p.limitOf, "Miokuri's limit");
 });

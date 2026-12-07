@@ -239,6 +239,11 @@ export interface DeskData {
   visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string; /** Placed by the autopilot with the visitor's delegated permission. */ auto?: boolean; /** Miokuri's fee paid in the same transaction, read from the chain. */ fee?: number; /** What the autopilot was following: "desk" or "strategy:<id>". */ via?: string }[];
   /** What the autopilot did or declined for each visitor, newest last. Public facts only. */
   autopilotLog: AutopilotNote[];
+  /** What each wallet's autopilot spent and copied, never trimmed by other wallets' activity. A buy is written here
+   *  (reserved) BEFORE it is sent, so a second run cannot buy the same decision or go past the limits. */
+  autoSpend: Record<string, AutoSpend>;
+  /** Subscription payments already used once. Never trimmed: a payment buys one subscription, once. */
+  usedPayments: string[];
   /** Capped noes that repeated a receipt (same market and side, caps full, no buy since): counted here instead of re-written. */
   capRepeats: Record<string, { skipped: number; lastAt: number }>;
   /** Wallets waiting for the Pro plan (address and time only). */
@@ -306,4 +311,17 @@ export interface AutopilotNote {
   text: string;
   receiptId?: string;
   tx?: string;
+}
+
+/** One autopilot buy for one wallet: reserved before sending, then confirmed with its transaction (or released if it never landed). */
+export interface AutoSpendEntry { id: string; ts: number; usdc: number; marketPda: string; side: string; via?: string; tx?: string }
+export interface AutoSpend {
+  /** Everything ever spent (or reserved and not released). Only ever grows, except a release of a buy that never landed. */
+  total: number;
+  /** The last two days of buys: enough for the daily limit, "already copied" (decisions older than 6 h are never copied) and a strategy's daily count. */
+  recent: AutoSpendEntry[];
+  /** One run at a time per wallet: whoever holds this until then does the wallet's next buy. */
+  claimUntil?: number;
+  /** The last "Check now" for this wallet (at most once a minute). */
+  checkedAt?: number;
 }

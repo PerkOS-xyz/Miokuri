@@ -1,8 +1,13 @@
 import { addCall } from "@/lib/desk";
 import { handle } from "@/lib/http";
+import { NET } from "@/lib/network";
 
 export const maxDuration = 60;
 
+/**
+ * A pasted X call becomes a signal for the next turn. With real money (mainnet) only the owner may add one: the text
+ * of a call sets the price the desk thinks is fair, so a stranger's call must never steer a real buy.
+ */
 export async function POST(req: Request) {
   const { url, text, marketPda } = (await req.json().catch(() => ({}))) as { url?: string; text?: string; marketPda?: string };
   return handle(() => {
@@ -10,5 +15,5 @@ export async function POST(req: Request) {
     let safeUrl = "";
     try { const u = new URL(String(url)); if (u.protocol === "https:") safeUrl = u.toString().slice(0, 300); } catch { /* optional */ }
     addCall(safeUrl, text.slice(0, 1500), marketPda);
-  }, { write: true, lock: true });
+  }, { req, write: true, lock: true, admin: NET.isMainnet });
 }

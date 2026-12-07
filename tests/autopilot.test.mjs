@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-const { pickTrade, spentBy } = await import("../lib/autopilot.ts");
+const { pickTrade, spentBy, copiedBy, boughtOnchain } = await import("../lib/autopilot.ts");
 const { cleanAutopilot, memberMessage } = await import("../lib/member.ts");
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok", name); };
 const now = 1_800_000_000_000;
 const rec = (o = {}) => ({
-  id: "r9-1", ts: now - 60_000, outcome: "COPIED",
+  id: "r9-1", ts: now - 60_000, outcome: "COPIED", execution: { mode: "onchain", tx: "T1" },
   signal: { side: "no", marketPda: "M1", sourceId: "pm" },
   risk: { costs: { edgeNet: 0.05 }, mandate: { maxAvgPrice: 0.6 } }, ...o,
 });
@@ -33,12 +33,21 @@ t("never copies paper, old, closed, already-copied or under-edge decisions", () 
   assert.equal(pickTrade(base({ copied: new Set(["r9-1"]) })).ok, false);
   assert.equal(pickTrade(base({ minEdgeBps: 600 })).ok, false);
 });
-t("spentBy counts only autopilot trades, day and total", () => {
-  const d = { visitorTrades: [
-    { wallet: "W", usdc: 2, ts: now - 1000, auto: true }, { wallet: "W", usdc: 3, ts: now - 2 * 86_400_000, auto: true },
-    { wallet: "W", usdc: 7, ts: now - 1000 }, { wallet: "X", usdc: 9, ts: now - 1000, auto: true },
-  ] };
+t("a decision Miokuri did not buy on-chain is never copied with a visitor's money", () => {
+  assert.equal(pickTrade(base({ receipts: [rec({ outcome: "NOT_COPIED" })] })).ok, false);
+  assert.equal(pickTrade(base({ receipts: [rec({ execution: { mode: "paper" } })] })).ok, false);
+  assert.equal(pickTrade(base({ receipts: [rec({ execution: { mode: "onchain", tx: "T1", error: "x" } })] })).ok, false);
+  assert.equal(pickTrade(base({ receipts: [rec({ execution: null })] })).ok, false);
+  assert.equal(boughtOnchain(rec()), true);
+});
+t("spentBy reads the wallet's own record: reserved buys count, other wallets and trimming of the shared list don't", () => {
+  const d = { autoSpend: { W: { total: 5, recent: [{ id: "a", ts: now - 1000, usdc: 2 }, { id: "b", ts: now - 30 * 3600_000, usdc: 3 }] }, X: { total: 9, recent: [{ id: "c", ts: now, usdc: 9 }] } } };
   assert.deepEqual(spentBy(d, "W", now), { day: 2, total: 5 });
+  assert.deepEqual(spentBy(d, "Z", now), { day: 0, total: 0 });
+});
+t("copiedBy joins the autopilot's record and hand copies", () => {
+  const d = { autoSpend: { W: { total: 2, recent: [{ id: "r1", ts: now, usdc: 2 }] } }, visitorTrades: [{ wallet: "W", copyOf: "r2" }, { wallet: "X", copyOf: "r3" }, { wallet: "W" }] };
+  assert.deepEqual([...copiedBy(d, "W")].sort(), ["r1", "r2"]);
 });
 t("limits are bounded and ordered", () => {
   assert.deepEqual(cleanAutopilot({ on: true, perTradeUsdc: 2, perDayUsdc: 10, totalUsdc: 25 }), { on: true, perTradeUsdc: 2, perDayUsdc: 10, totalUsdc: 25 });
@@ -50,5 +59,9 @@ t("the signed message spells out the autopilot limits", () => {
   const m = memberMessage("W", 1, { favorites: [], strategy: null, autopilot: { on: true, perTradeUsdc: 2, perDayUsdc: 10, totalUsdc: 25 } });
   assert.match(m, /Autopilot ON: .*at most 2 test mUSDC a trade, 10 a day, 25 in total/);
   assert.doesNotMatch(memberMessage("W", 1, { favorites: [], strategy: null }), /Autopilot/);
+  assert.match(m, /site: miokuri\.xyz/);
+  assert.match(m, /lets the autopilot buy inside these limits/);
+  assert.doesNotMatch(m, /It cannot move funds/);
+  assert.match(memberMessage("W", 1, { favorites: [], strategy: null }), /only saves settings\. It cannot move funds/);
 });
 console.log(`${n} passed`);

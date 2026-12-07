@@ -18,6 +18,8 @@ export interface Src { id: string; label: string; type: string; url?: string; si
 export interface CopyRequest { receiptId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; headline: string }
 export interface AutopilotView {
   available: boolean; provider: string; account: string | null; exists: boolean; granted: boolean; balance: number;
+  /** Which derivable address is the visitor's (0 unless someone squatted the first), how many were squatted, and the autopilot's public key. */
+  slot?: number; taken?: number; agentKey?: string | null;
   rules: AutopilotRules | null; spent: { day: number; total: number };
   log: { ts: number; kind: "bought" | "skipped" | "failed"; text: string; receiptId?: string; tx?: string }[];
 }

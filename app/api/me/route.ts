@@ -72,7 +72,7 @@ export async function GET(req: Request) {
     const spent = spentBy(d, key, Date.now());
     const agentBal = agent?.exists && v.balancesOf ? await v.balancesOf(agent.account).catch(() => null) : null;
     const autopilot = {
-      available: ag.live(), provider: ag.name, account: agent?.account ?? null, exists: agent?.exists ?? false, granted: agent?.active ?? false,
+      available: ag.live(), provider: ag.name, account: agent?.account ?? null, slot: agent?.slot ?? 0, taken: agent?.taken ?? 0, agentKey: ag.agentAddress?.() ?? null, exists: agent?.exists ?? false, granted: agent?.active ?? false,
       balance: agentBal?.quote ?? 0,
       rules: member.autopilot ?? null, spent: { day: Number(spent.day.toFixed(2)), total: Number(spent.total.toFixed(2)) },
       log: d.autopilotLog.filter((n) => n.wallet === key).slice(-12).reverse(),

@@ -73,6 +73,8 @@ const empty = (): DeskData => ({
   stakeToday: { day: "", n: 0 },
   visitorTrades: [],
   autopilotLog: [],
+  autoSpend: {},
+  usedPayments: [],
   capRepeats: {},
   waitlist: [],
   profiles: {},
@@ -111,6 +113,18 @@ function migrate(d: DeskData): DeskData {
   // Receipt ids end in a running number: continue after the highest one ever used.
   if (raw.receiptSeq === undefined) d.receiptSeq = receipts.reduce((a, r) => Math.max(a, Number(/-(\d+)$/.exec(r.id)?.[1] ?? 0)), receipts.length);
   if (raw.ledger === undefined) d.ledger = ledgerFromReceipts(receipts);
+  // Autopilot spend kept per wallet: start from the autopilot buys still in the shared trade list.
+  if (raw.autoSpend === undefined) {
+    const spend: DeskData["autoSpend"] = {};
+    for (const t of ((raw.visitorTrades as DeskData["visitorTrades"] | undefined) ?? []).filter((x) => x.auto)) {
+      const w = (spend[t.wallet] ??= { total: 0, recent: [] });
+      w.total += t.usdc;
+      if (Date.now() - t.ts < 2 * 86_400_000) w.recent.push({ id: t.copyOf ?? t.tx, ts: t.ts, usdc: t.usdc, marketPda: t.marketPda, side: t.side, via: t.via, tx: t.tx });
+    }
+    d.autoSpend = spend;
+  }
+  // Payments that already bought a subscription stay used even after an unfollow.
+  if (raw.usedPayments === undefined) d.usedPayments = ((raw.follows as { tx?: string }[] | undefined) ?? []).map((f) => f.tx).filter((x): x is string => !!x);
   for (const [k, v] of Object.entries(empty())) if (raw[k] === undefined) raw[k] = v;
   for (const m of d.markets as (MirrorMarket & { polymarket?: MirrorMarket["source"] })[]) {
     // Mirrors opened before sources were pluggable kept their outside market under a provider-named field.

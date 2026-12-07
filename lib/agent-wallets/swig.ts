@@ -6,7 +6,7 @@ import { ComputeBudgetProgram, Keypair, PublicKey, Transaction, TransactionInstr
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync, unpackAccount } from "@solana/spl-token";
 import {
   Actions, SWIG_PROGRAM_ADDRESS, createEd25519AuthorityInfo, fetchNullableSwig, findSwigPda, getAddAuthorityInstructions,
-  getCreateSwigInstruction, getRemoveAuthorityInstructions, getSignInstructions,
+  getCreateSwigInstruction, getEd25519BasedAuthority, getRemoveAuthorityInstructions, getSignInstructions,
 } from "@swig-wallet/classic";
 import type { ActingAccount, AgentWallets, PlainIx } from "../ports";
 import { assertNetwork, solWallet } from "../solana/wallet";
@@ -44,12 +44,25 @@ function agentKey(): Keypair | null {
   return g.__autopilotKey;
 }
 
-/** One Swig wallet per owner, at an address anyone can derive from the owner's address. */
-export function swigAddresses(owner: string) {
-  const id = createHash("sha256").update(ID_SEED + owner).digest();
+/**
+ * One Swig wallet per owner, at an address anyone can derive from the owner's address (`slot` 0). Because anyone can
+ * derive it, anyone could also CREATE it first with themselves as root. Such a wallet is never used: every flow
+ * checks that the root role is the owner's own key, and moves on to the next slot ("…:1", "…:2", …) if it is not.
+ */
+export const SWIG_SLOTS = 8;
+export function swigAddresses(owner: string, slot = 0) {
+  const id = createHash("sha256").update(ID_SEED + owner + (slot ? `:${slot}` : "")).digest();
   const config = findSwigPda(new Uint8Array(id));
   const [wallet] = PublicKey.findProgramAddressSync([Buffer.from("swig-wallet-address"), config.toBuffer()], new PublicKey(SWIG_PROGRAM_ADDRESS));
-  return { id: new Uint8Array(id), config, wallet };
+  return { id: new Uint8Array(id), config, wallet, slot };
+}
+
+type SwigAccount = NonNullable<Awaited<ReturnType<typeof fetchNullableSwig>>>;
+/** The wallet's root (role 0) is the owner's own Ed25519 key. Anything else was created by someone else. */
+export function ownedBy(swig: SwigAccount, owner: string): boolean {
+  const root = swig.findRoleById(0);
+  const a = root ? getEd25519BasedAuthority(root.authority) : null;
+  return !!a && a.ed25519PublicKey.toBase58() === owner;
 }
 
 const plain = (ix: TransactionInstruction): PlainIx => ({
@@ -65,21 +78,29 @@ const real = (p: PlainIx) => new TransactionInstruction({
 const ata = (mint: PublicKey, owner: PublicKey) => getAssociatedTokenAddressSync(mint, owner, true);
 
 async function load(owner: string) {
-  const a = swigAddresses(owner);
-  const swig = await fetchNullableSwig(solWallet().conn, a.config, { commitment: "confirmed" });
+  const { conn } = solWallet();
   const key = agentKey();
-  const roles = swig && key ? [...swig.findRolesByEd25519SignerPk(key.publicKey)].sort((x, y) => x.id - y.id) : [];
-  return { ...a, swig, role: roles[0] ?? null, feeRole: roles[1] ?? null, roles };
+  let taken = 0;
+  for (let slot = 0; slot < SWIG_SLOTS; slot++) {
+    const a = swigAddresses(owner, slot);
+    const swig = await fetchNullableSwig(conn, a.config, { commitment: "confirmed" });
+    // Someone else created this address with themselves as root: never grant into it, fund it or trade from it.
+    if (swig && !ownedBy(swig, owner)) { taken++; continue; }
+    const roles = swig && key ? [...swig.findRolesByEd25519SignerPk(key.publicKey)].filter((r) => r.id !== 0).sort((x, y) => x.id - y.id) : [];
+    return { ...a, swig, role: roles[0] ?? null, feeRole: roles[1] ?? null, roles, taken };
+  }
+  throw new Error("every autopilot wallet address for this wallet was created by someone else: nothing will be sent there. Contact Miokuri.");
 }
 
 export const swigAgentWallets: AgentWallets = {
   id: "swig",
   name: "Swig smart wallet",
   live: () => agentKey() !== null,
+  agentAddress: () => agentKey()?.publicKey.toBase58() ?? null,
 
   async status(owner) {
     const s = await load(owner);
-    return { account: s.wallet.toBase58(), exists: !!s.swig, active: !!s.role, feeRole: !!s.feeRole };
+    return { account: s.wallet.toBase58(), exists: !!s.swig, active: !!s.role, feeRole: !!s.feeRole, slot: s.slot, taken: s.taken };
   },
 
   async grant(owner, a) {
@@ -110,10 +131,12 @@ export const swigAgentWallets: AgentWallets = {
 
   async revoke(owner) {
     const s = await load(owner);
-    if (!s.swig || !s.roles.length) return [];
-    // Every role of the autopilot's key (buy and fee), newest first.
+    // Every role except the owner's root, newest first: the autopilot's buy and fee roles, and also roles of an older
+    // autopilot key after a rotation, which the current key cannot see as its own.
+    const all = s.swig ? s.swig.roles.filter((r) => r.id !== 0).sort((x, y) => x.id - y.id) : [];
+    if (!s.swig || !all.length) return [];
     const out: PlainIx[] = [];
-    for (const r of [...s.roles].reverse()) out.push(...(await getRemoveAuthorityInstructions(s.swig, 0, r.id, { payer: new PublicKey(owner) })).map(plain));
+    for (const r of [...all].reverse()) out.push(...(await getRemoveAuthorityInstructions(s.swig, 0, r.id, { payer: new PublicKey(owner) })).map(plain));
     return out;
   },
 

@@ -37,7 +37,7 @@ const STAND_IN = Keypair.fromSeed(new Uint8Array(32).fill(7)).publicKey;
  * accounts without allowing an off-curve owner, so the instruction is built for a stand-in key and the owner's
  * accounts are put in its place. The program itself accepts such an owner (checked on devnet).
  */
-async function swapIxFor(owner: PublicKey, market: PublicKey, acct: MarketAccount, dir: BuyDirection, amountRaw: number, minOut: number) {
+export async function swapIxFor(owner: PublicKey, market: PublicKey, acct: MarketAccount, dir: BuyDirection, amountRaw: number, minOut: number) {
   // Never the market's creator: for the creator the SDK leaves out the creator's fee account, and the program then
   // refuses a swapper who isn't the creator. Any other key works, since it is only used to derive addresses.
   const stand = STAND_IN;

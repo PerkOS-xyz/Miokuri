@@ -250,10 +250,13 @@ export interface ActingAccount {
 export interface AgentWallets {
   readonly id: string;
   readonly name: string;
+  /** The autopilot's public key (public: the visitor's page checks that a grant adds this key and no other). */
+  agentAddress?(): string | null;
   /** False when this deployment has no autopilot key. */
   live(): boolean;
   /** The owner's agent account, whether it exists yet, and whether the autopilot's role is active on it. */
-  status(owner: string): Promise<{ account: string; exists: boolean; active: boolean; feeRole: boolean }>;
+  /** `slot`: which of the owner's derivable addresses is theirs (0 unless someone squatted the first); `taken`: how many were created by someone else. */
+  status(owner: string): Promise<{ account: string; exists: boolean; active: boolean; feeRole: boolean; slot?: number; taken?: number }>;
   /** Transactions (each a list of instructions) the OWNER signs, in order: create the account if needed, then grant the role. */
   grant(owner: string, a: { perDay: number; programs: string[]; quoteMint: string; fee?: { to: string; perDay: number } }): Promise<PlainIx[][]>;
   /** One transaction the owner signs to remove the autopilot's role. */

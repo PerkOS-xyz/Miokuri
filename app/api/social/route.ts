@@ -92,7 +92,9 @@ async function subscribe(wallet: string, id: string, tx: string) {
   if (!s?.publishedAt) throw new Error("that strategy isn't published");
   if (s.priceUsdc === 0) throw new Error("this strategy is free: follow it instead");
   if (s.owner === wallet) throw new Error("that's your own strategy");
-  if (d0.follows.some((f) => f.tx === tx)) throw new Error("that payment is already recorded");
+  if (!SOCIAL.paid) throw new Error("paid strategies aren't open yet");
+  // A payment buys one subscription, once: never again after an unfollow, a renewal, or for another strategy.
+  if (d0.usedPayments.includes(tx) || d0.follows.some((f) => f.tx === tx)) throw new Error("that payment is already recorded");
   const want = splitPayment(s.priceUsdc), treasury = feeConfig().wallet;
   const paid = await v.verifyPayment({ tx, payer: wallet, to: [s.owner, treasury] });
   if (!paid.ok) throw new Error(`payment not recorded: ${paid.reason}`);
@@ -101,7 +103,8 @@ async function subscribe(wallet: string, id: string, tx: string) {
   }
   return withLock(async () => {
     const d = load();
-    if (d.follows.some((f) => f.tx === tx)) throw new Error("that payment is already recorded");
+    if (d.usedPayments.includes(tx) || d.follows.some((f) => f.tx === tx)) throw new Error("that payment is already recorded");
+    d.usedPayments.push(tx);
     const prev = d.follows.find((f) => f.follower === wallet && f.strategyId === id);
     // Paying again extends from whichever is later: now or the end of the current period.
     const from = Math.max(Date.now(), prev?.paidUntil ?? 0);

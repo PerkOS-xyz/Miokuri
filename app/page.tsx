@@ -243,6 +243,8 @@ export default function Page() {
   const stake = me?.member.strategy?.stakeUsdc ?? 5;
   const readyCount = me?.matches.filter((x) => x.open).length ?? 0;
   const canAdmin = s.adminOpen || owner;
+  // With real money a turn and a pasted call are the owner's: strangers must not choose when the desk trades or what it reads.
+  const canTurn = !NET.isMainnet || canAdmin;
   const m = hasMarkets ? s.markets[Math.min(marketIdx, s.markets.length - 1)] : null;
   const venueName: string = m?.venueName ?? s.venue?.name ?? "pm-AMM";
   const sourceName: string = m?.sourceName ?? s.source?.name ?? "Polymarket";
@@ -384,9 +386,9 @@ export default function Page() {
                 <h2 className="mt-1.5 font-display text-[21px] leading-snug">One signal, seat by seat</h2>
               </div>
               <div className="flex items-center gap-3">
-                <label className="flex items-center gap-1.5 text-[11px] text-mute"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="accent-[var(--go)]" />every 45s</label>
-                <button disabled={!!busy || !hasMarkets} onClick={() => act("turn", () => post("/api/turn"))}
-                  className="btn-sol rounded-xl px-4 py-2 text-sm font-semibold">{busy === "turn" ? "Working…" : `Run turn ${s.turn + 1}`}</button>
+                {canTurn && <label className="flex items-center gap-1.5 text-[11px] text-mute"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="accent-[var(--go)]" />every 45s</label>}
+                {canTurn && <button disabled={!!busy || !hasMarkets} onClick={() => act("turn", () => post("/api/turn"))}
+                  className="btn-sol rounded-xl px-4 py-2 text-sm font-semibold">{busy === "turn" ? "Working…" : `Run turn ${s.turn + 1}`}</button>}
               </div>
             </div>
             <p className="mt-1 text-xs text-mute">Each seat has its own model, context and permissions. Only the Trader can spend.{AUTO_MIN ? ` The desk runs a turn on its own every ${AUTO_MIN} minutes.` : ""}</p>
@@ -431,7 +433,7 @@ export default function Page() {
               </section>
             )}
 
-            {hasMarkets && (
+            {hasMarkets && canTurn && (
               <section className="panel px-4 py-4 sm:px-5">
                 <h2 className="font-display text-lg">Should I copy this call?</h2>
                 <p className="mt-1 text-[13px] text-mute">Paste a post from X. The Scout structures it, Risk prices the copy, and you get a receipt either way.</p>

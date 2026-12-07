@@ -8,7 +8,7 @@ const edgeGate = (need) => ({ id: "edge", pass: true, detail: `gap 5.00 pts − 
 const yes = (o = {}) => ({
   id: "r1", ts: now - 60_000, outcome: "COPIED", signal: { side: "yes", marketPda: "M1" },
   risk: { gates: [edgeGate("2.70")], costs: { edgeNet: 0.04 }, mandate: { maxAvgPrice: 0.5 } },
-  execution: { avgPrice: 0.5, amountInUsdc: 2, sharesOut: 4 }, ...o,
+  execution: { mode: "onchain", tx: "T1", avgPrice: 0.5, amountInUsdc: 2, sharesOut: 4 }, ...o,
 });
 
 t("config: 0.5% to the devnet treasury by default, clamped to 0..2%", () => {

@@ -10,7 +10,8 @@ import type { PlainIx } from "@/lib/ports";
 
 export const maxDuration = 30;
 
-const MAX_FUND = 50;
+/** Most moved in at once. With real money it stays small: what sits in the autopilot wallet is what is at risk. */
+const MAX_FUND = NET.isMainnet ? 25 : 50;
 const plain = (ix: { programId: PublicKey; keys: { pubkey: PublicKey; isSigner: boolean; isWritable: boolean }[]; data: Buffer }): PlainIx => ({
   programId: ix.programId.toBase58(),
   keys: ix.keys.map((k) => ({ pubkey: k.pubkey.toBase58(), isSigner: k.isSigner, isWritable: k.isWritable })),

@@ -1,7 +1,7 @@
 import { NET } from "./network";
 import { barOf, feePoints } from "./fees";
 import { takes, type Rules } from "./practice";
-import type { AutopilotRules, DeskData, Receipt } from "./types";
+import type { AutoSpend, AutopilotRules, DeskData, Receipt } from "./types";
 
 /**
  * The autopilot copies Miokuri's own buys into a visitor's wallet, with the permission the visitor delegated and
@@ -22,10 +22,27 @@ export interface Followed { id: string; name: string; rules: Rules; today: { tak
 
 export interface Spent { day: number; total: number }
 
-export function spentBy(d: Pick<DeskData, "visitorTrades">, wallet: string, now: number): Spent {
-  const mine = d.visitorTrades.filter((t) => t.wallet === wallet && t.auto);
-  return { day: mine.filter((t) => now - t.ts < DAY).reduce((a, t) => a + t.usdc, 0), total: mine.reduce((a, t) => a + t.usdc, 0) };
+/** What this wallet's autopilot spent today and in total, from its own never-trimmed record (reserved buys count). */
+export function spentBy(d: Pick<DeskData, "autoSpend">, wallet: string, now: number): Spent {
+  const s = d.autoSpend[wallet];
+  if (!s) return { day: 0, total: 0 };
+  return { day: s.recent.filter((e) => now - e.ts < DAY).reduce((a, e) => a + e.usdc, 0), total: s.total };
 }
+
+/** Decisions this wallet already copied: by the autopilot (its own record) or by hand (the trade list). */
+export function copiedBy(d: Pick<DeskData, "autoSpend" | "visitorTrades">, wallet: string): Set<string> {
+  return new Set([...(d.autoSpend[wallet]?.recent ?? []).map((e) => e.id), ...d.visitorTrades.filter((t) => t.wallet === wallet && t.copyOf).map((t) => t.copyOf!)]);
+}
+
+/** Two days of buys are kept per wallet: enough for every check above. */
+export const pruneSpend = (s: AutoSpend, now: number) => { s.recent = s.recent.filter((e) => now - e.ts < 2 * DAY); };
+
+/**
+ * Only decisions Miokuri itself bought with its own money, confirmed on-chain. A refused or paper decision is never
+ * copied with a visitor's money, whatever a strategy's rules say: a stranger can paste a call, but a call alone must
+ * never move anyone's funds.
+ */
+export const boughtOnchain = (r: Receipt) => r.outcome === "COPIED" && r.execution?.mode === "onchain" && !!r.execution.tx && !r.execution.error;
 
 export type AutoPick =
   | { ok: true; receipt: Receipt; amount: number; why: string; /** All-in price limit per share. */ maxAvg: number; /** "desk" or "strategy:<id>". */ via: string; limitOf: string }
@@ -33,7 +50,7 @@ export type AutoPick =
 
 /**
  * Which decision to copy now, and with how much, or why not.
- *  - Only COPIED decisions (Miokuri bought with real test money), younger than 6 h, on a live market.
+ *  - Only decisions Miokuri bought on-chain with its own money, younger than 6 h, on a live market.
  *  - Not one this wallet already copied (by hand or by autopilot).
  *  - Only if the visitor's own minimum edge, when set, is met.
  *  - Only if the desk's edge still clears the same bar after Miokuri's fee (feeBps), at the price the desk allowed.
@@ -52,7 +69,7 @@ export function pickTrade(a: {
   if (amount < 1) return { ok: false, why: `Not enough ${NET.money} in your wallet for a trade.` };
   if (a.follow) return pickFromStrategy(a.follow, a, amount);
   const fresh = a.receipts
-    .filter((r) => r.outcome === "COPIED" && r.risk.mandate && a.now - r.ts < AUTOPILOT_MAX_AGE_MS && a.live.has(r.signal.marketPda) && !a.copied.has(r.id))
+    .filter((r) => boughtOnchain(r) && r.risk.mandate && a.now - r.ts < AUTOPILOT_MAX_AGE_MS && a.live.has(r.signal.marketPda) && !a.copied.has(r.id))
     .filter((r) => a.minEdgeBps == null || r.risk.costs.edgeNet * 10_000 >= a.minEdgeBps)
     .sort((x, y) => y.ts - x.ts);
   const fee = a.feeBps ?? 0;
@@ -65,7 +82,7 @@ export function pickTrade(a: {
 }
 
 /**
- * Following a creator's strategy: the newest decision (under 30 minutes old, live market, not copied yet) that the
+ * Following a creator's strategy: the newest decision Miokuri bought on-chain (under 30 minutes old, live market, not copied yet) that the
  * strategy's own rules take after costs and Miokuri's fee, inside the strategy's daily count and one per market and
  * side a day. The price limit is what the strategy would pay (the quote plus Risk's costs plus the fee, all-in), or
  * Miokuri's own limit when Miokuri bought that decision itself.
@@ -74,15 +91,15 @@ function pickFromStrategy(f: Followed, a: { receipts: Receipt[]; copied: Set<str
   if (f.today.count >= f.rules.perDay) return { ok: false, why: `${f.name} already made its ${f.rules.perDay} trade${f.rules.perDay === 1 ? "" : "s"} for today.` };
   const fee = a.feeBps ?? 0;
   const pick = a.receipts
-    .filter((r) => a.now - r.ts < STRATEGY_PICK_MAX_AGE_MS && a.live.has(r.signal.marketPda) && !a.copied.has(r.id) && !f.today.taken.has(`${r.signal.marketPda}:${r.signal.side}`))
+    .filter((r) => boughtOnchain(r) && a.now - r.ts < STRATEGY_PICK_MAX_AGE_MS && a.live.has(r.signal.marketPda) && !a.copied.has(r.id) && !f.today.taken.has(`${r.signal.marketPda}:${r.signal.side}`))
     .map((r) => ({ r, t: takes(f.rules, r, fee) }))
     .filter((x) => x.t.ok)
     .sort((x, y) => y.r.ts - x.r.ts)[0];
-  if (!pick) return { ok: false, why: `Nothing new from ${f.name}: none of Miokuri's last decisions fit its rules.` };
+  if (!pick) return { ok: false, why: `Nothing new from ${f.name}: none of Miokuri's recent on-chain buys fit its rules.` };
   const r = pick.r;
   // When Miokuri itself bought that decision, its own buy moved the price: a follower may pay up to the limit Miokuri
   // allowed itself, the same rule as copying Miokuri directly.
-  const deskLimit = r.outcome === "COPIED" && r.risk.mandate ? r.risk.mandate.maxAvgPrice : 0;
+  const deskLimit = r.risk.mandate ? r.risk.mandate.maxAvgPrice : 0;
   const maxAvg = Number(Math.max(pick.t.then, deskLimit).toFixed(4));
   return { ok: true, receipt: r, amount, maxAvg, via: `strategy:${f.id}`, limitOf: deskLimit > pick.t.then ? "Miokuri's limit" : `${f.name}'s limit`,
     why: `${f.name} takes ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };

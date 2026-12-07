@@ -306,7 +306,8 @@ export function CreatorStudio({ s, me, wallet, reloadMe }: { s: Any; me: Me; wal
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] text-mute">
             <span>Price</span>
-            {SOCIAL.prices.map((v) => (
+            {!SOCIAL.paid && <span className="text-dim">Free for now: paid strategies open later.</span>}
+            {SOCIAL.paid && SOCIAL.prices.map((v) => (
               <button key={v} onClick={() => setForm({ ...form, priceUsdc: v })} aria-pressed={form.priceUsdc === v}
                 className={`num rounded-lg border px-3 py-1 ${form.priceUsdc === v ? "border-paper text-paper" : "border-line hover:text-paper"}`}>{v ? `$${v}/mo` : "Free"}</button>
             ))}
