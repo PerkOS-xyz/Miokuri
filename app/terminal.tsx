@@ -8,6 +8,7 @@ import { type Any, OUTCOME, ago, clock } from "./ui/kit";
 import { type History, LiveChart, type Tick } from "./ui/LiveChart";
 import { DEFAULT_STAKE, DEFAULT_STRATEGY, ready, useTrader, type CopyRequest, type Me } from "./visitor";
 import type { PageWallet } from "./wallet-root";
+import { WalletMenu } from "./ui/wallet-menu";
 
 interface Props {
   s: Any;
@@ -24,7 +25,6 @@ interface Props {
   onPick: (id: string) => void;
 }
 
-const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const c = (p: number | null | undefined, d = 1) => (p == null ? "—" : `${(p * 100).toFixed(d)}c`);
 const pctTxt = (p: number | null | undefined) => (p == null ? "—" : `${(p * 100).toFixed(1)}%`);
 const nowMs = () => Date.now();
@@ -89,14 +89,7 @@ export default function Terminal(p: Props) {
         </div>
         <div className="ml-auto flex items-center gap-2">
           <button onClick={p.goDesk} className="rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper">Public desk</button>
-          {conn ? (
-            <span className="num flex items-center gap-2 rounded-lg border border-go px-3 py-1.5 text-xs ring-2 ring-go/25">
-              <span className="text-dim">{wallet.label}</span>{short(wallet.publicKey.toBase58())} · <span className="text-paper">{(wallet.balances?.usdc ?? 0).toFixed(2)} mUSDC</span>
-              <button onClick={wallet.disconnect} className="ml-1 text-dim hover:text-paper" title="Disconnect">×</button>
-            </span>
-          ) : (
-            <button disabled={!wallet} onClick={() => p.connect("stay")} className="rounded-lg bg-paper px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-60">Connect wallet</button>
-          )}
+          <WalletMenu wallet={wallet} active onConnect={() => p.connect("stay")} />
         </div>
       </header>
 

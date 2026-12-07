@@ -8,6 +8,7 @@ import { Pass } from "./ui/Pass";
 import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
 import type { CopyRequest, Me } from "./visitor";
 import type { PageWallet } from "./wallet-root";
+import { WalletMenu } from "./ui/wallet-menu";
 
 const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => <p className="text-sm text-mute">Loading…</p> });
 // One wallet connection for the whole page, loaded in the browser only.
@@ -274,16 +275,7 @@ export default function Page() {
             </nav>
           )}
           <div className={`flex items-center gap-2 ${hasMarkets ? "" : "ml-auto"}`}>
-            {connected ? (
-              <button onClick={() => setView("me")} title="Your wallet: open My desk"
-                className={`num flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${view === "me" ? "border-go text-paper ring-2 ring-go/30" : "border-line text-mute hover:text-paper"}`}>
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-go/20 text-[10px] text-go">{addr.slice(0, 1)}</span>
-                {short(addr)} · {(wallet?.balances?.usdc ?? 0).toFixed(0)} mUSDC
-              </button>
-            ) : (
-              <button disabled={!wallet || wallet.status === "loading"} onClick={() => connect("me")}
-                className="rounded-xl bg-paper px-3.5 py-2 text-xs font-medium text-ink hover:opacity-90 disabled:opacity-60">{wallet?.canConnectOwn === false ? "Create a wallet" : "Connect wallet"}</button>
-            )}
+            <WalletMenu wallet={wallet} onOpenDesk={() => setView("me")} onConnect={() => connect("me")} />
             {canAdmin && <button onClick={() => act("kill", () => post("/api/kill", { on: !s.killSwitch }))}
               className={`rounded-xl border px-3 py-2 text-xs ${s.killSwitch ? "border-alert bg-alert text-white" : "border-line text-mute hover:text-paper"}`}>
               {s.killSwitch ? "Kill switch ON" : "Kill switch"}
