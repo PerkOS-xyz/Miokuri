@@ -1,3 +1,4 @@
+import { NET } from "../network";
 import { Keypair, PublicKey, SystemProgram, Transaction, type TransactionInstruction, sendAndConfirmTransaction, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync, unpackAccount } from "@solana/spl-token";
@@ -7,7 +8,7 @@ import { PmAmmClient, type MarketAccount, type SwapDirection } from "@pm-amm/sdk
 import { SOLANA } from "../config";
 import type { BuyQuote, PlainIx, Venue, VenueMarket } from "../ports";
 import type { Side } from "../types";
-import { assertDevnet, solWallet } from "../solana/wallet";
+import { assertNetwork, solWallet } from "../solana/wallet";
 import { fetchMarkets, marketState, minOutput, priceAfterBuy, quoteSwap, type SwapQuote } from "../solana/pm-amm-helpers";
 
 /** Venue adapter: Paradigm's pm-AMM program on Solana devnet. Everything pm-AMM-specific stays in this file. */
@@ -55,13 +56,13 @@ export const pmAmmVenue: Venue = {
   id: "pmamm",
   name: "pm-AMM",
   description: "a prediction-market AMM on Solana",
-  network: "devnet",
-  unit: "mUSDC",
+  network: NET.label,
+  unit: NET.unit,
   nativeUnit: "SOL",
   feeBps: 200,
   marketNameMaxBytes: 64,
 
-  assertNetwork: assertDevnet,
+  assertNetwork: assertNetwork,
 
   async balances() {
     const { conn, kp } = solWallet();
@@ -93,7 +94,7 @@ export const pmAmmVenue: Venue = {
   },
 
   async buy(market, quote, slippageBps, minSharesOut = 0) {
-    await assertDevnet();
+    await assertNetwork();
     const { q, dir, amountRaw } = quote.raw as RawQuote;
     // Rounded up: the program must hand over at least this many shares, so the fill cannot cost more per share than the caller allows.
     const floorRaw = Math.ceil(minSharesOut * UNITS - 1e-6);
@@ -102,7 +103,7 @@ export const pmAmmVenue: Venue = {
   },
 
   async buyFrom(acct, market, quote, slippageBps, minSharesOut = 0, fee) {
-    await assertDevnet();
+    await assertNetwork();
     const { q, dir, amountRaw } = quote.raw as RawQuote;
     const floorRaw = Math.ceil(minSharesOut * UNITS - 1e-6);
     if (floorRaw > q.out) throw new Error("the quote is already under the minimum output: order not sent");
@@ -134,19 +135,20 @@ export const pmAmmVenue: Venue = {
   },
 
   async createMarket({ name, durationSecs, initialPriceBps, deposit }) {
-    await assertDevnet();
+    await assertNetwork();
     const r = (await client().send.createMarket({ name, durationSecs, initialPriceBps, depositUsdc: deposit })) as { marketId: unknown; marketPda: unknown; signature?: string };
     return { ref: String(r.marketPda), marketId: String(r.marketId), tx: r.signature };
   },
 
   async addLiquidity(ref, amount) {
-    await assertDevnet();
+    await assertNetwork();
     return String(await client().send.depositLiquidity(new PublicKey(ref), amount));
   },
 
   // The pm-AMM devnet faucet: test mUSDC (and a little SOL) for a wallet, rate-limited by the faucet itself.
   async topUpTestFunds() {
-    await assertDevnet();
+    if (!NET.testMoney) throw new Error("there is no faucet on mainnet");
+    await assertNetwork();
     const { conn, kp } = solWallet();
     const res = await fetch(FAUCET_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: kp.publicKey.toBase58() }), signal: AbortSignal.timeout(15_000) });
     const body = (await res.json().catch(() => ({}))) as { signature?: string; error?: string };
@@ -156,7 +158,8 @@ export const pmAmmVenue: Venue = {
   },
 
   async fundVisitor(address, amount) {
-    await assertDevnet();
+    if (!NET.testMoney) throw new Error("the desk does not hand out real SOL");
+    await assertNetwork();
     const { conn, kp } = solWallet();
     const dest = new PublicKey(address);
     if ((await conn.getBalance(dest)) >= 0.003 * LAMPORTS_PER_SOL) throw new Error("wallet already has fee money");
@@ -185,7 +188,8 @@ export const pmAmmVenue: Venue = {
   },
 
   async fundVisitorQuote(address, amount) {
-    await assertDevnet();
+    if (!NET.testMoney) throw new Error("the desk does not hand out real USDC");
+    await assertNetwork();
     const { conn, kp } = solWallet();
     const mint = new PublicKey(SOLANA.usdcMint), dest = new PublicKey(address);
     const from = getAssociatedTokenAddressSync(mint, kp.publicKey), to = getAssociatedTokenAddressSync(mint, dest);
@@ -200,7 +204,7 @@ export const pmAmmVenue: Venue = {
   isTxId: (text) => /^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(text),
 
   async verifyTrade({ tx, wallet, marketRef, feeTo }) {
-    await assertDevnet(); // also throws when the RPC does not answer
+    await assertNetwork(); // also throws when the RPC does not answer
     const { conn } = solWallet();
     let found: Awaited<ReturnType<typeof conn.getTransaction>> = null;
     // A trade reported the instant it confirmed may take a moment to show up on the RPC node we ask.
@@ -226,7 +230,7 @@ export const pmAmmVenue: Venue = {
   },
 
   async verifyPayment({ tx, payer, to }) {
-    await assertDevnet();
+    await assertNetwork();
     const { conn } = solWallet();
     let found: Awaited<ReturnType<typeof conn.getTransaction>> = null;
     for (let i = 0; i < 3 && !found; i++) {
@@ -244,5 +248,5 @@ export const pmAmmVenue: Venue = {
 
   txUrl: SOLANA.explorerTx,
   accountUrl: SOLANA.explorerAccount,
-  marketUrl: (m) => `${SOLANA.referenceApp}/market/${m.marketId}`,
+  marketUrl: (m) => (SOLANA.referenceApp ? `${SOLANA.referenceApp}/market/${m.marketId}` : NET.account(m.ref)),
 };

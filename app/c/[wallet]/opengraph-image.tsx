@@ -1,3 +1,4 @@
+import { NET } from "@/lib/network";
 import { ImageResponse } from "next/og";
 import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
@@ -40,7 +41,7 @@ export default async function Image({ params }: { params: Promise<{ wallet: stri
             </div>
           ))}
         </div>
-        <div style={{ display: "flex", marginTop: "auto", fontSize: 24, color: MUTE }}>Every yes and every no on Solana · forward-only records · test money on devnet</div>
+        <div style={{ display: "flex", marginTop: "auto", fontSize: 24, color: MUTE }}>Every yes and every no on Solana · forward-only records · Solana {NET.label}</div>
       </div>
     ),
     size,

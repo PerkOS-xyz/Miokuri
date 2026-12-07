@@ -1,3 +1,4 @@
+import { NET } from "./network";
 /**
  * Where real-money trading would not be offered, and whether that is enforced on this deployment.
  *
@@ -11,9 +12,10 @@
 const EU = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"];
 export const REAL_MONEY_BLOCKED = new Set(["US", "GB", "BR", "AR", ...EU]);
 
-export function geoOf(headers: Headers, env: { GEOBLOCK?: string } = { GEOBLOCK: process.env.GEOBLOCK }) {
+export function geoOf(headers: Headers, env: { GEOBLOCK?: string; mainnet?: boolean } = { GEOBLOCK: process.env.GEOBLOCK, mainnet: NET.isMainnet }) {
   const raw = headers.get("x-vercel-ip-country") ?? headers.get("cf-ipcountry") ?? "";
   const country = /^[A-Z]{2}$/.test(raw.toUpperCase()) ? raw.toUpperCase() : null;
   const blocked = !!country && REAL_MONEY_BLOCKED.has(country);
-  return { country, blocked, enforced: env.GEOBLOCK === "on" };
+  const enforced = env.GEOBLOCK ? env.GEOBLOCK === "on" : !!env.mainnet;
+  return { country, blocked, enforced };
 }

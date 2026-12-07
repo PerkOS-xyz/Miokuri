@@ -1,3 +1,4 @@
+import { NET } from "./network";
 import { PRACTICE, templateById } from "./practice";
 import type { AutopilotRules, MemberStrategy } from "./types";
 
@@ -25,7 +26,7 @@ export function memberMessage(wallet: string, ts: number, payload: MemberPayload
   const a = payload.autopilot;
   const what = a?.follow && a.follow !== "desk" ? `follow ${a.follow.replace("strategy:", "strategy ")}` : "copy Miokuri's buys";
   const auto = a?.on
-    ? `\nAutopilot ON: ${what} from this wallet, at most ${a.perTradeUsdc} test mUSDC a trade, ${a.perDayUsdc} a day, ${a.totalUsdc} in total.`
+    ? `\nAutopilot ON: ${what} from this wallet, at most ${a.perTradeUsdc} ${NET.isMainnet ? "USDC" : "test mUSDC"} a trade, ${a.perDayUsdc} a day, ${a.totalUsdc} in total.`
     : "";
   const pr = payload.practice ? templateById(payload.practice.template)?.name ?? payload.practice.template : null;
   const practice = pr ? `\nPractice: ${pr}, ${payload.practice!.stakeUsdc} pretend dollars a trade. No money moves.` : "";

@@ -4,7 +4,8 @@ import type { StateStore } from "../ports";
 
 /** State-store adapter: one JSON file on local disk. For a single long-running server or local development. */
 const FILE = path.join(process.cwd(), ".data", "desk.json");
-const fileOf = (key: string) => { void key; return FILE; }; // one desk per working directory
+// One desk per working directory and network: a mainnet desk never reads or overwrites the devnet file.
+const fileOf = (key: string) => (key.includes(":mainnet:") ? path.join(process.cwd(), ".data", "desk-mainnet.json") : FILE);
 
 export const fileStore: StateStore = {
   id: "file",

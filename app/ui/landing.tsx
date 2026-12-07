@@ -1,5 +1,7 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import { useState } from "react";
 import { crewForReceipt } from "@/lib/explain";
 import { AgentGraph } from "./agent-graph";
@@ -51,11 +53,11 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
             Miokuri&apos;s five AI agents watch {sourceName} and copy a trade only when it still pays after fees, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits Solana enforces. Every yes and every no is written on Solana, so you can check the record yourself.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <button onClick={onTry} className="rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink hover:opacity-90">Start with free test money</button>
+            <button onClick={onTry} className="rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink hover:opacity-90">{NET.testMoney ? "Start with free test money" : "Connect your wallet"}</button>
             <button onClick={() => document.getElementById("track-record")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="text-[14px] text-mute hover:text-paper">See its record ↓</button>
             <button onClick={onWatch} className="text-[14px] text-mute hover:text-paper">Watch it work ↓</button>
           </div>
-          <p className="mt-3 text-[12.5px] text-dim">Solana devnet test money · nothing moves without your signature · no real funds, ever</p>
+          <p className="mt-3 text-[12.5px] text-dim">{NET.isMainnet ? "Solana mainnet · real USDC from your own wallet · nothing moves without your signature or the limits you sign" : "Solana devnet test money · nothing moves without your signature · no real funds, ever"}</p>
         </div>
 
         {/* The crew, replaying a real decision */}
@@ -168,7 +170,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
       <section className="mt-14" aria-label="What you can do here">
         <h2 className="font-display text-[28px]">What you can do here</h2>
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Can n="01" title="Practice for free">Connect a Solana wallet and get $25 of test money. Learn how it works without risking anything.</Can>
+          <Can n="01" title="Practice for free">{NET.testMoney ? "Connect a Solana wallet and get $25 of test money. Learn how it works without risking anything." : "Run a strategy with pretend money on Miokuri's real decisions before you put in any USDC."}</Can>
           <Can n="02" title="Copy it, or let it copy for you">Copy a buy with one click, or turn on Autopilot: it copies from a wallet you own, inside the limits you set.</Can>
           <Can n="03" title="Get a second opinion">Pick your own side and amount. The crew checks it with the same five rules it uses on itself, before you sign.</Can>
           <Can n="04" title="Check everything">Every yes and every no has a receipt written on Solana. Open any of them and verify it yourself.</Can>
@@ -223,7 +225,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
           <p className="text-[15px] text-paper">Ready to try? It takes a wallet and about a minute.</p>
           <a className="link mt-1 inline-block text-[12.5px] text-mute" href={`https://x.com/${s.brand?.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">Follow @{s.brand?.x ?? "MiokuriMarket"} on X for every decision ↗</a>
         </div>
-        <button onClick={onTry} className="rounded-xl border border-paper/40 px-4 py-2.5 text-[14px] text-paper hover:bg-paper hover:text-ink">Start with free test money</button>
+        <button onClick={onTry} className="rounded-xl border border-paper/40 px-4 py-2.5 text-[14px] text-paper hover:bg-paper hover:text-ink">{NET.testMoney ? "Start with free test money" : "Connect your wallet"}</button>
       </div>
 
       <div className="mt-16 flex items-center gap-4">

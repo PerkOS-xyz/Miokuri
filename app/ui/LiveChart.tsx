@@ -1,5 +1,7 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Any, clock, pct } from "./kit";
 
@@ -169,7 +171,7 @@ export function LiveChart({ market, receipts, history, ticks, venueName, sourceN
               return (
                 <g key={(m.receiptId ?? "v") + m.t} className="chart-mark" style={{ animationDelay: `${Math.min(i * 45, 900)}ms`, transformOrigin: `${cx}px ${cy}px`, cursor: m.receiptId ? "pointer" : "default" }}
                   onClick={() => m.receiptId && onPick(m.receiptId)}>
-                  <title>{m.kind === "agent" ? `Copied ${m.usdc ?? ""} mUSDC ${String(m.side ?? "").toUpperCase()}` : m.kind === "paper" ? "Paper copy" : m.kind === "visitor" ? `Visitor bought ${String(m.side ?? "").toUpperCase()}` : "Let go"}{m.receiptId ? ` · ${m.receiptId}` : ""}</title>
+                  <title>{m.kind === "agent" ? `Copied ${m.usdc ?? ""} ${NET.unit} ${String(m.side ?? "").toUpperCase()}` : m.kind === "paper" ? "Paper copy" : m.kind === "visitor" ? `Visitor bought ${String(m.side ?? "").toUpperCase()}` : "Let go"}{m.receiptId ? ` · ${m.receiptId}` : ""}</title>
                   {on && <circle cx={cx} cy={cy} r="13" fill="none" stroke="var(--paper)" strokeOpacity="0.5" />}
                   {m.kind === "agent" && <><circle cx={cx} cy={cy} r="10" fill="var(--go)" opacity="0.2" /><circle cx={cx} cy={cy} r="4.5" fill="var(--paper)" stroke="var(--go)" strokeWidth="2" /></>}
                   {m.kind === "paper" && <circle cx={cx} cy={cy} r="4.5" fill="var(--ink)" stroke="var(--hold)" strokeWidth="1.6" strokeDasharray="2 2" />}

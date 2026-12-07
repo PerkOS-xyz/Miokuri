@@ -6,7 +6,7 @@ import { AnchorProvider } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
 import { isSolanaWallet } from "@dynamic-labs/solana";
-import { DEVNET, assertDevnetConnection, ensureFunded, getBalances, sendInstructionsWith, type Balances } from "../burner/burner";
+import { CHAIN, assertNetworkConnection, ensureFunded, getBalances, sendInstructionsWith, type Balances } from "../burner/burner";
 import type { VisitorWallet } from "./types";
 
 /**
@@ -16,7 +16,7 @@ import type { VisitorWallet } from "./types";
  */
 export function useDynamicWallet(): VisitorWallet {
   const { primaryWallet, setShowAuthFlow, handleLogOut, sdkHasLoaded } = useDynamicContext();
-  const connection = useMemo(() => new Connection(DEVNET.rpc, "confirmed"), []);
+  const connection = useMemo(() => new Connection(CHAIN.rpc, "confirmed"), []);
   const sol = primaryWallet && isSolanaWallet(primaryWallet) ? primaryWallet : null;
   const address = sol?.address ?? null;
   const publicKey = useMemo(() => (address ? new PublicKey(address) : null), [address]);
@@ -27,7 +27,7 @@ export function useDynamicWallet(): VisitorWallet {
   const client = useMemo(() => {
     if (!sol || !publicKey) return null;
     const signOne = async <T extends Transaction | VersionedTransaction>(tx: T): Promise<T> => {
-      await assertDevnetConnection(connection);
+      await assertNetworkConnection(connection);
       return (await sol.getSigner()).signTransaction(tx);
     };
     const wallet = {
@@ -35,7 +35,7 @@ export function useDynamicWallet(): VisitorWallet {
       signTransaction: signOne,
       signAllTransactions: async <T extends Transaction | VersionedTransaction>(txs: T[]) => { const out: T[] = []; for (const t of txs) out.push(await signOne(t)); return out; },
     };
-    return PmAmmClient.fromProvider(new AnchorProvider(connection, wallet as never, { commitment: "confirmed" }), DEVNET.programId, DEVNET.usdcMint);
+    return PmAmmClient.fromProvider(new AnchorProvider(connection, wallet as never, { commitment: "confirmed" }), CHAIN.programId, CHAIN.usdcMint);
   }, [sol, publicKey, connection]);
 
   const refresh = useCallback(async () => { if (publicKey) setBalances(await getBalances(connection, publicKey)); }, [connection, publicKey]);

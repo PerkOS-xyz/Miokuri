@@ -1,3 +1,4 @@
+import { NET } from "@/lib/network";
 import { ImageResponse } from "next/og";
 import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
@@ -30,7 +31,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         <div style={{ display: "flex", fontSize: 28, color: MUTE, marginTop: 28 }}>{math}</div>
         {p?.why && <div style={{ display: "flex", fontSize: 28, color: MUTE, marginTop: 8 }}>Because {p.why}.</div>}
         {p?.result && <div style={{ display: "flex", fontSize: 30, color: p.result.good ? SOL_GREEN : HOLD, marginTop: 18 }}>{p.result.text}.</div>}
-        <div style={{ display: "flex", marginTop: "auto", fontSize: 24, color: MUTE }}>Hashed and anchored on Solana · test money on devnet · @{BRAND.x}</div>
+        <div style={{ display: "flex", marginTop: "auto", fontSize: 24, color: MUTE }}>Hashed and anchored on Solana {NET.label} · @{BRAND.x}</div>
       </div>
     ),
     size,

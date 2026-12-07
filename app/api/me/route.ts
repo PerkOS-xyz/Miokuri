@@ -1,3 +1,4 @@
+import { NET } from "@/lib/network";
 import { geoOf } from "@/lib/geo";
 import { PRO, feeConfig } from "@/lib/fees";
 import { runPractice } from "@/lib/practice";
@@ -123,7 +124,7 @@ export async function POST(req: Request) {
     const practice = b.payload.practice === undefined ? was
       : clean.practice ? { ...clean.practice, since: was && was.template === clean.practice.template && was.stakeUsdc === clean.practice.stakeUsdc ? was.since : ts } : null;
     d.members[key] = { favorites: clean.favorites, strategy: clean.strategy, autopilot: b.payload.autopilot === undefined ? prev?.autopilot ?? null : clean.autopilot, practice, updatedAt: ts };
-    log("desk", `Visitor ${key.slice(0, 4)}…${key.slice(-4)} saved its desk (${clean.favorites.length} favorite${clean.favorites.length === 1 ? "" : "s"}${clean.strategy ? `, edge ≥ ${(clean.strategy.minEdgeBps / 100).toFixed(1)} pts, ${clean.strategy.stakeUsdc} mUSDC a copy` : ""})`);
+    log("desk", `Visitor ${key.slice(0, 4)}…${key.slice(-4)} saved its desk (${clean.favorites.length} favorite${clean.favorites.length === 1 ? "" : "s"}${clean.strategy ? `, edge ≥ ${(clean.strategy.minEdgeBps / 100).toFixed(1)} pts, ${clean.strategy.stakeUsdc} ${NET.unit} a copy` : ""})`);
     save();
     return { ok: true, member: d.members[key] };
   }, { write: true, lock: true });

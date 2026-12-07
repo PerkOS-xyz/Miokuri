@@ -1,8 +1,10 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import { useEffect, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
-import { DEVNET } from "@/lib/burner/burner";
+import { CHAIN } from "@/lib/burner/burner";
 import { memberMessage, type MemberPayload } from "@/lib/member";
 import { SOCIAL, linkUrl, socialMessage, splitPayment } from "@/lib/social";
 import { subscribeIxs } from "@/lib/social-pay";
@@ -33,7 +35,7 @@ async function act(wallet: PageWallet, action: string, payload: Record<string, u
 /** A paid follow: one transaction from the follower's wallet, the creator's share and Miokuri's, then recorded. */
 async function subscribe(wallet: PageWallet, c: Any) {
   const me = wallet.publicKey!;
-  const tx = await wallet.sendInstructions(subscribeIxs({ payer: me, creator: new PublicKey(c.owner), treasury: new PublicKey(FEE.wallet), mint: DEVNET.usdcMint, priceUsdc: c.priceUsdc }));
+  const tx = await wallet.sendInstructions(subscribeIxs({ payer: me, creator: new PublicKey(c.owner), treasury: new PublicKey(FEE.wallet), mint: CHAIN.usdcMint, priceUsdc: c.priceUsdc }));
   const r = await fetch("/api/social", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: me.toBase58(), action: "subscribe", payload: { id: c.id }, tx }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? `desk ${r.status}`);
@@ -101,7 +103,7 @@ export function Marketplace({ s, wallet, me, reloadMe, onConnect }: { s: Any; wa
     <section className="mt-14" aria-label="Strategies from creators" id="strategies">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-[28px]">Strategies from creators</h2>
-        <span className="text-[12.5px] text-dim">{m.creators} creator{m.creators === 1 ? "" : "s"} · {m.follows} follow{m.follows === 1 ? "" : "s"} · test money</span>
+        <span className="text-[12.5px] text-dim">{m.creators} creator{m.creators === 1 ? "" : "s"} · {m.follows} follow{m.follows === 1 ? "" : "s"} · {NET.money}</span>
       </div>
       <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-mute">Creators publish their own rules. Each one runs on Miokuri&apos;s real decisions from the day it was made, with costs and fees, so the record can&apos;t be picked after the fact. Follow free ones, or subscribe to paid ones: {Math.round(SOCIAL.creatorShare * 100)}% goes to the creator.</p>
 
@@ -153,7 +155,7 @@ export function Marketplace({ s, wallet, me, reloadMe, onConnect }: { s: Any; wa
           })}
         </ul>
       )}
-      <p className="mt-3 text-[12px] leading-relaxed text-dim">Creators set their own rules and prices. Miokuri doesn&apos;t review or endorse them, and none of this is advice. Pretend and test money on Solana devnet; real-money payments for strategies need a legal review first.</p>
+      <p className="mt-3 text-[12px] leading-relaxed text-dim">Creators set their own rules and prices. Miokuri doesn&apos;t review or endorse them, and none of this is advice. {NET.isMainnet ? "Payments are real USDC on Solana mainnet; follow and subscribe only with money you can afford to lose." : "Pretend and test money on Solana devnet; real-money payments for strategies need a legal review first."}</p>
 
       {creator && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/80 p-4" role="dialog" aria-label="Creator profile" onClick={() => setCreator(null)}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import { useMemo, useState } from "react";
 import { quoteSwap } from "@/lib/solana/pm-amm-helpers";
 import { GATE_WORDS, crewForMove, narrate, payout } from "@/lib/explain";
@@ -137,7 +139,7 @@ export default function SimpleDesk(p: Props) {
         {/* Left: the question, what the crowd thinks, what Miokuri did */}
         <div className="min-w-0">
           <h1 className="font-display text-[28px] leading-tight sm:text-[34px]">{m.name}</h1>
-          <p className="mt-2 text-[13px] text-mute">Closes in {daysLeft(m.endTs)} · test money on Solana devnet</p>
+          <p className="mt-2 text-[13px] text-mute">Closes in {daysLeft(m.endTs)} · {NET.isMainnet ? "real USDC on Solana mainnet" : "test money on Solana devnet"}</p>
 
           {crowdYes != null && priceYes != null && (
             <section className="mt-8" aria-label="What the crowd thinks">
@@ -162,7 +164,7 @@ export default function SimpleDesk(p: Props) {
               </p>
               {m.solana && (
                 <p className="mt-2 text-[12.5px] text-mute">
-                  On Solana today, <a className="link" href={m.solana.url} target="_blank" rel="noreferrer">{m.solana.venue}</a> sells the same question at {cents(m.solana.buyYes)} for YES and {cents(m.solana.buyNo)} for NO, with real money. Here it&apos;s test money.
+                  On Solana today, <a className="link" href={m.solana.url} target="_blank" rel="noreferrer">{m.solana.venue}</a> sells the same question at {cents(m.solana.buyYes)} for YES and {cents(m.solana.buyNo)} for NO, with real money. {NET.isMainnet ? "Here it's real USDC too." : "Here it's test money."}
                 </p>
               )}
             </section>
@@ -187,7 +189,7 @@ export default function SimpleDesk(p: Props) {
                 <p>Gap {(last.risk.costs.gapGross * 100).toFixed(1)} pts · cost {(last.risk.costs.totalCost * 100).toFixed(1)} pts · net {(last.risk.costs.edgeNet * 100).toFixed(1)} pts</p>
                 {last.signal.solanaQuote && <p>On Solana then ({last.signal.solanaQuote.venue}): YES {cents(last.signal.solanaQuote.buyYes)} · NO {cents(last.signal.solanaQuote.buyNo)}</p>}
                 <p className="break-all">root {last.root}</p>
-                {last.anchorUrl && <a className="link" href={last.anchorUrl} target="_blank" rel="noreferrer">Anchored on Solana devnet ↗</a>}
+                {last.anchorUrl && <a className="link" href={last.anchorUrl} target="_blank" rel="noreferrer">Anchored on Solana {NET.label} ↗</a>}
               </div>
             )}
             {last && stale && <p className="mt-2 text-[12.5px] text-mute">That was {ago(last.ts)}. Prices have moved since; the deal on the right uses today&apos;s price.</p>}
@@ -230,7 +232,7 @@ export default function SimpleDesk(p: Props) {
           <section id="your-move" className="rounded-2xl border border-line bg-ink-2 p-5" aria-label="Your move">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-[22px]">Your move</h2>
-              <span className="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-dim">Test money</span>
+              <span className="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-dim">{NET.isMainnet ? "Real USDC" : "Test money"}</span>
             </div>
             <p className="mt-4 text-[13px] text-mute">Choose a side</p>
             <div className="mt-1.5 grid grid-cols-2 gap-2" role="group" aria-label="Side">
@@ -279,7 +281,7 @@ export default function SimpleDesk(p: Props) {
               {!conn ? (
                 <button disabled={!wallet} onClick={() => p.connect("stay")} className="w-full rounded-xl bg-paper py-3 text-[15px] font-medium text-ink disabled:opacity-60">Connect a wallet to play</button>
               ) : t.low(amt) ? (
-                <button disabled={!!t.busy} onClick={t.getFunds} className="w-full rounded-xl bg-paper py-3 text-[15px] font-medium text-ink disabled:opacity-60">{t.busy === "funds" ? "Getting test money…" : "Get free test money"}</button>
+                <button disabled={!!t.busy} onClick={t.getFunds} className="w-full rounded-xl bg-paper py-3 text-[15px] font-medium text-ink disabled:opacity-60">{t.busy === "funds" ? "…" : NET.testMoney ? "Get free test money" : "How to add USDC"}</button>
               ) : (
                 <button disabled={!!t.busy || !deal} onClick={buy} className="w-full rounded-xl bg-go py-3 text-[15px] font-medium text-ink disabled:opacity-50">
                   {t.busy ? "Sign in your wallet…" : copyable ? `Copy Miokuri: ${S} for ${usd(amt)}` : `Buy ${S} for ${usd(amt)}`}
@@ -294,9 +296,9 @@ export default function SimpleDesk(p: Props) {
 
           <section className="mt-6" aria-label="Your money">
             <h2 className="font-display text-[22px]">Your money</h2>
-            {!conn ? <p className="mt-2 text-[14px] text-mute">Connect a wallet and get free test money to try it.</p> : (
+            {!conn ? <p className="mt-2 text-[14px] text-mute">{NET.testMoney ? "Connect a wallet and get free test money to try it." : "Connect your wallet with some USDC to try it."}</p> : (
               <>
-                <p className="num mt-1 text-2xl">{usd(wallet.balances?.usdc ?? 0)} <span className="text-[13px] text-mute">test money</span></p>
+                <p className="num mt-1 text-2xl">{usd(wallet.balances?.usdc ?? 0)} <span className="text-[13px] text-mute">{NET.money}</span></p>
                 {held.length === 0 ? <p className="mt-2 text-[14px] text-mute">You don&apos;t hold anything yet.</p> : (
                   <ul className="mt-3 space-y-3">
                     {held.map((x) => {
@@ -322,7 +324,7 @@ export default function SimpleDesk(p: Props) {
         </aside>
       </div>
 
-      <footer className="mt-auto pt-10 text-[12px] text-dim">Test money on Solana devnet. Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number. <a className="link" href={`https://x.com/${s.brand?.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">@{s.brand?.x ?? "MiokuriMarket"} on X ↗</a></footer>
+      <footer className="mt-auto pt-10 text-[12px] text-dim">{NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number. <a className="link" href={`https://x.com/${s.brand?.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">@{s.brand?.x ?? "MiokuriMarket"} on X ↗</a></footer>
     </div>
   );
 }
@@ -353,7 +355,7 @@ function StartHere({ s, me, conn, usdc, t, connect, open }: {
   const copied = (me?.copies.length ?? 0) > 0;
   const steps = [
     { done: conn, label: "Connect a wallet", hint: "Phantom or any Solana wallet. Nothing moves without your signature.", act: conn ? null : { label: "Connect", go: connect } },
-    { done: conn && usdc >= 1, label: "Get free test money", hint: "$25 of devnet test money, plus a little SOL for fees.", act: conn && usdc < 1 ? { label: t.busy === "funds" ? "Sending…" : "Get it", go: t.getFunds } : null },
+    { done: conn && usdc >= 1, label: NET.testMoney ? "Get free test money" : "Add USDC to your wallet", hint: NET.testMoney ? "$25 of devnet test money, plus a little SOL for fees." : "Send USDC and a little SOL (for fees) to your wallet.", act: conn && usdc < 1 ? { label: t.busy === "funds" ? "Sending…" : "Get it", go: t.getFunds } : null },
     { done: holds, label: "Try $1 on a deal", hint: picks[0] ? `${shortQ(picks[0].m.name)}: ${picks[0].side.toUpperCase()} looks cheap.` : "Pick any market and a side. $1 is enough to learn.", act: !holds && picks[0] ? { label: "Set it up", go: () => open(picks[0].i, picks[0].side, 1) } : null },
     { done: copied, label: "Copy one of Miokuri's buys", hint: "Same trade the agent made, never above the price it paid.", act: !copied && boughtIdx >= 0 ? { label: "Show me", go: () => open(boughtIdx, boughtSide, 1) } : null },
   ];

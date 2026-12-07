@@ -7,14 +7,14 @@
  *   await client?.send.swap(market, "usdcToYes", 5_000_000, minOut);
  *   refresh();
  *
- * See burner.ts for the DEVNET-ONLY caveat.
+ * See burner.ts for the CHAIN-ONLY caveat.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, Keypair, type TransactionInstruction } from "@solana/web3.js";
 import nacl from "tweetnacl";
 import type { PmAmmClient } from "@pm-amm/sdk";
 import {
-  DEVNET,
+  CHAIN,
   type Balances,
   createBurnerClient,
   ensureFunded,
@@ -29,7 +29,7 @@ import {
 export type BurnerStatus = "loading" | "funding" | "ready" | "error";
 
 export function useBurnerWallet(opts: { storageKey?: string; rpc?: string; enabled?: boolean } = {}) {
-  const { storageKey, rpc = DEVNET.rpc, enabled = true } = opts;
+  const { storageKey, rpc = CHAIN.rpc, enabled = true } = opts;
   const connection = useMemo(() => new Connection(rpc, "confirmed"), [rpc]);
   const [keypair, setKeypair] = useState<Keypair | null>(null);
   const [balances, setBalances] = useState<Balances | null>(null);

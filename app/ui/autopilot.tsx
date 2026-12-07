@@ -1,5 +1,6 @@
 "use client";
 
+import { NET } from "@/lib/network";
 import { useState } from "react";
 import { Buffer } from "buffer";
 import { PublicKey, TransactionInstruction } from "@solana/web3.js";
@@ -11,7 +12,7 @@ import type { PageWallet } from "../wallet-root";
 import { ago } from "./kit";
 
 const usd = (x: number) => `$${x.toFixed(2)}`;
-const solscan = (k: "tx" | "account", v: string) => `https://solscan.io/${k}/${v}?cluster=devnet`;
+const solscan = (k: "tx" | "account", v: string) => `https://solscan.io/${k}/${v}${NET.explorerSuffix}`;
 const real = (p: PlainIx) => new TransactionInstruction({
   programId: new PublicKey(p.programId),
   keys: p.keys.map((k) => ({ pubkey: new PublicKey(k.pubkey), isSigner: k.isSigner, isWritable: k.isWritable })),
@@ -81,7 +82,7 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
   const turnOn = () => run("Turn on", async () => {
     setBusy("Sign your limits…"); await saveRules({ ...draft, on: true });
     setBusy("Approve in your wallet…"); const tx = await signAll("grant");
-    return { text: `Autopilot is on. Its daily cap of ${usd(draft.perDayUsdc)} is now enforced on Solana. Add test money to it to start.`, tx };
+    return { text: `Autopilot is on. Its daily cap of ${usd(draft.perDayUsdc)} is now enforced on Solana. Add ${NET.money} to it to start.`, tx };
   });
   const fund = () => run("Add money", async () => ({ text: `Moved ${usd(fundAmt)} into your autopilot wallet.`, tx: await signAll("fund", { amount: fundAmt }) }));
   const pause = () => run("Pause", async () => { await saveRules({ ...(saved ?? draft), on: false }); return { text: "Paused. Nothing new will be bought. Your role stays granted until you revoke it." }; });
@@ -91,7 +92,7 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
     await saveRules({ ...(saved ?? draft), on: false });
     return { text: "Revoked on Solana: the autopilot can no longer act in your wallet.", tx };
   });
-  const withdraw = () => run("Withdraw", async () => ({ text: "Moved your test money and shares back to your own wallet.", tx: await signAll("withdraw") }));
+  const withdraw = () => run("Withdraw", async () => ({ text: `Moved your ${NET.money} and shares back to your own wallet.`, tx: await signAll("withdraw") }));
   const checkNow = () => run("Check now", async () => {
     const r = await api<{ notes?: { text: string; tx?: string }[]; reason?: string }>("/api/autopilot", { wallet: addr });
     const n = r.notes?.[0];
@@ -176,7 +177,7 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             <select value={fundAmt} onChange={(e) => setFundAmt(Number(e.target.value))} className="num rounded-lg border border-line bg-ink-3 px-2 py-1.5 text-[13px]" aria-label="Amount to add">
               {[5, 10, 25].map((v) => <option key={v} value={v}>${v}</option>)}
             </select>
-            <button onClick={fund} disabled={!!busy} className="flex-1 rounded-lg bg-paper py-1.5 text-[13px] font-medium text-ink disabled:opacity-60">{busy === "Add money" ? "Approve in your wallet…" : "Add test money"}</button>
+            <button onClick={fund} disabled={!!busy} className="flex-1 rounded-lg bg-paper py-1.5 text-[13px] font-medium text-ink disabled:opacity-60">{busy === "Add money" ? "Approve in your wallet…" : NET.testMoney ? "Add test money" : "Add USDC"}</button>
             <button onClick={checkNow} disabled={!!busy || !on} className="rounded-lg border border-line px-3 py-1.5 text-[13px] text-mute hover:text-paper disabled:opacity-50">{busy === "Check now" ? "Checking…" : "Check now"}</button>
           </div>
           {followable.length > 1 && (

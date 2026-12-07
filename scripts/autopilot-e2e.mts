@@ -9,12 +9,12 @@ import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction,
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { swigAgentWallets as ag } from "../lib/agent-wallets/swig.ts";
 import { pmAmmVenue as v } from "../lib/venues/pmamm.ts";
-import { solWallet, assertDevnet } from "../lib/solana/wallet.ts";
+import { solWallet, assertNetwork } from "../lib/solana/wallet.ts";
 import type { PlainIx } from "../lib/ports.ts";
 
 const MARKET = process.argv[2] || "BUKzv4K1poZt1Aj89tt8NXxHxn2Lx9vroFuxQQXAmsJN";
 const link = (s: string) => `https://solscan.io/tx/${s}?cluster=devnet`;
-await assertDevnet();
+await assertNetwork();
 const { conn, kp: desk } = solWallet();
 const owner = Keypair.generate();
 fs.writeFileSync(".keys/autopilot-e2e-owner.json", JSON.stringify(Array.from(owner.secretKey)));

@@ -1,5 +1,7 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import { useState } from "react";
 import { FEE, type Me } from "../visitor";
 
@@ -28,7 +30,7 @@ export function ProPlan({ me, wallet, reloadMe }: { me: Me; wallet: string; relo
       <h2 className="font-display text-[22px]">What it will cost</h2>
       <ul className="mt-3 space-y-2 text-[13.5px] leading-relaxed text-mute">
         <li><span className="text-paper">Your own moves: free.</span> The crew checks them at no charge.</li>
-        <li><span className="text-paper">Copying Miokuri: {(FEE.bps / 100).toFixed(1)}% of each copied trade</span>, paid from your wallet in the same transaction. Already on here, in test money.</li>
+        <li><span className="text-paper">Copying Miokuri: {(FEE.bps / 100).toFixed(1)}% of each copied trade</span>, paid from your wallet in the same transaction. {NET.isMainnet ? "Live on mainnet." : "Already on here, in test money."}</li>
         <li><span className="text-paper">Pro, optional: ${pro.usdPerMonth} a month</span> when real money opens, for more markets, more sources and alerts. Nothing to pay now.</li>
       </ul>
       <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -40,7 +42,7 @@ export function ProPlan({ me, wallet, reloadMe }: { me: Me; wallet: string; relo
       {err && <p className="mt-2 text-[12.5px] text-alert">{err}</p>}
       {geo?.blocked && (
         <p className="mt-4 border-t border-line pt-3 text-[12.5px] leading-relaxed text-mute">
-          Heads up: real-money trading wouldn&apos;t be offered in your country ({geo.country}) at first, because of local rules on prediction markets and automated trading. Practicing with test money here is fine.
+          Heads up: real-money trading wouldn&apos;t be offered in your country ({geo.country}) at first, because of local rules on prediction markets and automated trading. {NET.isMainnet ? "" : "Practicing with test money here is fine."}
         </p>
       )}
     </section>

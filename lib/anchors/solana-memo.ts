@@ -1,7 +1,7 @@
 import { PublicKey, Transaction, TransactionInstruction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { SOLANA } from "../config";
 import type { Anchor } from "../ports";
-import { assertDevnet, solWallet } from "../solana/wallet";
+import { assertNetwork, solWallet } from "../solana/wallet";
 
 /** Anchor adapter: one Memo-program transaction per receipt root. Works for refusals too: a provable "no action". */
 export const solanaMemoAnchor: Anchor = {
@@ -9,7 +9,7 @@ export const solanaMemoAnchor: Anchor = {
   name: "Solana Memo",
   network: "devnet",
   async anchor(text) {
-    await assertDevnet();
+    await assertNetwork();
     const { conn, kp } = solWallet();
     const ix = new TransactionInstruction({
       programId: new PublicKey(SOLANA.memoProgram),

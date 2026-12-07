@@ -1,3 +1,4 @@
+import { NET } from "../network";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,7 +9,7 @@ import {
   getCreateSwigInstruction, getRemoveAuthorityInstructions, getSignInstructions,
 } from "@swig-wallet/classic";
 import type { ActingAccount, AgentWallets, PlainIx } from "../ports";
-import { assertDevnet, solWallet } from "../solana/wallet";
+import { assertNetwork, solWallet } from "../solana/wallet";
 
 /**
  * Agent-wallet adapter: Swig smart wallets on Solana (github.com/anagrambuild/swig-protocol-sdk).
@@ -36,7 +37,7 @@ const g = globalThis as unknown as { __autopilotKey?: Keypair | null };
 function agentKey(): Keypair | null {
   if (g.__autopilotKey !== undefined) return g.__autopilotKey;
   const env = process.env.AUTOPILOT_SECRET_KEY;
-  const file = path.join(process.cwd(), ".keys", "autopilot-devnet.json");
+  const file = path.join(process.cwd(), ".keys", NET.isMainnet ? "autopilot-mainnet.json" : "autopilot-devnet.json");
   try {
     g.__autopilotKey = env ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(env))) : fs.existsSync(file) ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(file, "utf8")))) : null;
   } catch { g.__autopilotKey = null; }
@@ -145,7 +146,7 @@ export const swigAgentWallets: AgentWallets = {
       payer: key.publicKey.toBase58(),
       feeRole: feeRoleId != null,
       async run(ixs, setup, fee) {
-        await assertDevnet();
+        await assertNetwork();
         const { conn } = solWallet();
         const inner = await getSignInstructions(swig, roleId, ixs.map(real), false, { payer: key.publicKey });
         if (fee && fee.amountRaw > 0 && feeRoleId != null) {

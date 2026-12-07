@@ -1,5 +1,7 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import { useState } from "react";
 import { type Any } from "./kit";
 
@@ -16,7 +18,7 @@ export function Verify({ id, root, anchorUrl }: { id: string; root: string; anch
       setSt(hex === root && hex === j.root ? "ok" : "bad");
     } catch { setSt("err"); }
   };
-  if (st === "ok") return <span className="text-go">✓ hash recomputed in your browser: it matches{anchorUrl ? <> · <a className="link" href={anchorUrl} target="_blank" rel="noreferrer">same root on devnet</a></> : ""}</span>;
+  if (st === "ok") return <span className="text-go">✓ hash recomputed in your browser: it matches{anchorUrl ? <> · <a className="link" href={anchorUrl} target="_blank" rel="noreferrer">same root on {NET.label}</a></> : ""}</span>;
   if (st === "bad") return <span className="text-alert">✕ the recomputed hash does not match this root</span>;
   return <button onClick={run} disabled={st === "busy"} className="rounded-md border border-line px-2 py-1 text-paper hover:border-go">{st === "busy" ? "Hashing…" : st === "err" ? "Could not fetch, retry" : "Verify in your browser"}</button>;
 }

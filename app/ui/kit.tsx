@@ -1,5 +1,7 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import { useEffect, useRef, useState } from "react";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -88,7 +90,7 @@ export function Tape({ receipts, onPick }: { receipts: Any[]; onPick: (id: strin
             <span className={`font-medium uppercase tracking-[0.14em] ${o.text}`}>{o.name}</span>
             <span className="text-mute">{kindOf(r.signal.sourceType)}</span>
             <span className="num text-dim">gap {pts(r.risk.costs.gapGross)} · cost {pts(r.risk.costs.totalCost)}</span>
-            {r.execution && !r.execution.error && <span className="num text-paper/80">{r.execution.amountInUsdc} mUSDC {String(r.signal.side).toUpperCase()}</span>}
+            {r.execution && !r.execution.error && <span className="num text-paper/80">{r.execution.amountInUsdc} {NET.unit} {String(r.signal.side).toUpperCase()}</span>}
             <span className="num text-dim group-hover:text-paper">{r.id}</span>
           </button>
         );
@@ -100,7 +102,7 @@ export function Tape({ receipts, onPick }: { receipts: Any[]; onPick: (id: strin
       <div className="tape-track flex w-max">{row(false)}{row(true)}</div>
       <div className="pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-ink to-transparent" />
       <div className="pointer-events-none absolute inset-y-0 right-0 w-44 bg-gradient-to-l from-ink via-ink to-transparent" />
-      <div className="absolute inset-y-0 right-3 flex items-center"><span className="rounded-md border border-go/50 bg-ink px-2 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.16em] text-go" title="Test tokens with no value">Devnet · test tokens</span></div>
+      <div className="absolute inset-y-0 right-3 flex items-center"><span className="rounded-md border border-go/50 bg-ink px-2 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.16em] text-go" title={NET.isMainnet ? "Real USDC on Solana mainnet" : "Test tokens with no value"}>{NET.isMainnet ? "Mainnet · real USDC" : "Devnet · test tokens"}</span></div>
     </div>
   );
 }

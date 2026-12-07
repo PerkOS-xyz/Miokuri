@@ -1,3 +1,4 @@
+import { NET } from "./network";
 import { barOf, feePoints } from "./fees";
 import { takes, type Rules } from "./practice";
 import type { AutopilotRules, DeskData, Receipt } from "./types";
@@ -48,7 +49,7 @@ export function pickTrade(a: {
   if (leftTotal < 1) return { ok: false, why: `Reached your total limit of $${rules.totalUsdc}. Raise it to keep going.` };
   if (leftDay < 1) return { ok: false, why: `Reached today's limit of $${rules.perDayUsdc}. It picks up again within 24 hours.` };
   const amount = Math.floor(Math.min(rules.perTradeUsdc, leftDay, leftTotal, a.balance) * 100) / 100;
-  if (amount < 1) return { ok: false, why: "Not enough test money in your wallet for a trade." };
+  if (amount < 1) return { ok: false, why: `Not enough ${NET.money} in your wallet for a trade.` };
   if (a.follow) return pickFromStrategy(a.follow, a, amount);
   const fresh = a.receipts
     .filter((r) => r.outcome === "COPIED" && r.risk.mandate && a.now - r.ts < AUTOPILOT_MAX_AGE_MS && a.live.has(r.signal.marketPda) && !a.copied.has(r.id))

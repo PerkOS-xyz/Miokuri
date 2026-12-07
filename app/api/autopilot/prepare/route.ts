@@ -1,3 +1,4 @@
+import { NET } from "@/lib/network";
 import { geoOf } from "@/lib/geo";
 import { feeConfig } from "@/lib/fees";
 import { PublicKey } from "@solana/web3.js";
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
     }
     if (b.action === "fund") {
       const amount = Math.round(Number(b.amount) * 100) / 100;
-      if (!(amount >= 1 && amount <= MAX_FUND)) throw new Error(`fund 1 to ${MAX_FUND} test mUSDC`);
+      if (!(amount >= 1 && amount <= MAX_FUND)) throw new Error(`fund 1 to ${MAX_FUND} ${NET.unit}`);
       const st = await ag.status(owner);
       if (!st.exists) throw new Error("grant the autopilot first: that creates your agent account");
       const mint = new PublicKey(scope.quoteMint), who = new PublicKey(owner), to = new PublicKey(st.account);

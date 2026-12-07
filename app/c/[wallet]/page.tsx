@@ -1,3 +1,4 @@
+import { NET } from "@/lib/network";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -85,7 +86,7 @@ export default async function CreatorPageView({ params }: Props) {
       </section>
 
       <footer className="mt-12 border-t border-line pt-5 text-[12px] leading-relaxed text-dim">
-        Each strategy runs on {BRAND.name}&apos;s real decisions from the day it was created, with costs and fees, so its record can&apos;t be picked after the fact. Creators set their own rules and prices; {BRAND.name} doesn&apos;t review or endorse them, and none of this is advice. Pretend and test money on Solana devnet.
+        Each strategy runs on {BRAND.name}&apos;s real decisions from the day it was created, with costs and fees, so its record can&apos;t be picked after the fact. Creators set their own rules and prices; {BRAND.name} doesn&apos;t review or endorse them, and none of this is advice. {NET.isMainnet ? "Payments are real USDC on Solana mainnet." : "Pretend and test money on Solana devnet."}
       </footer>
     </main>
   );

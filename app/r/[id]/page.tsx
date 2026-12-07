@@ -1,3 +1,4 @@
+import { NET } from "@/lib/network";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -42,7 +43,7 @@ export default async function DecisionPage({ params }: Props) {
       <a href="/" className="text-[13px] text-mute hover:text-paper">← {BRAND.name} · {BRAND.descriptor}</a>
       <p className="mt-8 text-[12.5px] uppercase tracking-[0.14em] text-sol">Decision {p.id} · {new Date(p.ts).toUTCString().replace(/:\d\d GMT/, " UTC")}</p>
       <h1 className="mt-2 font-display text-[34px] leading-tight sm:text-[40px]">{shortQ(p.question)}?</h1>
-      <p className={`mt-4 text-[22px] font-medium ${tone}`}>{p.action}{p.usdc != null ? ` · $${p.usdc.toFixed(2)} of test money` : ""}</p>
+      <p className={`mt-4 text-[22px] font-medium ${tone}`}>{p.action}{p.usdc != null ? ` · $${p.usdc.toFixed(2)}${NET.isMainnet ? " USDC" : " of test money"}` : ""}</p>
       {p.why && <p className="mt-1 text-[15px] text-mute">Because {p.why}.</p>}
 
       <section className="mt-8 rounded-2xl border border-line p-5">
@@ -77,7 +78,7 @@ export default async function DecisionPage({ params }: Props) {
         <a href={share} target="_blank" rel="noreferrer" className="rounded-xl bg-paper px-5 py-2.5 text-[14px] font-medium text-ink hover:opacity-90">Share on X</a>
         <a href="/#track-record" className="rounded-xl border border-line px-4 py-2.5 text-[13.5px] text-paper hover:border-paper/60">See the whole record</a>
       </div>
-      <footer className="mt-12 border-t border-line pt-5 text-[12px] leading-relaxed text-dim">Test money on Solana devnet. {BRAND.name} explains what it does; it doesn&apos;t give financial advice, and past decisions don&apos;t predict future ones.</footer>
+      <footer className="mt-12 border-t border-line pt-5 text-[12px] leading-relaxed text-dim">{NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} {BRAND.name} explains what it does; it doesn&apos;t give financial advice, and past decisions don&apos;t predict future ones.</footer>
     </main>
   );
 }

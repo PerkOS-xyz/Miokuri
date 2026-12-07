@@ -11,9 +11,9 @@ import { subscribeIxs } from "../lib/social-pay.ts";
 import { splitPayment } from "../lib/social.ts";
 import { feeConfig } from "../lib/fees.ts";
 import { pmAmmVenue as v } from "../lib/venues/pmamm.ts";
-import { solWallet, assertDevnet } from "../lib/solana/wallet.ts";
+import { solWallet, assertNetwork } from "../lib/solana/wallet.ts";
 
-await assertDevnet();
+await assertNetwork();
 const { conn, kp: desk } = solWallet();
 const follower = Keypair.generate(), creator = Keypair.generate().publicKey;
 const usdc = new PublicKey(v.agentScope!().quoteMint), treasury = new PublicKey(feeConfig().wallet);

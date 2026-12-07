@@ -1,3 +1,4 @@
+import { NET } from "./network";
 /**
  * Plain-English explanations for people who have never traded. Deterministic templates over the receipt's own
  * numbers: no model writes these, so they never invent a figure. Safe to import in the browser.
@@ -100,7 +101,7 @@ export function crewForReceipt(
   const trader: CrewLine = risk.state === "fail"
     ? { role: "trader", name: "Trader", state: "skip", text: "Not reached: Risk said no, so no money moved." }
     : r.outcome === "COPIED"
-      ? { role: "trader", name: "Trader", state: "pass", text: `Bought ${side}${ex ? ` with $${ex.amountInUsdc.toFixed(2)} test USDC` : ""} on Solana devnet.` }
+      ? { role: "trader", name: "Trader", state: "pass", text: `Bought ${side}${ex ? ` with $${ex.amountInUsdc.toFixed(2)} ${NET.isMainnet ? "USDC" : "test USDC"}` : ""} on Solana ${NET.label}.` }
       : r.outcome === "PAPER"
         ? { role: "trader", name: "Trader", state: "info", text: "Practice copy only: this source hasn't earned real money yet." }
         : { role: "trader", name: "Trader", state: "fail", text: "The buy didn't go through. Nothing was spent." };
@@ -141,7 +142,7 @@ export function crewForMove(m: {
   const trader: CrewLine = blocked
     ? { role: "trader", name: "Trader", state: "skip", text: "Waiting: nothing to send yet." }
     : { role: "trader", name: "Trader", state: risk.state === "pass" ? "pass" : "info", text: risk.state === "pass" ? "Ready. Nothing moves until you sign in your wallet." : "You can still buy, it's your call. Nothing moves until you sign." };
-  const auditor: CrewLine = { role: "auditor", name: "Auditor", state: "info", text: "Your buy lands on Solana devnet with its own transaction you can open." };
+  const auditor: CrewLine = { role: "auditor", name: "Auditor", state: "info", text: `Your buy lands on Solana ${NET.label} with its own transaction you can open.` };
   return [scout, strategist, risk, trader, auditor];
 }
 

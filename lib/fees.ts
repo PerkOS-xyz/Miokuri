@@ -1,3 +1,4 @@
+import { NET } from "./network";
 import type { Receipt } from "./types";
 
 /**
@@ -20,6 +21,8 @@ export const FEE_TREASURY_DEVNET = "A9fiHJrijcoYmUdjsoPAKHZZcpSnkbmTv42xNaAuYVBV
 export function feeConfig(env: { bps?: string; wallet?: string } = { bps: process.env.NEXT_PUBLIC_MIOKURI_FEE_BPS, wallet: process.env.NEXT_PUBLIC_MIOKURI_FEE_WALLET }) {
   const raw = Number(env.bps ?? 50);
   const bps = Number.isFinite(raw) ? Math.min(Math.max(Math.round(raw), 0), 200) : 50;
+  // On mainnet there is no default treasury: without NEXT_PUBLIC_MIOKURI_FEE_WALLET the fee is off, never sent to a test key.
+  if (!env.wallet && NET.isMainnet) return { bps: 0, wallet: "" };
   return { bps, wallet: env.wallet || FEE_TREASURY_DEVNET };
 }
 

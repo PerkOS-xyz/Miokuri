@@ -1,3 +1,4 @@
+import { NET } from "./network";
 // Brand lives here so the product name is a one-line change.
 export const BRAND = {
   name: process.env.NEXT_PUBLIC_AGENT_NAME || "Miokuri",
@@ -18,14 +19,24 @@ export const BRAND = {
 
 /** Settings of the Solana adapters (lib/venues/pmamm.ts, lib/anchors/solana-memo.ts). The core never reads these. */
 export const SOLANA = {
-  rpc: process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
-  devnetGenesis: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-  programId: "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
-  usdcMint: "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ",
+  network: NET.network,
+  rpc: process.env.SOLANA_RPC_URL || NET.publicRpc,
+  /** The configured network's genesis hash: every signing path refuses an RPC on any other network. */
+  genesis: NET.genesis,
+  programId: "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y", // same pm-AMM program on devnet and mainnet
+  usdcMint: NET.quoteMint,
   memoProgram: "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
-  referenceApp: "https://pm-amm-devnet.vercel.app",
-  explorerTx: (sig: string) => `https://solscan.io/tx/${sig}?cluster=devnet`,
-  explorerAccount: (a: string) => `https://solscan.io/account/${a}?cluster=devnet`,
+  /** pm-AMM's own app links markets on devnet; on mainnet the explorer page of the market account is used. */
+  referenceApp: NET.isMainnet ? "" : "https://pm-amm-devnet.vercel.app",
+  explorerTx: NET.tx,
+  explorerAccount: NET.account,
+};
+
+/** A mainnet rail: small by default, raised only on purpose (MAINNET_<NAME>=<USDC>). Devnet keeps its test-money value. */
+const mainnet = (name: string, small: number, devnet: number) => {
+  if (!NET.isMainnet) return devnet;
+  const v = Number(process.env[`MAINNET_${name}`]);
+  return Number.isFinite(v) && v > 0 ? v : small;
 };
 
 /** Hard rails. The Strategist can tune inside these bounds; no agent can move them. */
@@ -35,11 +46,11 @@ export const RAILS = {
   minEdgeBpsCeil: 1500,
   kellyMin: 0.1,
   kellyMax: 0.25,
-  maxTradeUsdc: 25,
-  maxMarketExposureUsdc: 80,
-  maxSourceExposureUsdc: 80,
-  maxDailySpendUsdc: 150,
-  maxDailyLossUsdc: 60,
+  maxTradeUsdc: mainnet("MAX_TRADE_USDC", 5, 25),
+  maxMarketExposureUsdc: mainnet("MAX_MARKET_USDC", 20, 80),
+  maxSourceExposureUsdc: mainnet("MAX_SOURCE_USDC", 20, 80),
+  maxDailySpendUsdc: mainnet("MAX_DAILY_USDC", 25, 150),
+  maxDailyLossUsdc: mainnet("MAX_DAILY_LOSS_USDC", 15, 60),
   slippageBpsMin: 50,
   slippageBpsMax: 300,
   /** Probability points lost per hour of signal age (latency penalty). */
@@ -48,15 +59,15 @@ export const RAILS = {
   /** Minimum evidence level a source needs before real execution (below = paper only). */
   minEvidenceToExecute: 3,
   mandateTtlSec: 120,
-  mirrorDepositUsdc: 100,
+  mirrorDepositUsdc: mainnet("MIRROR_DEPOSIT_USDC", 20, 100),
   /**
    * Rotation: when no live mirror has this much room left under the market cap, the desk opens the next one by
    * itself (the outside question that moved most in 24 h), up to `maxLiveMirrors`, keeping `mirrorReserveUsdc`
    * in the wallet after the deposit. On a test network it may refill from the faucet first.
    */
   rotateBelowRoomUsdc: 5,
-  maxLiveMirrors: 14,
-  mirrorReserveUsdc: 60,
+  maxLiveMirrors: mainnet("MAX_LIVE_MIRRORS", 3, 14),
+  mirrorReserveUsdc: mainnet("MIRROR_RESERVE_USDC", 10, 60),
 };
 
 /**

@@ -1,3 +1,4 @@
+import { NET } from "@/lib/network";
 import { load, log, save, withLock } from "@/lib/store";
 import { venue } from "@/lib/wiring";
 import { handle } from "@/lib/http";
@@ -106,7 +107,7 @@ async function subscribe(wallet: string, id: string, tx: string) {
     const from = Math.max(Date.now(), prev?.paidUntil ?? 0);
     const next: Follow = { follower: wallet, strategyId: id, ts: prev?.ts ?? Date.now(), paidUntil: from + SOCIAL.periodMs, tx, paid: s.priceUsdc };
     d.follows = [...d.follows.filter((f) => f !== prev), next];
-    log("desk", `${wallet.slice(0, 4)}…${wallet.slice(-4)} subscribed to "${s.name}" (${s.priceUsdc} test mUSDC, ${want.creator} to the creator)`);
+    log("desk", `${wallet.slice(0, 4)}…${wallet.slice(-4)} subscribed to "${s.name}" (${s.priceUsdc} ${NET.unit}, ${want.creator} to the creator)`);
     save();
     return { ok: true, paidUntil: next.paidUntil };
   }, 25_000);

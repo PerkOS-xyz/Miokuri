@@ -1,5 +1,6 @@
 "use client";
 
+import { NET } from "@/lib/network";
 import { useEffect, useRef, useState } from "react";
 import type { PageWallet } from "../wallet-root";
 
@@ -24,7 +25,7 @@ export function WalletMenu({ wallet, active, onOpenDesk, onConnect }: { wallet: 
     return (
       <button disabled={!wallet || wallet.status === "loading"} onClick={onConnect}
         className="rounded-lg border border-paper/60 px-3.5 py-1.5 text-xs font-medium text-paper hover:bg-paper hover:text-ink disabled:opacity-60">
-        {!wallet || wallet.status === "loading" ? "Loading…" : wallet.status === "funding" ? "Getting test funds…" : wallet.canConnectOwn ? "Connect wallet" : "Create a wallet"}
+        {!wallet || wallet.status === "loading" ? "Loading…" : wallet.status === "funding" ? (NET.testMoney ? "Getting test funds…" : "Checking your balance…") : wallet.canConnectOwn ? "Connect wallet" : "Create a wallet"}
       </button>
     );
   }
@@ -34,20 +35,20 @@ export function WalletMenu({ wallet, active, onOpenDesk, onConnect }: { wallet: 
         className={`num flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs ${active ? "border-go ring-2 ring-go/25" : "border-line hover:border-paper/50"}`}>
         <span className="grid h-5 w-5 place-items-center rounded-full bg-go/20 text-[10px] text-go">{addr.slice(0, 1)}</span>
         <span className="text-paper">{short(addr)}</span>
-        <span className="hidden text-mute sm:inline">{(wallet.balances?.usdc ?? 0).toFixed(2)} mUSDC</span>
+        <span className="hidden text-mute sm:inline">{(wallet.balances?.usdc ?? 0).toFixed(2)} {NET.unit}</span>
         <span className="text-dim">▾</span>
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-line bg-ink-2 p-1.5 text-[12.5px] shadow-2xl">
           <div className="px-2.5 py-2">
-            <p className="text-[10.5px] uppercase tracking-wider text-dim">{wallet.label} · devnet</p>
+            <p className="text-[10.5px] uppercase tracking-wider text-dim">{wallet.label} · {NET.label}</p>
             <p className="num mt-0.5 break-all text-[11.5px] text-paper">{addr}</p>
-            <p className="num mt-1 text-[11.5px] text-mute">{(wallet.balances?.usdc ?? 0).toFixed(2)} mUSDC · {(wallet.balances?.sol ?? 0).toFixed(3)} SOL</p>
+            <p className="num mt-1 text-[11.5px] text-mute">{(wallet.balances?.usdc ?? 0).toFixed(2)} {NET.unit} · {(wallet.balances?.sol ?? 0).toFixed(3)} SOL</p>
           </div>
           <div className="my-1 h-px bg-line" />
           {onOpenDesk && <Item onClick={() => { setOpen(false); onOpenDesk(); }}>Open My desk</Item>}
           <Item onClick={async () => { try { await navigator.clipboard.writeText(addr); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch { /* no clipboard */ } }}>{copied ? "Address copied" : "Copy address"}</Item>
-          <a role="menuitem" className="block rounded-lg px-2.5 py-2 text-mute hover:bg-ink-3 hover:text-paper" href={`https://solscan.io/account/${addr}?cluster=devnet`} target="_blank" rel="noreferrer">View on Solscan ↗</a>
+          <a role="menuitem" className="block rounded-lg px-2.5 py-2 text-mute hover:bg-ink-3 hover:text-paper" href={`https://solscan.io/account/${addr}${NET.explorerSuffix}`} target="_blank" rel="noreferrer">View on Solscan ↗</a>
           <div className="my-1 h-px bg-line" />
           <Item onClick={() => { setOpen(false); wallet.disconnect?.(); }} danger>Disconnect</Item>
         </div>

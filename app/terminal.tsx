@@ -1,5 +1,6 @@
 "use client";
 
+import { NET } from "@/lib/network";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { quoteSwap, marketState, priceAfterBuy } from "@/lib/solana/pm-amm-helpers";
 import { memberMessage, type MemberPayload } from "@/lib/member";
@@ -137,7 +138,7 @@ export default function Terminal(p: Props) {
             </button>
           );
         })}
-        <span className="ml-auto shrink-0 text-dim">Devnet · test tokens · you sign every trade</span>
+        <span className="ml-auto shrink-0 text-dim">{NET.isMainnet ? "Mainnet · real USDC" : "Devnet · test tokens"} · you sign every trade</span>
       </footer>
     </div>
   );
@@ -221,17 +222,17 @@ function OrderForm({ m, t, conn, wallet, book, me, connect, className }: Props &
           ))}
         </div>
         <label className="block">
-          <span className="flex justify-between text-[11px] text-dim"><span>Amount</span><span className="num">Available {conn ? bal.toFixed(2) : "—"} mUSDC</span></span>
+          <span className="flex justify-between text-[11px] text-dim"><span>Amount</span><span className="num">Available {conn ? bal.toFixed(2) : "—"} {NET.unit}</span></span>
           <div className="mt-1 flex items-center rounded-lg border border-line bg-ink-3 px-3">
             <input type="number" min={1} max={25} step={1} value={amt} onChange={(e) => setAmt(Math.min(Math.max(Number(e.target.value) || 0, 0), 25))} className="num w-full bg-transparent py-2 text-[15px] outline-none" />
-            <span className="text-[11px] text-dim">mUSDC</span>
+            <span className="text-[11px] text-dim">{NET.unit}</span>
           </div>
           <input type="range" min={1} max={25} step={1} value={amt || 1} onChange={(e) => setAmt(Number(e.target.value))} className="mt-2 w-full accent-[var(--go)]" />
         </label>
         <div className="num space-y-1 rounded-lg border border-line px-3 py-2 text-[12px]">
           <Row k="Avg price" v={c(avg)} />
           <Row k="Shares" v={shares == null ? "—" : shares.toFixed(2)} />
-          <Row k="Fee" v={fee == null ? "—" : `${fee.toFixed(3)} mUSDC`} />
+          <Row k="Fee" v={fee == null ? "—" : `${fee.toFixed(3)} ${NET.unit}`} />
           <Row k="YES price after" v={pctTxt(after)} />
           <Row k={`Fair (${m.sourceName ?? "Polymarket"})`} v={c(fair)} />
           {m.solana && <Row k={`On Solana (${m.solana.venue})`} v={<a className="link" href={m.solana.url} target="_blank" rel="noreferrer">{c(side === "yes" ? m.solana.buyYes : m.solana.buyNo)}</a>} />}
@@ -241,10 +242,10 @@ function OrderForm({ m, t, conn, wallet, book, me, connect, className }: Props &
         {!conn ? (
           <button disabled={!wallet} onClick={() => connect("stay")} className="rounded-lg bg-paper py-2.5 font-medium text-ink disabled:opacity-60">Connect wallet to trade</button>
         ) : t.low(amt) ? (
-          <button disabled={!!t.busy} onClick={t.getFunds} className="rounded-lg bg-hold py-2.5 font-medium text-ink disabled:opacity-60">{t.busy === "funds" ? "Getting test funds…" : "Get free test funds"}</button>
+          <button disabled={!!t.busy} onClick={t.getFunds} className="rounded-lg bg-hold py-2.5 font-medium text-ink disabled:opacity-60">{t.busy === "funds" ? (NET.testMoney ? "Getting test funds…" : "…") : NET.testMoney ? "Get free test funds" : "How to add USDC"}</button>
         ) : (
           <button disabled={!!t.busy || closed || !q || amt < 1} onClick={() => t.buy(m.pda, side, amt)} className={`rounded-lg py-2.5 font-medium text-ink disabled:opacity-50 ${side === "yes" ? "bg-go" : "bg-src"}`}>
-            {t.busy === m.pda + side ? "Signing…" : closed ? "Market closed" : `Buy ${side.toUpperCase()} · ${amt} mUSDC`}
+            {t.busy === m.pda + side ? "Signing…" : closed ? "Market closed" : `Buy ${side.toUpperCase()} · ${amt} ${NET.unit}`}
           </button>
         )}
         {last && (
@@ -256,13 +257,13 @@ function OrderForm({ m, t, conn, wallet, book, me, connect, className }: Props &
             ) : conn && lastOpen ? (
               <button disabled={!!t.busy || t.low(amt)} onClick={() => t.buy(m.pda, last.signal.side, amt, { receiptId: last.id, marketPda: m.pda, side: last.signal.side, maxAvgPrice: last.risk.mandate.maxAvgPrice, headline: last.headline } as CopyRequest)}
                 className="num mt-1.5 rounded-md bg-go px-2.5 py-1 text-[11.5px] font-medium text-ink disabled:opacity-50">
-                {t.busy === "copy:" + last.id ? "Signing…" : `Copy ${last.signal.side.toUpperCase()} · ${amt} mUSDC ≤ ${c(last.risk.mandate.maxAvgPrice)}`}
+                {t.busy === "copy:" + last.id ? "Signing…" : `Copy ${last.signal.side.toUpperCase()} · ${amt} ${NET.unit} ≤ ${c(last.risk.mandate.maxAvgPrice)}`}
               </button>
             ) : <p className="num mt-1 text-[11px] text-dim">{lastOpen ? "Connect to copy it." : `Price moved past its ${c(last.risk.mandate.maxAvgPrice)} limit.`}</p>}
           </div>
         )}
         {t.msg && <p className="text-[11.5px] text-mute">{t.msg.text} {t.msg.url && <a className="link" href={t.msg.url} target="_blank" rel="noreferrer">tx ↗</a>}</p>}
-        <p className="mt-auto text-[10.5px] text-dim">Devnet test tokens. Your wallet signs the swap; slippage limit 1.5%. Copies never pay more per share than the agent allowed itself.</p>
+        <p className="mt-auto text-[10.5px] text-dim">{NET.isMainnet ? "Real USDC on mainnet." : "Devnet test tokens."} Your wallet signs the swap; slippage limit 1.5%. Copies never pay more per share than the agent allowed itself.</p>
       </div>
     </Panel>
   );
@@ -277,15 +278,15 @@ function Account({ wallet, me, t, conn }: { wallet: PageWallet | null; me: Me | 
   const worth = me?.positions.reduce((a, p) => a + (p.valueAtSource ?? p.valueAtAmm ?? 0), 0) ?? 0;
   const pnl = worth - spent;
   return (
-    <Panel className="order-5 min-h-[200px] lg:order-none lg:min-h-0" title={<span className="text-paper">Account</span>} right={conn ? <a className="link text-[11px] text-dim" href={`https://solscan.io/account/${wallet!.publicKey!.toBase58()}?cluster=devnet`} target="_blank" rel="noreferrer">Solscan ↗</a> : null}>
+    <Panel className="order-5 min-h-[200px] lg:order-none lg:min-h-0" title={<span className="text-paper">Account</span>} right={conn ? <a className="link text-[11px] text-dim" href={`https://solscan.io/account/${wallet!.publicKey!.toBase58()}${NET.explorerSuffix}`} target="_blank" rel="noreferrer">Solscan ↗</a> : null}>
       <div className="num space-y-1.5 p-3 text-[12.5px]">
         {!conn ? <p className="text-mute">No wallet connected.</p> : (<>
-          <Row k="mUSDC" v={(wallet!.balances?.usdc ?? 0).toFixed(2)} />
+          <Row k={NET.unit} v={(wallet!.balances?.usdc ?? 0).toFixed(2)} />
           <Row k="SOL (fees)" v={(wallet!.balances?.sol ?? 0).toFixed(3)} />
           <Row k="Positions worth" v={worth.toFixed(2)} />
           <Row k="Spent here" v={spent.toFixed(2)} />
           <Row k="P&L (unrealised)" v={<span className={pnl >= 0 ? "text-go" : "text-wash"}>{pnl >= 0 ? "+" : ""}{pnl.toFixed(2)}</span>} />
-          {t.low(DEFAULT_STAKE) && <button disabled={!!t.busy} onClick={t.getFunds} className="mt-2 w-full rounded-lg border border-paper/60 py-1.5 text-xs hover:bg-paper hover:text-ink">{t.busy === "funds" ? "Getting…" : "Get free test funds"}</button>}
+          {t.low(DEFAULT_STAKE) && <button disabled={!!t.busy} onClick={t.getFunds} className="mt-2 w-full rounded-lg border border-paper/60 py-1.5 text-xs hover:bg-paper hover:text-ink">{t.busy === "funds" ? (NET.testMoney ? "Getting test funds…" : "…") : NET.testMoney ? "Get free test funds" : "How to add USDC"}</button>}
         </>)}
       </div>
     </Panel>
@@ -347,13 +348,13 @@ function Copies({ me }: { me: Me | null }) {
   if (!me.copies.length) return <p className="p-4 text-[12.5px] text-mute">No copies yet. “Ready to copy” lists the agent&apos;s decisions that clear your rules.</p>;
   return (
     <table className="num w-full text-[12px]">
-      <thead className="text-[10px]"><tr><TH>Time</TH><TH>Decision</TH><TH>Side</TH><TH r>mUSDC</TH><TH r>Agent paid</TH><TH r>Limit</TH><TH r>Tx</TH></tr></thead>
+      <thead className="text-[10px]"><tr><TH>Time</TH><TH>Decision</TH><TH>Side</TH><TH r>{NET.unit}</TH><TH r>Agent paid</TH><TH r>Limit</TH><TH r>Tx</TH></tr></thead>
       <tbody>
         {me.copies.map((x) => (
           <tr key={x.tx} className="border-t border-line">
             <TD className="text-dim">{clock(x.ts)}</TD><TD className="text-paper">{x.receiptId}</TD><TD className={x.side === "yes" ? "text-go" : "text-src"}>{x.side.toUpperCase()}</TD>
             <TD r>{x.usdc.toFixed(2)}</TD><TD r>{c(x.agentAvg)}</TD><TD r>{c(x.maxAvg)}</TD>
-            <TD r><a className="link" href={`https://solscan.io/tx/${x.tx}?cluster=devnet`} target="_blank" rel="noreferrer">↗</a></TD>
+            <TD r><a className="link" href={`https://solscan.io/tx/${x.tx}${NET.explorerSuffix}`} target="_blank" rel="noreferrer">↗</a></TD>
           </tr>
         ))}
       </tbody>
@@ -390,7 +391,7 @@ function Rules({ wallet, me, reloadMe, sources }: { wallet: PageWallet | null; m
   return (
     <div className="grid gap-4 p-3 text-[12.5px] md:grid-cols-[260px_1fr]">
       <div className="space-y-2.5">
-        <label className="block"><span className="text-[11px] text-dim">Stake per copy (mUSDC)</span>
+        <label className="block"><span className="text-[11px] text-dim">Stake per copy ({NET.unit})</span>
           <input type="number" min={1} max={25} value={rules.stakeUsdc} onChange={(e) => setDraft({ ...rules, stakeUsdc: Number(e.target.value) })} className="num mt-1 w-full rounded-lg border border-line bg-ink-3 px-2.5 py-1.5" /></label>
         <label className="block"><span className="text-[11px] text-dim">Minimum net edge (pts)</span>
           <input type="number" min={1} max={15} step={0.1} value={rules.minEdgeBps / 100} onChange={(e) => setDraft({ ...rules, minEdgeBps: Math.round(Number(e.target.value) * 100) })} className="num mt-1 w-full rounded-lg border border-line bg-ink-3 px-2.5 py-1.5" /></label>

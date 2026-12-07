@@ -1,3 +1,4 @@
+import { NET } from "../network";
 import fs from "node:fs";
 import path from "node:path";
 import { Connection, Keypair } from "@solana/web3.js";
@@ -9,7 +10,8 @@ const g = globalThis as unknown as { __solWallet?: { conn: Connection; kp: Keypa
 function loadKeypair(): Keypair {
   const env = process.env.AGENT_SECRET_KEY;
   if (env) return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(env)));
-  const file = path.join(process.cwd(), ".keys", "agent-devnet.json");
+  // Each network has its own local key file: a mainnet desk never falls back to the devnet key.
+  const file = path.join(process.cwd(), ".keys", NET.isMainnet ? "agent-mainnet.json" : "agent-devnet.json");
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(file, "utf8"))));
 }
 
@@ -18,11 +20,11 @@ export function solWallet() {
   return g.__solWallet;
 }
 
-/** Program ids are the same on mainnet. Refuse to sign anything unless the RPC is devnet. */
-export async function assertDevnet(): Promise<void> {
+/** Program ids are the same on every network. Refuse to sign anything unless the RPC is the configured network. */
+export async function assertNetwork(): Promise<void> {
   const s = solWallet();
   if (s.devnetOk) return;
   const genesis = await s.conn.getGenesisHash();
-  if (genesis !== SOLANA.devnetGenesis) throw new Error("RPC is not devnet: refusing to sign");
+  if (genesis !== SOLANA.genesis) throw new Error(`RPC is not ${SOLANA.network}: refusing to sign`);
   s.devnetOk = true;
 }

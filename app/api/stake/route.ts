@@ -1,3 +1,4 @@
+import { NET } from "@/lib/network";
 import { load, log, save } from "@/lib/store";
 import { venue } from "@/lib/wiring";
 import { handle } from "@/lib/http";
@@ -17,6 +18,7 @@ const MAX_TOTAL = 400;
 export async function POST(req: Request) {
   const { wallet } = (await req.json().catch(() => ({}))) as { wallet?: string };
   return handle(async () => {
+    if (!NET.testMoney) throw new Error("there are no test funds on mainnet: fund your wallet yourself");
     const v = venue();
     if (!v.fundVisitorQuote) throw new Error("this venue does not hand out test funds");
     const key = v.normalizeAddress(String(wallet));

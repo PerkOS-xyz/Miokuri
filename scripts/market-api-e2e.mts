@@ -3,7 +3,7 @@
  * strategy is refused, an unpaid practice of it is refused, a paid follow is recorded only after the payment is on
  * devnet, and then the rules and the practice open up. Run against a dev server with a published paid strategy:
  *   node --import ./tests/reg.mjs --experimental-strip-types --no-warnings scripts/market-api-e2e.mts http://localhost:3210 s1
- * DEVNET only. Prints only public addresses and transaction ids.
+ * CHAIN only. Prints only public addresses and transaction ids.
  */
 import nacl from "tweetnacl";
 import { Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
@@ -13,10 +13,10 @@ import { socialMessage } from "../lib/social.ts";
 import { memberMessage } from "../lib/member.ts";
 import { feeConfig } from "../lib/fees.ts";
 import { pmAmmVenue as v } from "../lib/venues/pmamm.ts";
-import { solWallet, assertDevnet } from "../lib/solana/wallet.ts";
+import { solWallet, assertNetwork } from "../lib/solana/wallet.ts";
 
 const BASE = process.argv[2] || "http://localhost:3210", ID = process.argv[3] || "s1";
-await assertDevnet();
+await assertNetwork();
 const { conn, kp: desk } = solWallet();
 const fan = Keypair.generate(), addr = fan.publicKey.toBase58();
 const sign = (m: string) => Buffer.from(nacl.sign.detached(new TextEncoder().encode(m), fan.secretKey)).toString("base64");

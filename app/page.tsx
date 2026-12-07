@@ -1,5 +1,7 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Any, Counter, OUTCOME, Tape, ago, kindOf, pct, pts, short } from "./ui/kit";
@@ -273,7 +275,7 @@ export default function Page() {
             ) : (
               <span className="min-w-0">
                 <span className="block font-display text-[22px] leading-tight tracking-wide sm:text-[28px] sm:leading-none">{s.brand.name} <span className="text-mute">· {s.brand.descriptor}</span></span>
-                <span className="mt-1.5 block text-[13px] text-mute"><i className="perkos-mark mr-1.5 h-[13px] align-[-2px]" aria-hidden /> {s.brand.builtBy} · <span className="text-paper">Solana devnet</span> · <span className="font-display">{s.brand.kanji}</span> {s.brand.meaning}</span>
+                <span className="mt-1.5 block text-[13px] text-mute"><i className="perkos-mark mr-1.5 h-[13px] align-[-2px]" aria-hidden /> {s.brand.builtBy} · <span className="text-paper">Solana {NET.label}</span> · <span className="font-display">{s.brand.kanji}</span> {s.brand.meaning}</span>
               </span>
             )}
           </button>
@@ -306,7 +308,7 @@ export default function Page() {
         <section className="mt-10 grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
           <div>
             <p className="font-display text-[30px] leading-[1.22] sm:text-[42px]">It tells you when <em className="text-sol not-italic">not</em> to copy a signal, and proves it.</p>
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-mute">{s.brand.tagline} Each one is hashed and written to Solana devnet, so a no is as verifiable as a trade.</p>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-mute">{s.brand.tagline} Each one is hashed and written to Solana {NET.label}, so a no is as verifiable as a trade.</p>
           </div>
           <div className="lg:justify-self-end">
             <p className="font-display text-[22px] leading-none text-mute">
@@ -314,12 +316,12 @@ export default function Page() {
             </p>
             <div className="mt-4 grid grid-cols-2 gap-x-7 gap-y-3 sm:grid-cols-4">
               <Stat k="Copied on-chain" v={<Counter value={s.totals.copied} />} />
-              <Stat k="Deployed" v={<><Counter value={s.totals.spentUsdc} decimals={2} /> <span className="text-[11px] text-dim">mUSDC</span></>} />
+              <Stat k="Deployed" v={<><Counter value={s.totals.spentUsdc} decimals={2} /> <span className="text-[11px] text-dim">{NET.unit}</span></>} />
               <Stat k="Visitor trades" v={<Counter value={s.totals.visitorTrades} />} />
               <Stat k="Inference cost" v={<Counter value={s.totals.inferenceUsd} decimals={4} prefix="$" />} />
             </div>
-            <a className="num mt-4 inline-flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper" href={s.wallet.explorer} target="_blank" rel="noreferrer" title="The agent's own wallet on Solscan (devnet)">
-              <span className="live-dot inline-block h-1.5 w-1.5 rounded-full" style={{ background: "var(--sol)" }} /><span className="text-dim">Agent wallet</span> {short(s.wallet.address)} · {s.wallet.usdc.toFixed(0)} mUSDC · {s.wallet.sol.toFixed(2)} SOL ↗
+            <a className="num mt-4 inline-flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper" href={s.wallet.explorer} target="_blank" rel="noreferrer" title={`The agent's own wallet on Solscan (${NET.label})`}>
+              <span className="live-dot inline-block h-1.5 w-1.5 rounded-full" style={{ background: "var(--sol)" }} /><span className="text-dim">Agent wallet</span> {short(s.wallet.address)} · {s.wallet.usdc.toFixed(0)} {NET.unit} · {s.wallet.sol.toFixed(2)} SOL ↗
             </a>
           </div>
         </section>
@@ -332,7 +334,7 @@ export default function Page() {
           <section className="mt-6 space-y-2 text-[13px]">
             {err && <p className="rounded-xl border border-alert/50 bg-alert/10 px-4 py-2.5 text-paper">{err}</p>}
             {s.readOnly && <p className="rounded-xl border border-accent/50 bg-accent/10 px-4 py-2.5 text-paper">This deployment is showing the desk&apos;s recorded history. Live turns and visitor trades open once its shared store is connected.</p>}
-            {noSol && <p className="rounded-xl border border-accent/50 bg-accent/10 px-4 py-2.5 text-paper">The agent wallet has no devnet SOL for fees. Send a little devnet SOL to <span className="num">{s.wallet.address}</span>, then run a turn.</p>}
+            {noSol && <p className="rounded-xl border border-accent/50 bg-accent/10 px-4 py-2.5 text-paper">The agent wallet has no {NET.isMainnet ? "" : "devnet "}SOL for fees. Send a little {NET.isMainnet ? "" : "devnet "}SOL to <span className="num">{s.wallet.address}</span>, then run a turn.</p>}
             {!s.llmLive && <p className="rounded-xl border border-line px-4 py-2.5 text-mute">No model key is set: Scout, Strategist, Trader and Auditor are running on their rule-based fallbacks. Risk never uses a model.</p>}
             {s.warnings.map((w: string) => <p key={w} className="rounded-xl border border-line px-4 py-2.5 text-mute">{w}</p>)}
           </section>
@@ -372,7 +374,7 @@ export default function Page() {
                   <a className="link" href={m.explorer} target="_blank" rel="noreferrer">Solscan</a>
                 </div>
               </>
-            ) : <p className="mt-4 text-sm text-mute">Opening one picks a liquid question from the source and seeds it with {s.rails.mirrorDepositUsdc} mUSDC.</p>}
+            ) : <p className="mt-4 text-sm text-mute">Opening one picks a liquid question from the source and seeds it with {s.rails.mirrorDepositUsdc} {NET.unit}.</p>}
           </div>
 
           <div ref={passRef} className="panel min-w-0 px-4 py-4 sm:px-5">
@@ -422,7 +424,7 @@ export default function Page() {
             {hasMarkets && (
               <section ref={visitorRef} className="panel scroll-mt-6 px-4 py-4 sm:px-5">
                 <h2 className="font-display text-lg">Trade the mirrors</h2>
-                <p className="mt-1 text-[13px] text-mute">Buy a side yourself, or copy any decision from the receipts at the agent&apos;s own price limit. Test funds, and you sign every trade.</p>
+                <p className="mt-1 text-[13px] text-mute">Buy a side yourself, or copy any decision from the receipts at the agent&apos;s own price limit. {NET.testMoney ? "Test funds" : "Your own USDC"}, and you sign every trade.</p>
                 <div className="mt-3">
                   <Visitor view="panel" wallet={wallet} me={me} reloadMe={reloadMe} markets={visitorMarkets} sources={visitorSources} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={() => { refresh(); reloadMe(); }} connect={connect} goMe={() => setView("me")} />
                 </div>
@@ -453,7 +455,7 @@ export default function Page() {
                   <p className="mt-2 text-[13.5px] leading-relaxed text-paper/90">{s.strategy.thesis}</p>
                   <div className="num mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-mute">
                     <span>net edge ≥ {(s.strategy.minEdgeBps / 100).toFixed(1)} pts</span><span>{s.strategy.kellyFraction.toFixed(2)}× Kelly</span>
-                    <span>max {s.rails.maxTradeUsdc} mUSDC / trade</span><span>max {s.rails.maxDailySpendUsdc} / day</span>
+                    <span>max {s.rails.maxTradeUsdc} {NET.unit} / trade</span><span>max {s.rails.maxDailySpendUsdc} / day</span>
                   </div>
                   <p className="mt-2 text-[11.5px] text-dim">
                     Pasted calls are judged by {s.judge?.live ? <span className="text-paper">{s.judge.name}</span> : "rules (no judge key set)"}: a side needs 80% probability before it can become a trade.
@@ -499,7 +501,7 @@ export default function Page() {
                   {allSources ? "Show the busiest only" : `Show ${s.sources.length - SOURCES_PAGE} more source${s.sources.length - SOURCES_PAGE === 1 ? "" : "s"}`}
                 </button>
               )}
-              {s.sources.length > 0 && <p className="mt-2 text-[11px] leading-relaxed text-dim">PnL in mUSDC, marked at the current source price, unrealised. “Source” is the same stake at the source’s own price; “Copied” is what the agent actually got. The difference is the cost of copying.</p>}
+              {s.sources.length > 0 && <p className="mt-2 text-[11px] leading-relaxed text-dim">PnL in {NET.unit}, marked at the current source price, unrealised. “Source” is the same stake at the source’s own price; “Copied” is what the agent actually got. The difference is the cost of copying.</p>}
             </section>
           </div>
 
@@ -508,7 +510,7 @@ export default function Page() {
             <div className="flex items-end justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl">Decision receipts</h2>
-                <p className="mt-1 text-[13px] text-mute">One per signal, copied or let go. The root is a SHA-256 of the full decision, written to devnet.</p>
+                <p className="mt-1 text-[13px] text-mute">One per signal, copied or let go. The root is a SHA-256 of the full decision, written to Solana {NET.label}.</p>
               </div>
               <span className="num shrink-0 text-xs text-dim">{s.totals.receipts} on record</span>
             </div>
@@ -556,7 +558,7 @@ export default function Page() {
                             </li>
                           ))}
                         </ul>
-                        {r.order && <p className="mt-4 text-mute"><span className="text-paper">Trader:</span> {r.order.action} {r.order.amountUsdc} mUSDC, {r.order.slippageBps} bps. {r.order.rationale}{r.order.clamped.length ? ` Clamped by the rails: ${r.order.clamped.join("; ")}.` : ""}</p>}
+                        {r.order && <p className="mt-4 text-mute"><span className="text-paper">Trader:</span> {r.order.action} {r.order.amountUsdc} {NET.unit}, {r.order.slippageBps} bps. {r.order.rationale}{r.order.clamped.length ? ` Clamped by the rails: ${r.order.clamped.join("; ")}.` : ""}</p>}
                         {r.execution && !r.execution.error && <p className="num mt-2 text-xs text-mute">{r.execution.mode === "paper" ? "SIMULATED fill" : "fill"}: {r.execution.sharesOut.toFixed(2)} {r.signal.side.toUpperCase()} @ {(r.execution.avgPrice * 100).toFixed(1)}c · market {pct(r.execution.pBefore)} → {pct(r.execution.pAfter)}</p>}
                         <div className="num mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-dim">
                           <button onClick={() => replay(r.id)} className="rounded-md border border-line px-2 py-1 text-paper hover:border-paper">▶ Replay on the desk</button>
@@ -566,7 +568,7 @@ export default function Page() {
                           <a className="link" href={r.signal.evidenceUrl || undefined} target="_blank" rel="noreferrer">source evidence</a>
                           <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} /> <a href={`/r/${r.id}`} target="_blank" rel="noreferrer" className="ml-2 underline underline-offset-2 hover:text-paper" title="A page for this decision, with a card for X">Share ↗</a>
                           {(r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && s.markets.some((x: Any) => x.pda === r.signal.marketPda) && (
-                            <button onClick={() => copyDecision(r)} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? `Copy · ${stake} mUSDC` : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>
+                            <button onClick={() => copyDecision(r)} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? `Copy · ${stake} ${NET.unit}` : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>
                           )}
                           <a className="link" href={`/api/receipt/${r.id}`} target="_blank" rel="noreferrer">raw bytes</a>
                           <span>inference ${r.inferenceUsd.toFixed(5)}</span>
@@ -599,7 +601,7 @@ export default function Page() {
 
 
         <footer className="mt-14 border-t border-line pt-5 text-[11.5px] leading-relaxed text-dim">
-          Devnet only: test tokens with no value. Not financial advice and no promise of returns. {s.brand.name} · {s.brand.descriptor}. {s.brand.builtBy}.{" "}
+          {NET.fine} {s.brand.name} · {s.brand.descriptor}. {s.brand.builtBy}.{" "}
           <a className="link" href={`https://x.com/${s.brand.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">Follow @{s.brand.x ?? "MiokuriMarket"} on X ↗</a>
           {!s.adminOpen && !owner && (
             <span className="ml-2">

@@ -1,5 +1,7 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import { useEffect, useState } from "react";
 import { type Any, OUTCOME, SEATS, Scramble, ago, kindOf, pct, pts } from "./kit";
 
@@ -120,7 +122,7 @@ export function Pass({ fleet, receipt, live, working, seal, sources, onDone }: {
             )}
             {seat === 3 && receipt.order && (
               <div className="mt-2.5">
-                <p className="font-display text-[17px] leading-snug">{receipt.order.action === "execute" ? "Buys" : receipt.order.action === "paper" ? "Simulates" : "Holds"} <span className="num">{receipt.order.amountUsdc}</span> mUSDC of {String(receipt.signal.side).toUpperCase()}, {receipt.order.slippageBps} bps of slippage allowed.</p>
+                <p className="font-display text-[17px] leading-snug">{receipt.order.action === "execute" ? "Buys" : receipt.order.action === "paper" ? "Simulates" : "Holds"} <span className="num">{receipt.order.amountUsdc}</span> {NET.unit} of {String(receipt.signal.side).toUpperCase()}, {receipt.order.slippageBps} bps of slippage allowed.</p>
                 {receipt.execution && !receipt.execution.error
                   ? <p className="num mt-2 text-xs text-mute">{receipt.execution.mode === "paper" ? "simulated fill" : "fill"} {receipt.execution.sharesOut.toFixed(2)} @ {(receipt.execution.avgPrice * 100).toFixed(1)}c · market <span className="text-paper">{pct(receipt.execution.pBefore)} → {pct(receipt.execution.pAfter)}</span></p>
                   : <p className="mt-2 text-xs text-mute">{receipt.execution?.error || receipt.order.rationale}</p>}
@@ -133,7 +135,7 @@ export function Pass({ fleet, receipt, live, working, seal, sources, onDone }: {
                   <p className="text-[13px] leading-snug text-paper/90">{receipt.headline}</p>
                   <p className="mt-2 break-all text-[10.5px] leading-relaxed"><span className="text-dim">root </span><Scramble key={id} text={receipt.root} active={!done} /></p>
                   <p className="mt-1.5 text-[11px] text-mute">
-                    {receipt.anchorUrl ? <a className="link" href={receipt.anchorUrl} target="_blank" rel="noreferrer">Anchored on devnet</a> : "Not anchored"} · <a className="link" href={`/api/receipt/${receipt.id}`} target="_blank" rel="noreferrer">verify the hash</a>
+                    {receipt.anchorUrl ? <a className="link" href={receipt.anchorUrl} target="_blank" rel="noreferrer">Anchored on {NET.label}</a> : "Not anchored"} · <a className="link" href={`/api/receipt/${receipt.id}`} target="_blank" rel="noreferrer">verify the hash</a>
                   </p>
                 </div>
                 {/* The seal only comes down on a receipt that is really anchored. */}

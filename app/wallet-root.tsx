@@ -1,5 +1,7 @@
 "use client";
 
+import { NET } from "@/lib/network";
+
 import { useEffect, useRef, useState } from "react";
 import { DynamicContextProvider } from "@dynamic-labs/sdk-react-core";
 import { SolanaWalletConnectors } from "@dynamic-labs/solana";
@@ -38,10 +40,14 @@ function WithDynamic({ onWallet }: { onWallet: (w: PageWallet) => void }) {
 }
 
 function Bridge({ onWallet, dyn }: { onWallet: (w: PageWallet) => void; dyn: VisitorWallet | null }) {
+  // On mainnet only the visitor's own wallet: a throwaway key kept in the browser is for test money only.
   const [kind, setKindState] = useState<"own" | "browser" | "none">(() => {
-    try { const k = localStorage.getItem(KIND_KEY); return k === "browser" ? "browser" : dyn ? "own" : "none"; } catch { return dyn ? "own" : "none"; }
+    try { const k = localStorage.getItem(KIND_KEY); return k === "browser" && NET.testMoney ? "browser" : dyn ? "own" : "none"; } catch { return dyn ? "own" : "none"; }
   });
-  const setKind = (k: "own" | "browser") => { try { localStorage.setItem(KIND_KEY, k); } catch { /* private mode */ } setKindState(k); };
+  const setKind = (k: "own" | "browser") => {
+    if (k === "browser" && !NET.testMoney) return;
+    try { localStorage.setItem(KIND_KEY, k); } catch { /* private mode */ } setKindState(k);
+  };
   const local = useBrowserWallet(kind === "browser");
   const w: VisitorWallet = kind === "browser" || !dyn ? local : dyn;
   const using: PageWallet["using"] = kind === "browser" ? "browser" : dyn && dyn.status !== "idle" && dyn.status !== "loading" ? "own" : "none";

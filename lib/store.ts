@@ -1,3 +1,4 @@
+import { NET } from "./network";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { DeskData, DeskEvent, LedgerEntry, MirrorMarket, Receipt, Role } from "./types";
 import { stateStore } from "./wiring";
@@ -12,7 +13,10 @@ import { SEED } from "@/data/seed";
  *  - a writer starts from a read of the store that succeeded, never from its own cached copy;
  *  - a write that fails is not retried later from outside the lease: the copy is dropped and re-read.
  */
-const KEY = process.env.DESK_KEY || "perkos-agent:desk:v1";
+// The desk's data is kept apart per network, whatever DESK_KEY says: on mainnet the key always carries ":mainnet:",
+// so a mainnet desk can never read or overwrite devnet history (local, preview or production).
+const BASE_KEY = process.env.DESK_KEY || "perkos-agent:desk:v1";
+const KEY = NET.isMainnet && !BASE_KEY.includes(":mainnet:") ? `${BASE_KEY.replace(/:v1$/, "")}:mainnet:v1` : BASE_KEY;
 /**
  * Writer lease. It is not renewed: every route that writes sets `maxDuration = 60`, so the lease (90 s)
  * outlives the longest request a host will let run. A writer that still runs past it stops signing and
@@ -120,7 +124,10 @@ const parse = (text: string): DeskData => migrate(JSON.parse(text) as DeskData);
 export function load(): DeskData {
   if (g.__desk) return migrate(g.__desk); // fields added after this object was created (dev hot reload)
   const local = stateStore().getSync?.(KEY);
-  try { g.__desk = parse(local ?? SEED); } catch { g.__desk = parse(SEED); }
+  // The bundled seed is the devnet desk's recorded history. A mainnet desk starts empty: no devnet market or receipt
+  // may ever show up as if it were real.
+  const seed = NET.isMainnet ? JSON.stringify(empty()) : SEED;
+  try { g.__desk = parse(local ?? seed); } catch { g.__desk = parse(seed); }
   return g.__desk!;
 }
 

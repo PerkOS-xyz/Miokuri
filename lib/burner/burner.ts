@@ -1,3 +1,4 @@
+import { NET } from "../network";
 /**
  * Burner wallets for pm-AMM devnet apps: your users trade in one tap, with no
  * wallet extension and no devnet setup.
@@ -6,7 +7,7 @@
  * by the pm-AMM faucet (1,000 mUSDC + a little devnet SOL for fees). The
  * returned client signs with it directly — no popups.
  *
- * DEVNET ONLY: the secret key lives in localStorage. Never use this pattern
+ * CHAIN ONLY: the secret key lives in localStorage. Never use this pattern
  * with real funds; for mainnet, use a real wallet or an embedded-wallet
  * provider.
  *
@@ -26,13 +27,14 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import bs58 from "bs58";
 
-export const DEVNET = {
+export const CHAIN = {
   // Browser RPC. Public on purpose (it ships in the page): use a key restricted to this site's domains.
-  rpc: process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com",
-  genesisHash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  rpc: process.env.NEXT_PUBLIC_SOLANA_RPC_URL || NET.publicRpc,
+  genesisHash: NET.genesis,
   programId: new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"),
-  usdcMint: new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ"), // mUSDC, 6 dp
-  faucetUrl: "https://pm-amm-devnet.vercel.app/api/faucet",
+  usdcMint: new PublicKey(NET.quoteMint), // mUSDC on devnet, USDC on mainnet; 6 dp
+  // The pm-AMM devnet faucet. There is no faucet on mainnet: real money is never handed out.
+  faucetUrl: NET.testMoney ? "https://pm-amm-devnet.vercel.app/api/faucet" : "",
 };
 
 /** Change it per app so two apps on the same domain don't share a wallet. */
@@ -80,7 +82,7 @@ export interface Balances {
 }
 
 export async function getBalances(connection: Connection, owner: PublicKey): Promise<Balances> {
-  const ata = getAssociatedTokenAddressSync(DEVNET.usdcMint, owner);
+  const ata = getAssociatedTokenAddressSync(CHAIN.usdcMint, owner);
   const [lamports, usdc] = await Promise.all([
     connection.getBalance(owner),
     connection
@@ -101,8 +103,9 @@ export type FundResult =
  * `{ funded: false, reason }` so the UI can show it.
  */
 export async function fundBurner(connection: Connection, owner: PublicKey): Promise<FundResult> {
+  if (!CHAIN.faucetUrl) return { funded: false, reason: "there is no faucet on mainnet" } as FundResult;
   try {
-    const res = await fetch(DEVNET.faucetUrl, {
+    const res = await fetch(CHAIN.faucetUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ wallet: owner.toBase58(), role: "player" }),
@@ -140,11 +143,11 @@ const devnetChecked = new WeakMap<Connection, Promise<void>>();
  * Program ids are the same on mainnet, and the hook accepts any RPC URL: refuse to sign unless the
  * connection really is devnet (checked once per connection, by genesis hash).
  */
-export function assertDevnetConnection(connection: Connection): Promise<void> {
+export function assertNetworkConnection(connection: Connection): Promise<void> {
   let check = devnetChecked.get(connection);
   if (!check) {
     check = connection.getGenesisHash().then((hash) => {
-      if (hash !== DEVNET.genesisHash) throw new Error("RPC is not devnet: the burner wallet refuses to sign");
+      if (hash !== CHAIN.genesisHash) throw new Error(`RPC is not ${NET.network}: the wallet refuses to sign`);
     });
     devnetChecked.set(connection, check);
     check.catch(() => devnetChecked.delete(connection)); // an RPC hiccup is not remembered; a wrong network fails again anyway
@@ -183,7 +186,7 @@ export function keypairWallet(kp: Keypair, guard?: () => Promise<void>) {
 export async function sendInstructionsWith(
   connection: Connection, feePayer: PublicKey, ixs: TransactionInstruction[], sign: (tx: Transaction) => Promise<Transaction>,
 ): Promise<string> {
-  await assertDevnetConnection(connection);
+  await assertNetworkConnection(connection);
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer, blockhash, lastValidBlockHeight }).add(...ixs);
   const signed = await sign(tx);
@@ -195,6 +198,6 @@ export async function sendInstructionsWith(
 
 /** A pm-AMM client that signs with the burner, and only on devnet. */
 export function createBurnerClient(connection: Connection, kp: Keypair): PmAmmClient {
-  const provider = new AnchorProvider(connection, keypairWallet(kp, () => assertDevnetConnection(connection)), { commitment: "confirmed" });
-  return PmAmmClient.fromProvider(provider, DEVNET.programId, DEVNET.usdcMint);
+  const provider = new AnchorProvider(connection, keypairWallet(kp, () => assertNetworkConnection(connection)), { commitment: "confirmed" });
+  return PmAmmClient.fromProvider(provider, CHAIN.programId, CHAIN.usdcMint);
 }
