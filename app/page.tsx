@@ -39,6 +39,7 @@ export default function Page() {
   const [shown, setShown] = useState(RECEIPTS_PAGE);
   const [allSources, setAllSources] = useState(false);
   const [copyReq, setCopyReq] = useState<CopyRequest | null>(null);
+  const [connectAsk, setConnectAsk] = useState(0);
   const visitorRef = useRef<HTMLElement>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [call, setCall] = useState({ url: "", text: "", marketPda: "" });
@@ -221,6 +222,10 @@ export default function Page() {
             <p className="mt-1.5 text-[13px] text-mute"><i className="perkos-mark mr-1.5 h-[13px] align-[-2px]" aria-hidden /> {s.brand.builtBy} · <span className="text-paper">Solana devnet</span> · <span className="font-display">{s.brand.kanji}</span> {s.brand.meaning}</p>
           </div>
           <div className="flex items-center gap-2">
+            {hasMarkets && (
+              <button onClick={() => { openVisitor(); setConnectAsk((n) => n + 1); setTimeout(() => visitorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}
+                className="rounded-xl bg-paper px-3 py-2 text-xs font-medium text-ink hover:opacity-90">{WALLET_CONNECT ? "Connect wallet" : "Trade next to it"}</button>
+            )}
             <a className="num rounded-xl border border-line px-3 py-2 text-xs text-mute hover:text-paper" href={s.wallet.explorer} target="_blank" rel="noreferrer" title="Agent wallet on Solscan (devnet)">
               <span className="live-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-go align-middle" />{short(s.wallet.address)} · {s.wallet.usdc.toFixed(0)} mUSDC · {s.wallet.sol.toFixed(3)} SOL
             </a>
@@ -346,7 +351,7 @@ export default function Page() {
                   ? "Connect your Solana wallet (devnet) and copy any decision the agent made, at the same price limit it gave itself, or trade the mirrors yourself. Test funds come from the faucet."
                   : "One tap creates a devnet wallet in your browser, funded with test mUSDC. Before you buy, you see whether the trade still clears its costs."}</p>
                 <div className="mt-3">
-                  {visitor ? <Visitor markets={s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }))} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={refresh} />
+                  {visitor ? <Visitor markets={s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }))} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={refresh} connectAsk={connectAsk} />
                     : <button onClick={openVisitor} className="rounded-lg border border-paper/60 px-3 py-2 text-sm hover:bg-paper hover:text-ink">{WALLET_CONNECT ? "Connect a wallet" : "Create my devnet wallet"}</button>}
                 </div>
               </section>

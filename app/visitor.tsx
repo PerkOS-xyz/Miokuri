@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { DEVNET, getBalances } from "@/lib/burner/burner";
 import type { MarketAccount } from "@pm-amm/sdk";
@@ -14,7 +14,7 @@ import type { VisitorWallet } from "@/lib/wallets/types";
 interface Mk { pda: string; name: string; pSource: number | null }
 /** A decision the visitor wants to copy: same market, same side, no worse a price than the agent allowed itself. */
 export interface CopyRequest { receiptId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; headline: string }
-interface Props { markets: Mk[]; copy: CopyRequest | null; onCopyDone: () => void; onTrade: () => void }
+interface Props { markets: Mk[]; copy: CopyRequest | null; onCopyDone: () => void; onTrade: () => void; /** Bumped by the header button: open the wallet picker right away. */ connectAsk?: number }
 
 const STAKE = 5;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -37,6 +37,14 @@ function BrowserOnly(props: Props) {
 function WithDynamic(props: Props) {
   const dyn = useDynamicWallet();
   const [browser, setBrowser] = useState(false);
+  const { connect, status } = dyn;
+  // The header's "Connect wallet" opens the picker directly (once per click), not just this panel.
+  const handled = useRef(0);
+  useEffect(() => {
+    if (!props.connectAsk || props.connectAsk === handled.current || status !== "idle") return;
+    handled.current = props.connectAsk;
+    connect?.();
+  }, [props.connectAsk, status, connect]);
   const local = useBrowserWallet(browser);
   if (browser) return <Panel wallet={local} {...props} switchTo={{ label: "Connect your own wallet instead", go: () => setBrowser(false) }} />;
   if (dyn.status === "idle") {
