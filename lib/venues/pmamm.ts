@@ -1,6 +1,8 @@
 import { PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
-import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync, unpackAccount } from "@solana/spl-token";
+import nacl from "tweetnacl";
+import bs58 from "bs58";
 import { PmAmmClient, type MarketAccount, type SwapDirection } from "@pm-amm/sdk";
 import { SOLANA } from "../config";
 import type { BuyQuote, Venue, VenueMarket } from "../ports";
@@ -103,6 +105,26 @@ export const pmAmmVenue: Venue = {
     if ((await conn.getBalance(dest)) >= 0.003 * LAMPORTS_PER_SOL) throw new Error("wallet already has fee money");
     const ix = SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: dest, lamports: Math.round(amount * LAMPORTS_PER_SOL) });
     return sendAndConfirmTransaction(conn, new Transaction().add(ix), [kp], { commitment: "confirmed" });
+  },
+
+  async positions(owner, marketRefs) {
+    if (!marketRefs.length) return [];
+    const { conn } = solWallet();
+    const who = new PublicKey(owner);
+    const accts = await fetchMarkets(client(), marketRefs.map((r) => new PublicKey(r)));
+    const atas = accts.flatMap((a) => (a ? [getAssociatedTokenAddressSync(a.yesMint, who), getAssociatedTokenAddressSync(a.noMint, who)] : []));
+    const infos = atas.length ? await conn.getMultipleAccountsInfo(atas) : [];
+    const shares = (i: number) => { const info = infos[i]; if (!info) return 0; try { return Number(unpackAccount(atas[i], info).amount) / UNITS; } catch { return 0; } };
+    let k = 0;
+    return marketRefs.map((ref, i) => { if (!accts[i]) return { ref, yes: 0, no: 0 }; const yes = shares(k), no = shares(k + 1); k += 2; return { ref, yes, no }; });
+  },
+
+  verifySignedMessage(address, message, signature) {
+    let sig: Uint8Array;
+    try { sig = Uint8Array.from(Buffer.from(signature, "base64")); if (sig.length !== 64) sig = bs58.decode(signature); }
+    catch { return false; }
+    if (sig.length !== 64) return false;
+    try { return nacl.sign.detached.verify(new TextEncoder().encode(message), sig, new PublicKey(address).toBytes()); } catch { return false; }
   },
 
   async fundVisitorQuote(address, amount) {

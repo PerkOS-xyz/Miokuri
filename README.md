@@ -79,6 +79,14 @@ by that wallet and touched that market, and the receipt shows how many visitors 
 Test funds come from the pm-AMM faucet. When the faucet hits its shared daily cap, the desk sends 25 test mUSDC once
 per wallet (`/api/stake`, capped per day and in total, keeping a reserve for the agent), and covers fee SOL the same way.
 
+**My desk** (the second tab, where a first connection lands) is the visitor's own dashboard: positions read from the
+chain for that wallet, the decisions it copied (with the agent's price and limit), favorite sources, and its own
+strategy (stake per copy, minimum net edge, favorites only). "Fits your strategy" lists the agent's recent decisions
+that clear those rails, marks the ones whose price already moved past the agent's limit, and copies the rest with one
+signature. Favorites and strategy are saved only with a signed message from the wallet (`/api/me`, checked
+server-side, ten minutes to use); the message says it cannot move funds. There is no auto-copy: the visitor signs
+every trade.
+
 Set `NEXT_PUBLIC_DYNAMIC_ENV_ID` to turn wallet connect on (enable SVM with Solana Devnet in that Dynamic environment).
 Without it, visitors get the browser wallet.
 

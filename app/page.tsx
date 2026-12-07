@@ -40,6 +40,7 @@ export default function Page() {
   const [allSources, setAllSources] = useState(false);
   const [copyReq, setCopyReq] = useState<CopyRequest | null>(null);
   const [connectAsk, setConnectAsk] = useState(0);
+  const [tab, setTab] = useState<"desk" | "me">("desk");
   const visitorRef = useRef<HTMLElement>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [call, setCall] = useState({ url: "", text: "", marketPda: "" });
@@ -198,6 +199,10 @@ export default function Page() {
 
   const noSol = s.wallet.sol < 0.01;
   const hasMarkets = s.markets.length > 0;
+  const visitorMarkets = s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }));
+  const visitorSources = s.sources.map((x: Any) => ({ id: x.id, label: x.label, type: x.type, url: x.url }));
+  // The first wallet connection takes the visitor to My desk, unless it connected to copy one decision right here.
+  const toMyDesk = () => { if (!copyReq) { setTab("me"); window.scrollTo({ top: 0, behavior: "smooth" }); } };
   const canAdmin = s.adminOpen || owner;
   const m = hasMarkets ? s.markets[Math.min(marketIdx, s.markets.length - 1)] : null;
   const venueName: string = m?.venueName ?? s.venue?.name ?? "pm-AMM";
@@ -223,8 +228,11 @@ export default function Page() {
           </div>
           <div className="flex items-center gap-2">
             {hasMarkets && (
-              <button onClick={() => { openVisitor(); setConnectAsk((n) => n + 1); setTimeout(() => visitorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}
-                className="rounded-xl bg-paper px-3 py-2 text-xs font-medium text-ink hover:opacity-90">{WALLET_CONNECT ? "Connect wallet" : "Trade next to it"}</button>
+              <div className="flex rounded-xl border border-line p-0.5 text-xs">
+                <button onClick={() => setTab("desk")} className={`rounded-[10px] px-3 py-1.5 ${tab === "desk" ? "bg-ink-3 text-paper" : "text-mute hover:text-paper"}`}>Desk</button>
+                <button onClick={() => { openVisitor(); setTab("me"); setConnectAsk((n) => n + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                  className={`rounded-[10px] px-3 py-1.5 font-medium ${tab === "me" ? "bg-paper text-ink" : "text-paper hover:bg-ink-3"}`}>My desk</button>
+              </div>
             )}
             <a className="num rounded-xl border border-line px-3 py-2 text-xs text-mute hover:text-paper" href={s.wallet.explorer} target="_blank" rel="noreferrer" title="Agent wallet on Solscan (devnet)">
               <span className="live-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-go align-middle" />{short(s.wallet.address)} · {s.wallet.usdc.toFixed(0)} mUSDC · {s.wallet.sol.toFixed(3)} SOL
@@ -235,6 +243,12 @@ export default function Page() {
             </button>}
           </div>
         </header>
+
+        {tab === "me" && hasMarkets ? (
+          <div className="mt-8">
+            <Visitor view="mydesk" markets={visitorMarkets} sources={visitorSources} copy={null} onCopyDone={() => setCopyReq(null)} onTrade={refresh} connectAsk={connectAsk} />
+          </div>
+        ) : (<>
 
         {/* What it is, and the number that says it */}
         <section className="mt-10 grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
@@ -351,7 +365,7 @@ export default function Page() {
                   ? "Connect your Solana wallet (devnet) and copy any decision the agent made, at the same price limit it gave itself, or trade the mirrors yourself. Test funds come from the faucet."
                   : "One tap creates a devnet wallet in your browser, funded with test mUSDC. Before you buy, you see whether the trade still clears its costs."}</p>
                 <div className="mt-3">
-                  {visitor ? <Visitor markets={s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }))} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={refresh} connectAsk={connectAsk} />
+                  {visitor ? <Visitor view="panel" markets={visitorMarkets} sources={visitorSources} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={refresh} connectAsk={connectAsk} onConnected={toMyDesk} />
                     : <button onClick={openVisitor} className="rounded-lg border border-paper/60 px-3 py-2 text-sm hover:bg-paper hover:text-ink">{WALLET_CONNECT ? "Connect a wallet" : "Create my devnet wallet"}</button>}
                 </div>
               </section>
@@ -522,6 +536,8 @@ export default function Page() {
             </div>
           </div>
         </div>
+
+        </>)}
 
         <footer className="mt-14 border-t border-line pt-5 text-[11.5px] leading-relaxed text-dim">
           Devnet only: test tokens with no value. Not financial advice and no promise of returns. {s.brand.name} · {s.brand.descriptor}. {s.brand.builtBy}.

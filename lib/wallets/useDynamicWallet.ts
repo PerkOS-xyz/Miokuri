@@ -63,6 +63,12 @@ export function useDynamicWallet(): VisitorWallet {
   return {
     kind: "dynamic", label: primaryWallet?.connector?.name ?? "Your wallet",
     status, error, publicKey, client, balances, refresh, fund,
+    signMessage: async (text: string) => {
+      if (!sol) throw new Error("connect a wallet first");
+      const sig = await sol.signMessage(text);
+      if (!sig) throw new Error("the wallet did not sign");
+      return sig;
+    },
     connect: () => setShowAuthFlow(true),
     disconnect: () => { void handleLogOut(); },
   };

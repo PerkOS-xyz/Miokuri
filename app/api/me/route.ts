@@ -1,0 +1,80 @@
+import { load, log, save } from "@/lib/store";
+import { venue } from "@/lib/wiring";
+import { handle } from "@/lib/http";
+import { MEMBER_LIMITS, cleanPayload, memberMessage, type MemberPayload } from "@/lib/member";
+
+export const maxDuration = 60;
+
+/**
+ * "My desk" for one wallet: what it holds in each mirror (read on-chain), the trades it made here (verified when
+ * they were recorded), its favorites and strategy, and the agent's recent decisions that fit that strategy.
+ * Everything here is public chain data or public desk data; writing needs the wallet's signature.
+ */
+export async function GET(req: Request) {
+  const wallet = new URL(req.url).searchParams.get("wallet") ?? "";
+  return handle(async () => {
+    const v = venue();
+    const key = v.normalizeAddress(wallet);
+    const d = load();
+    const member = d.members[key] ?? { favorites: [], strategy: null, updatedAt: 0 };
+    const accts = await v.readMarkets(d.markets.map((m) => m.pda)).catch(() => d.markets.map(() => null));
+    const held = v.positions ? await v.positions(key, d.markets.map((m) => m.pda)).catch(() => []) : [];
+    const trades = d.visitorTrades.filter((t) => t.wallet === key);
+    const lastSource = (pda: string) => [...d.receipts].reverse().find((r) => r.signal.marketPda === pda && r.signal.sourceType === "market_prob")?.signal.pSource ?? null;
+
+    const positions = d.markets.map((m, i) => {
+      const h = held.find((x) => x.ref === m.pda) ?? { yes: 0, no: 0 };
+      const pAmm = accts[i]?.price ?? null, pSource = lastSource(m.pda);
+      const spent = trades.filter((t) => t.marketPda === m.pda).reduce((a, t) => a + t.usdc, 0);
+      const value = (p: number | null) => (p == null ? null : Number((h.yes * p + h.no * (1 - p)).toFixed(4)));
+      return { pda: m.pda, name: m.name, yes: h.yes, no: h.no, pAmm, pSource, spentHere: Number(spent.toFixed(2)), valueAtAmm: value(pAmm), valueAtSource: value(pSource) };
+    }).filter((p) => p.yes > 0 || p.no > 0 || p.spentHere > 0);
+
+    const copies = trades.filter((t) => t.copyOf).map((t) => {
+      const r = d.receipts.find((x) => x.id === t.copyOf);
+      return { tx: t.tx, ts: t.ts, side: t.side, usdc: t.usdc, receiptId: t.copyOf!, headline: r?.headline ?? "", agentAvg: r?.execution?.avgPrice ?? null, maxAvg: r?.risk.mandate?.maxAvgPrice ?? null, marketPda: t.marketPda };
+    }).reverse();
+
+    // Decisions from the last two days that clear this visitor's own rails and that it has not copied yet.
+    const s = member.strategy;
+    const copied = new Set(trades.map((t) => t.copyOf).filter(Boolean));
+    const live = new Set(d.markets.filter((_, i) => accts[i] && !accts[i]!.resolved && !accts[i]!.expired).map((m) => m.pda));
+    const fits = (sourceId: string, edgeNet: number) => !s || (edgeNet * 10_000 >= s.minEdgeBps && (!s.onlyFavorites || member.favorites.includes(sourceId)));
+    const matches = d.receipts.filter((r) => Date.now() - r.ts < 48 * 3600_000 && (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate
+      && live.has(r.signal.marketPda) && !copied.has(r.id) && fits(r.signal.sourceId, r.risk.costs.edgeNet))
+      .slice(-12).reverse()
+      .map((r) => {
+        // The side's price now, before fee and impact: if it is already past the agent's limit, the copy cannot go through.
+        const p = accts[d.markets.findIndex((m) => m.pda === r.signal.marketPda)]?.price;
+        const priceNow = p == null ? null : r.signal.side === "yes" ? p : 1 - p;
+        const open = priceNow != null && priceNow < r.risk.mandate!.maxAvgPrice;
+        return { id: r.id, ts: r.ts, headline: r.headline, sourceId: r.signal.sourceId, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate!.maxAvgPrice, edgeNet: r.risk.costs.edgeNet, favorite: member.favorites.includes(r.signal.sourceId), priceNow, open };
+      })
+      .sort((a, b) => Number(b.open) - Number(a.open) || Number(b.favorite) - Number(a.favorite));
+
+    return { wallet: key, member, positions, copies, matches, limits: MEMBER_LIMITS };
+  });
+}
+
+/** Save favorites and strategy. Only the wallet itself can: the body carries its signature over the exact payload. */
+export async function POST(req: Request) {
+  const b = (await req.json().catch(() => ({}))) as { wallet?: string; ts?: number; payload?: MemberPayload; signature?: string };
+  return handle(async () => {
+    const v = venue();
+    if (!v.verifySignedMessage) throw new Error("this venue cannot check wallet signatures");
+    const key = v.normalizeAddress(String(b.wallet));
+    const ts = Number(b.ts);
+    if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > MEMBER_LIMITS.maxAgeMs) throw new Error("that signature is too old: sign again");
+    if (!b.payload || typeof b.signature !== "string") throw new Error("missing payload or signature");
+    if (!v.verifySignedMessage(key, memberMessage(key, ts, b.payload), b.signature)) throw new Error("the signature does not match this wallet");
+    const d = load();
+    const clean = cleanPayload(b.payload, new Set(d.sources.map((s) => s.id)));
+    const prev = d.members[key];
+    if (prev && prev.updatedAt >= ts) throw new Error("a newer save is already stored");
+    if (!prev && Object.keys(d.members).length >= 5000) throw new Error("the desk is full of members for now");
+    d.members[key] = { ...clean, updatedAt: ts };
+    log("desk", `Visitor ${key.slice(0, 4)}…${key.slice(-4)} saved its desk (${clean.favorites.length} favorite${clean.favorites.length === 1 ? "" : "s"}${clean.strategy ? `, edge ≥ ${(clean.strategy.minEdgeBps / 100).toFixed(1)} pts, ${clean.strategy.stakeUsdc} mUSDC a copy` : ""})`);
+    save();
+    return { ok: true, member: d.members[key] };
+  }, { write: true, lock: true });
+}

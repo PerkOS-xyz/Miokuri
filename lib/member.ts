@@ -1,0 +1,35 @@
+import type { MemberStrategy } from "./types";
+
+/** What a visitor saves to "My desk". Each save is signed by the visitor's wallet, so nobody else can change it. */
+export interface MemberPayload { favorites: string[]; strategy: MemberStrategy | null }
+
+export const MEMBER_LIMITS = { favorites: 50, stakeMin: 1, stakeMax: 25, edgeMinBps: 100, edgeMaxBps: 1500, maxAgeMs: 10 * 60_000 };
+
+/** Deterministic JSON (sorted keys), the same in the browser and on the server. */
+function canonical(v: unknown): string {
+  if (v === null || typeof v !== "object") return JSON.stringify(v ?? null);
+  if (Array.isArray(v)) return "[" + v.map(canonical).join(",") + "]";
+  const o = v as Record<string, unknown>;
+  return "{" + Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + canonical(o[k])).join(",") + "}";
+}
+
+/** The exact text the wallet signs. Readable in the wallet's prompt: it says what is being saved, for which wallet, when. */
+export function memberMessage(wallet: string, ts: number, payload: MemberPayload): string {
+  return `Miokuri: save my desk\nwallet: ${wallet}\ntime: ${ts}\nThis signature only saves settings. It cannot move funds.\n${canonical(payload)}`;
+}
+
+/** Clean a payload into the shape the desk stores; throws on anything out of bounds. */
+export function cleanPayload(p: unknown, knownSources: Set<string>): MemberPayload {
+  const o = (p ?? {}) as Record<string, unknown>;
+  const favs = Array.isArray(o.favorites) ? [...new Set(o.favorites.map(String))].filter((id) => knownSources.has(id)) : [];
+  if (favs.length > MEMBER_LIMITS.favorites) throw new Error(`at most ${MEMBER_LIMITS.favorites} favorites`);
+  let strategy: MemberStrategy | null = null;
+  if (o.strategy) {
+    const s = o.strategy as Record<string, unknown>;
+    const stake = Number(s.stakeUsdc), edge = Math.round(Number(s.minEdgeBps));
+    if (!(stake >= MEMBER_LIMITS.stakeMin && stake <= MEMBER_LIMITS.stakeMax)) throw new Error(`stake must be ${MEMBER_LIMITS.stakeMin} to ${MEMBER_LIMITS.stakeMax}`);
+    if (!(edge >= MEMBER_LIMITS.edgeMinBps && edge <= MEMBER_LIMITS.edgeMaxBps)) throw new Error("minimum edge must be 1 to 15 pts");
+    strategy = { stakeUsdc: Math.round(stake * 100) / 100, minEdgeBps: edge, onlyFavorites: s.onlyFavorites === true };
+  }
+  return { favorites: favs, strategy };
+}

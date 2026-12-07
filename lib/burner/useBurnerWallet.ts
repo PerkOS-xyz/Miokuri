@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, Keypair } from "@solana/web3.js";
+import nacl from "tweetnacl";
 import type { PmAmmClient } from "@pm-amm/sdk";
 import {
   DEVNET,
@@ -83,6 +84,11 @@ export function useBurnerWallet(opts: { storageKey?: string; rpc?: string; enabl
     status,
     error,
     refresh,
+    /** Sign a text message with the browser key (base64 signature). */
+    signMessage: async (text: string) => {
+      if (!keypair) throw new Error("no wallet yet");
+      return btoa(String.fromCharCode(...nacl.sign.detached(new TextEncoder().encode(text), keypair.secretKey)));
+    },
     /** Base58 secret, e.g. for a "copy my wallet" button. */
     exportKey: () => exportBurner(storageKey),
     /** Switch to an exported wallet (e.g. the same user on another device). */

@@ -223,10 +223,26 @@ export interface DeskData {
   gasToday: { day: string; n: number };
   /** Visitor wallets that got test quote currency from the desk (the faucet was out), and today's count. */
   stakeSent: string[];
+  /** Visitors who saved a "My desk": favorites and their own strategy, keyed by wallet. Written only with a wallet signature. */
+  members: Record<string, Member>;
   stakeToday: { day: string; n: number };
   visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string }[];
   /** Everything the desk learned from its own receipts, oldest first. */
   lessons: Lesson[];
   lessonSeq: number;
   learned: Record<string, Learned>;
+}
+
+/** A visitor's own rails: what a decision must clear before "My desk" offers it to copy. */
+export interface MemberStrategy {
+  stakeUsdc: number;
+  minEdgeBps: number;
+  onlyFavorites: boolean;
+}
+
+export interface Member {
+  /** Source ids the visitor starred. */
+  favorites: string[];
+  strategy: MemberStrategy | null;
+  updatedAt: number;
 }

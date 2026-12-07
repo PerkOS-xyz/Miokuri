@@ -21,6 +21,8 @@ export interface VisitorWallet {
   refresh(): Promise<void>;
   /** Ask the devnet faucet for test funds. */
   fund(): Promise<void>;
+  /** Signs a text message (no transaction, no funds); resolves with the signature, base64 or base58. */
+  signMessage(text: string): Promise<string>;
   connect?(): void;
   disconnect?(): void;
 }
