@@ -4,6 +4,7 @@ import { useState } from "react";
 import { crewForReceipt } from "@/lib/explain";
 import { AgentGraph } from "./agent-graph";
 import { PracticeBoard } from "./practice";
+import { Marketplace } from "./market";
 import { TrackRecord } from "./record";
 import { type Any, Counter, ago } from "./kit";
 
@@ -95,6 +96,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
 
       <TrackRecord s={s} />
       <PracticeBoard s={s} />
+      <Marketplace s={s} onConnect={onTry} />
 
       {/* Why not just copy */}
       <section className="mt-14" aria-label="Why not just copy">

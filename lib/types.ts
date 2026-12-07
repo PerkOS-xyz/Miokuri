@@ -243,6 +243,11 @@ export interface DeskData {
   capRepeats: Record<string, { skipped: number; lastAt: number }>;
   /** Wallets waiting for the Pro plan (address and time only). */
   waitlist: { wallet: string; ts: number; plan: "pro" }[];
+  /** The strategy marketplace: creators' public profiles, their strategies, and who follows what. */
+  profiles: Record<string, import("./social").Profile>;
+  strategies: Record<string, import("./social").Strategy>;
+  follows: import("./social").Follow[];
+  strategySeq: number;
   /** Everything the desk learned from its own receipts, oldest first. */
   lessons: Lesson[];
   lessonSeq: number;

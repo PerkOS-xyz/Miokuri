@@ -26,8 +26,8 @@ export function memberMessage(wallet: string, ts: number, payload: MemberPayload
   const auto = a?.on
     ? `\nAutopilot ON: copy Miokuri's buys from this wallet, at most ${a.perTradeUsdc} test mUSDC a trade, ${a.perDayUsdc} a day, ${a.totalUsdc} in total.`
     : "";
-  const pr = payload.practice ? templateById(payload.practice.template) : null;
-  const practice = pr ? `\nPractice: ${pr.name}, ${payload.practice!.stakeUsdc} pretend dollars a trade. No money moves.` : "";
+  const pr = payload.practice ? templateById(payload.practice.template)?.name ?? payload.practice.template : null;
+  const practice = pr ? `\nPractice: ${pr}, ${payload.practice!.stakeUsdc} pretend dollars a trade. No money moves.` : "";
   return `Miokuri: save my desk\nwallet: ${wallet}\ntime: ${ts}\nThis signature only saves settings. It cannot move funds.${auto}${practice}\n${canonical(payload)}`;
 }
 
@@ -49,7 +49,7 @@ export function cleanPractice(p: unknown): { template: string; stakeUsdc: number
   if (!p) return null;
   const o = p as Record<string, unknown>;
   const template = String(o.template), stake = Number(o.stakeUsdc);
-  if (!templateById(template)) throw new Error("unknown practice strategy");
+  if (!templateById(template) && !/^strategy:s\d{1,6}$/.test(template)) throw new Error("unknown practice strategy");
   if (!(PRACTICE.stakes as readonly number[]).includes(stake)) throw new Error(`practice amount must be one of ${PRACTICE.stakes.join(", ")}`);
   return { template, stakeUsdc: stake };
 }

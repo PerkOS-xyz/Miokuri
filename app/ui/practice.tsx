@@ -120,7 +120,7 @@ export function PracticeBoard({ s }: { s: Any }) {
   const [all, setAll] = useState(false);
   if (!p) return null;
   const rows: Any[] = all ? p.ranked : p.ranked.slice(0, 6);
-  const label = (r: Any) => (r.kind === "template" ? `${r.name} (template)` : `${short(r.who)} · ${r.name}`);
+  const label = (r: Any) => (r.kind === "template" ? `${r.name} (template)` : r.kind === "strategy" ? r.name : `${short(r.who)} · ${r.name}`);
   return (
     <section className="mt-14" aria-label="Practice ranking" id="practice-ranking">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -150,7 +150,7 @@ export function PracticeBoard({ s }: { s: Any }) {
       ) : (
         <p className="mt-5 rounded-2xl border border-line px-5 py-4 text-[13.5px] text-mute">No strategy has {p.minTrades} priced trades yet. The ranking fills in as Miokuri keeps deciding.</p>
       )}
-      {p.early.length > 0 && <p className="mt-3 text-[12.5px] text-dim">Too early to rank: {p.early.map((r: Any) => `${r.kind === "template" ? r.name : short(r.who)} (${r.result.trades})`).join(", ")}.</p>}
+      {p.early.length > 0 && <p className="mt-3 text-[12.5px] text-dim">Too early to rank: {p.early.map((r: Any) => `${r.kind === "member" ? short(r.who) : r.name} (${r.result.trades})`).join(", ")}.</p>}
       <p className="mt-2 text-[12px] text-dim">Pretend money on Solana devnet. Markets haven&apos;t resolved, so returns move with the price. Past results don&apos;t predict future ones. {p.members} visitor{p.members === 1 ? "" : "s"} practicing.</p>
     </section>
   );

@@ -19,11 +19,8 @@ export const PRACTICE = { minTrades: 3, minAgeMs: 10 * 60_000, stakes: [1, 5, 10
 /** When the public templates started counting: the moment this feature went live. */
 export const TEMPLATES_SINCE = Date.parse("2026-12-07T17:10:00Z");
 
-export interface Template {
-  id: string;
-  name: string;
-  /** One line a beginner can read. */
-  rule: string;
+/** What a strategy decides with: the same fields for the templates and for creators' own strategies. */
+export interface Rules {
   sources: ("market_prob" | "wallet" | "x_call")[] | "any";
   /** Net edge after costs, in probability points. */
   minEdge: number;
@@ -32,6 +29,13 @@ export interface Template {
   perDay: number;
   /** Only the trades the desk itself bought. */
   onlyDeskYes?: boolean;
+}
+
+export interface Template extends Rules {
+  id: string;
+  name: string;
+  /** One line a beginner can read. */
+  rule: string;
 }
 
 export const TEMPLATES: Template[] = [
@@ -61,7 +65,7 @@ export interface PracticeResult {
 }
 
 /** Would this template take this decision? Uses only what the receipt itself recorded at the time. */
-export function takes(t: Template, r: Receipt, feeBps: number): { ok: boolean; then: number } {
+export function takes(t: Rules, r: Receipt, feeBps: number): { ok: boolean; then: number } {
   const no = { ok: false, then: 0 };
   if (r.signal.promo || r.risk.pAmm == null || !r.risk.costs) return no;
   if (t.onlyDeskYes && r.outcome !== "COPIED") return no;
@@ -75,7 +79,7 @@ export function takes(t: Template, r: Receipt, feeBps: number): { ok: boolean; t
   return { ok: true, then };
 }
 
-export function runPractice(t: Template, a: { receipts: Receipt[]; since: number; stakeUsdc: number; pSourceNow: Map<string, number>; feeBps: number; now?: number }): PracticeResult {
+export function runPractice(t: Rules, a: { receipts: Receipt[]; since: number; stakeUsdc: number; pSourceNow: Map<string, number>; feeBps: number; now?: number }): PracticeResult {
   const now = a.now ?? Date.now();
   const taken = new Set<string>();
   const perDay = new Map<string, number>();
@@ -104,12 +108,12 @@ export function runPractice(t: Template, a: { receipts: Receipt[]; since: number
   };
 }
 
-export interface BoardRow { who: string; kind: "template" | "member"; template: string; name: string; since: number; stakeUsdc: number; result: PracticeResult }
+export interface BoardRow { who: string; kind: "template" | "member" | "strategy"; template: string; name: string; since: number; stakeUsdc: number; rules?: Rules; result: PracticeResult }
 
 /** Templates and members' practices, ranked by return after costs; fewer than MIN_TRADES priced trades go last, unranked. */
 export function board(rows: Omit<BoardRow, "result">[], a: { receipts: Receipt[]; pSourceNow: Map<string, number>; feeBps: number; now?: number }): { ranked: BoardRow[]; early: BoardRow[] } {
   const all = rows.flatMap((row) => {
-    const t = templateById(row.template);
+    const t = row.rules ?? templateById(row.template);
     return t ? [{ ...row, result: runPractice(t, { receipts: a.receipts, since: row.since, stakeUsdc: row.stakeUsdc, pSourceNow: a.pSourceNow, feeBps: a.feeBps, now: a.now }) }] : [];
   });
   const ready = (x: BoardRow) => x.result.priced >= PRACTICE.minTrades && x.result.returnPct != null;

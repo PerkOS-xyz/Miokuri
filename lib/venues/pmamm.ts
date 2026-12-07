@@ -225,6 +225,23 @@ export const pmAmmVenue: Venue = {
     return { ok: true, quoteSpent: spent > 0 ? spent : undefined, ...(fee > 0 ? { feePaid: Number(fee.toFixed(6)) } : {}) };
   },
 
+  async verifyPayment({ tx, payer, to }) {
+    await assertDevnet();
+    const { conn } = solWallet();
+    let found: Awaited<ReturnType<typeof conn.getTransaction>> = null;
+    for (let i = 0; i < 3 && !found; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 1200));
+      found = await conn.getTransaction(tx, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+    }
+    if (!found) return { ok: false, reason: "no confirmed devnet transaction has that signature", received: {} };
+    if (!found.meta || found.meta.err) return { ok: false, reason: "that transaction failed on-chain", received: {} };
+    const msg = found.transaction.message;
+    if (!msg.staticAccountKeys.slice(0, msg.header.numRequiredSignatures).map((k) => k.toBase58()).includes(payer)) return { ok: false, reason: "that transaction was not signed by this wallet", received: {} };
+    const held = (rows: typeof found.meta.preTokenBalances, owner: string) => (rows ?? []).filter((b) => b.owner === owner && b.mint === SOLANA.usdcMint).reduce((a, b) => a + Number(b.uiTokenAmount.amount), 0);
+    const received = Object.fromEntries(to.map((o) => [o, Number(((held(found!.meta!.postTokenBalances, o) - held(found!.meta!.preTokenBalances, o)) / UNITS).toFixed(6))]));
+    return { ok: true, received };
+  },
+
   txUrl: SOLANA.explorerTx,
   accountUrl: SOLANA.explorerAccount,
   marketUrl: (m) => `${SOLANA.referenceApp}/market/${m.marketId}`,

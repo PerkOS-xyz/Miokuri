@@ -6,6 +6,7 @@ import { trackRecord } from "./record";
 import { dailyReset, repeatOf } from "./caps";
 import { feeConfig, feeSensitivity } from "./fees";
 import { PRACTICE, TEMPLATES, TEMPLATES_SINCE, board } from "./practice";
+import { marketplace, rulesFor } from "./social-view";
 import { anchor, execRef, judge, source, sourceById, stateStore, venue } from "./wiring";
 import { applyLesson, effective, learningOn, proposeLessons } from "./learning";
 import { perpsOn, readPerps } from "./perps";
@@ -503,10 +504,16 @@ export async function snapshot() {
   // Practice ranking: the public templates (since their fixed start) and every member's practice (since they began).
   const practiceRows = [
     ...TEMPLATES.map((t) => ({ who: `template:${t.id}`, kind: "template" as const, template: t.id, name: t.name, since: TEMPLATES_SINCE, stakeUsdc: 5 })),
-    ...Object.entries(d.members).flatMap(([w, m]) => (m.practice ? [{ who: w, kind: "member" as const, template: m.practice.template, name: TEMPLATES.find((t) => t.id === m.practice!.template)?.name ?? m.practice.template, since: m.practice.since, stakeUsdc: m.practice.stakeUsdc }] : [])),
+    ...Object.entries(d.members).flatMap(([w, m]) => {
+      const r = m.practice ? rulesFor(d, m.practice.template, w) : null;
+      return m.practice && r ? [{ who: w, kind: "member" as const, template: m.practice.template, name: r.name, since: m.practice.since, stakeUsdc: m.practice.stakeUsdc, rules: r.rules }] : [];
+    }),
+    // Published strategies, on their own record since they were created.
+    ...Object.values(d.strategies).filter((s) => s.publishedAt).map((s) => ({ who: `strategy:${s.id}`, kind: "strategy" as const, template: `strategy:${s.id}`,
+      name: `${s.name} by ${d.profiles[s.owner]?.name ?? s.owner.slice(0, 4)}`, since: s.createdAt, stakeUsdc: 5, rules: s.rules })),
   ];
   const ranking = board(practiceRows, { receipts: d.receipts, pSourceNow: marks, feeBps: fee.bps });
-  const slim = (rows: typeof ranking.ranked) => rows.slice(0, 20).map((r) => ({ ...r, result: { ...r.result, recent: r.result.recent.slice(0, 3) } }));
+  const slim = (rows: typeof ranking.ranked) => rows.slice(0, 20).map(({ rules: _rules, ...r }) => ({ ...r, result: { ...r.result, recent: r.kind === "template" ? r.result.recent.slice(0, 3) : [] } }));
   return {
     brand: BRAND, network: v.network, venue: { id: v.id, name: v.name, network: v.network, unit: v.unit }, source: { id: src.id, name: src.name }, anchor: { id: anc.id, name: anc.name, network: anc.network },
     adminOpen: adminOpen(), adminConfigured: Boolean(process.env.ADMIN_TOKEN), store: { id: stateStore().id, shared: remote() }, readOnly: readOnly(), llmLive: live, turn: d.turn, killSwitch: d.killSwitch, wallet: { ...bal, explorer: bal.address ? v.accountUrl(bal.address) : "" },
@@ -533,6 +540,7 @@ export async function snapshot() {
       aiPerDecision: decided ? Number((d.receipts.reduce((a, r) => a + r.inferenceUsd, 0) / decided).toFixed(5)) : 0,
       sensitivity: feeSensitivity(d.receipts),
     },
+    market: { strategies: marketplace(d, { marks, feeBps: fee.bps }), creators: Object.keys(d.profiles).length, follows: d.follows.length },
     practice: { templates: TEMPLATES, since: TEMPLATES_SINCE, minTrades: PRACTICE.minTrades, stakes: PRACTICE.stakes, ranked: slim(ranking.ranked), early: slim(ranking.early), members: practiceRows.filter((r) => r.kind === "member").length },
     caps: { dailyCap: RAILS.maxDailySpendUsdc, spentToday: day.spent, full: day.full, resetsAt: day.resetsAt,
       repeats: repeats.reduce((a, [, x]) => a + x.skipped, 0), repeatsOf: Object.fromEntries(repeats.map(([id, x]) => [id, x.skipped])) },

@@ -1,6 +1,8 @@
 import { geoOf } from "@/lib/geo";
 import { PRO, feeConfig } from "@/lib/fees";
-import { runPractice, templateById } from "@/lib/practice";
+import { runPractice } from "@/lib/practice";
+import { rulesFor, strategyCard } from "@/lib/social-view";
+import { activeFollow } from "@/lib/social";
 import { load, log, save } from "@/lib/store";
 import { agentWallets, venue } from "@/lib/wiring";
 import { spentBy } from "@/lib/autopilot";
@@ -77,12 +79,22 @@ export async function GET(req: Request) {
 
     const geo = geoOf(req.headers);
     // This wallet's practice, marked at the last source price the desk recorded for each market.
-    const pr = member.practice ? templateById(member.practice.template) : null;
+    const pr = member.practice ? rulesFor(d, member.practice.template, key) : null;
     const marks = new Map(d.markets.flatMap((m) => { const p = lastSource(m.pda); return p == null ? [] : [[m.pda, p] as [string, number]]; }));
-    const practice = pr && member.practice ? { template: pr.id, name: pr.name, rule: pr.rule, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc,
-      result: runPractice(pr, { receipts: d.receipts, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc, pSourceNow: marks, feeBps: feeConfig().bps }) } : null;
+    const feeBps = feeConfig().bps;
+    const practice = pr && member.practice ? { template: member.practice.template, name: pr.name, rule: pr.describe, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc,
+      result: runPractice(pr.rules, { receipts: d.receipts, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc, pSourceNow: marks, feeBps }) } : null;
+    // The marketplace from this wallet's side: its profile, its strategies (published or not), and what it follows.
+    const social = {
+      profile: d.profiles[key] ?? null,
+      strategies: Object.values(d.strategies).filter((s) => s.owner === key).map((s) => strategyCard(d, s, { marks, feeBps, viewer: key })),
+      following: d.follows.filter((f) => f.follower === key).flatMap((f) => {
+        const s = d.strategies[f.strategyId];
+        return s ? [{ ...strategyCard(d, s, { marks, feeBps, viewer: key }), paidUntil: f.paidUntil ?? null, active: activeFollow(f) }] : [];
+      }),
+    };
     const pro = { usdPerMonth: PRO.usdPerMonth, joined: d.waitlist.some((w) => w.wallet === key), count: d.waitlist.length };
-    return { wallet: key, member, positions, copies, matches, autopilot, limits: MEMBER_LIMITS, geo, pro, practice };
+    return { wallet: key, member, positions, copies, matches, autopilot, limits: MEMBER_LIMITS, geo, pro, practice, social };
   });
 }
 
@@ -103,6 +115,8 @@ export async function POST(req: Request) {
     if (prev && prev.updatedAt >= ts) throw new Error("a newer save is already stored");
     if (!prev && Object.keys(d.members).length >= 5000) throw new Error("the desk is full of members for now");
     // A save that doesn't mention the autopilot (an older page) keeps whatever was signed before.
+    // A practice may only run a template or a strategy this wallet can see (free, its own, or subscribed).
+    if (clean.practice && !rulesFor(d, clean.practice.template, key)) throw new Error("subscribe to that strategy first");
     // Same for the practice; a new strategy or amount starts counting now, an unchanged one keeps its start.
     const was = prev?.practice ?? null;
     const practice = b.payload.practice === undefined ? was

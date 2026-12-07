@@ -20,6 +20,7 @@ export interface AutopilotView {
   rules: AutopilotRules | null; spent: { day: number; total: number };
   log: { ts: number; kind: "bought" | "skipped" | "failed"; text: string; receiptId?: string; tx?: string }[];
 }
+export type StrategyCard = ReturnType<typeof import("@/lib/social-view").strategyCard>;
 export interface Me {
   member: { favorites: string[]; strategy: MemberStrategy | null; autopilot?: AutopilotRules | null; practice?: { template: string; stakeUsdc: number; since: number } | null; updatedAt: number };
   autopilot?: AutopilotView;
@@ -29,6 +30,7 @@ export interface Me {
   geo?: { country: string | null; blocked: boolean; enforced: boolean };
   pro?: { usdPerMonth: number; joined: boolean; count: number };
   practice?: { template: string; name: string; rule: string; since: number; stakeUsdc: number; result: import("@/lib/practice").PracticeResult } | null;
+  social?: { profile: import("@/lib/social").Profile | null; strategies: StrategyCard[]; following: (StrategyCard & { paidUntil: number | null; active: boolean })[] };
 }
 interface Props {
   view: "panel" | "mydesk";
