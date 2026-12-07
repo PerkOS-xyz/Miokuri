@@ -473,6 +473,7 @@ export async function snapshot() {
   let bal = { address: "", sol: 0, usdc: 0 };
   try { bal = await wallet(); } catch (e) { warnings.push(`wallet: ${(e as Error).message.slice(0, 100)}`); }
   const v = venue(), src = source(), anc = anchor();
+  const withLinks = (r: Receipt) => ({ ...r, copiedBy: d.visitorTrades.filter((t) => t.copyOf === r.id).length, txUrl: r.execution?.tx ? v.txUrl(r.execution.tx) : null, anchorUrl: r.anchor?.tx ? anc.url(r.anchor.tx) : null });
   let accts: (VenueMarket | null)[] = [];
   try { accts = await chain(d.markets.map((m) => m.pda)); } catch (e) { warnings.push(`${v.network} RPC: ${(e as Error).message.slice(0, 100)}`); }
   const marks = new Map<string, number>();
@@ -528,7 +529,11 @@ export async function snapshot() {
       receipts: d.perpReceipts.slice(-30).reverse().map((p) => ({ ...p, anchorUrl: p.anchor?.tx ? anc.url(p.anchor.tx) : null })) } : null,
     learning: { on: learningOn(), total: d.lessons.length,
       lessons: d.lessons.slice(-20).reverse().map((l) => ({ ...l, sourceLabel: d.sources.find((x) => x.id === l.sourceId)?.label ?? l.sourceId, anchorUrl: l.anchor?.tx ? anc.url(l.anchor.tx) : null })) },
-    receipts: d.receipts.slice(-60).reverse().map((r) => ({ ...r, copiedBy: d.visitorTrades.filter((t) => t.copyOf === r.id).length, txUrl: r.execution?.tx ? v.txUrl(r.execution.tx) : null, anchorUrl: r.anchor?.tx ? anc.url(r.anchor.tx) : null })),
+    receipts: d.receipts.slice(-60).reverse().map(withLinks),
+    // The decisions that reached the Trader (bought, paper or failed), from everything still stored: the decision graph
+    // shows them even when they are older than the latest 60. `stored` says how far back that goes.
+    trades: d.receipts.filter((r) => r.outcome !== "NOT_COPIED").slice(-20).reverse().map(withLinks),
+    stored: { receipts: d.receipts.length, since: d.receipts[0]?.ts ?? null },
     totals: { receipts: d.receipts.length, copied: d.receipts.filter((r) => r.outcome === "COPIED").length, paper: d.receipts.filter((r) => r.outcome === "PAPER").length,
       refused: d.receipts.filter((r) => r.outcome === "NOT_COPIED").length, visitorTrades: d.visitorTrades.length, visitors: new Set(d.visitorTrades.map((v) => v.wallet)).size, spentUsdc: Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2)), ledgerEntries: d.ledger.length, inferenceUsd: Number(d.inferenceUsdTotal.toFixed(5)) },
     // Confirmed buys, newest first: the record the spending caps are computed from.

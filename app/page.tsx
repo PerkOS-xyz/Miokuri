@@ -1,5 +1,6 @@
 "use client";
 
+import { DecisionGraph } from "./ui/decision-graph";
 import { NET } from "@/lib/network";
 
 import dynamic from "next/dynamic";
@@ -418,6 +419,16 @@ export default function Page() {
               <span className="text-[11px] text-dim">last {s.receipts.length} decisions on record · every gate is fixed code, not a model</span>
             </div>
             <Funnel receipts={s.receipts} />
+          </section>
+        )}
+
+        {s.receipts.length > 0 && (
+          <section className="panel mt-4 px-4 py-4 sm:px-5">
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-lg">Decision graph</h2>
+              <span className="text-[11px] text-dim">one column per receipt · tap one to check it</span>
+            </div>
+            <DecisionGraph s={s} compact />
           </section>
         )}
 

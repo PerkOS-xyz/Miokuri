@@ -1,5 +1,6 @@
 "use client";
 
+import { DecisionGraph } from "./decision-graph";
 import { NET } from "@/lib/network";
 
 import { useState } from "react";
@@ -17,7 +18,7 @@ const COMPARE: [string, string, string, string][] = [
   ["When fees eat the gap", "Copies anyway", "Copies anyway", "Says no, and shows the math"],
   ["The price you pay", "Whatever it is when the copy lands", "Today's price, even if it ran up", "Never above the price that was paid"],
   ["Where your money is", "Often a bot's wallet or a shared key", "Your account on the platform", "A smart wallet you own; revoke on Solana any time"],
-  ["Spending limits", "Settings in an app", "Settings in an app", "Per trade, per day and in total, enforced by Solana"],
+  ["Spending limits", "Settings in an app", "Settings in an app", "A daily cap Solana enforces; per-trade and total limits the desk checks"],
   ["Proof", "A leaderboard", "A leaderboard", "A receipt on Solana for every yes and every no"],
 ];
 const VERDICT: Record<string, { word: string; tone: string }> = {
@@ -50,7 +51,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
           <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets</p>
           <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-mute">
-            Miokuri&apos;s five AI agents watch {sourceName} and copy a trade only when it still pays after fees, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits Solana enforces. Every yes and every no is written on Solana, so you can check the record yourself.
+            Miokuri&apos;s five AI agents watch {sourceName} and copy a trade only when the price gap still clears its bar after fees, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
             <button onClick={onTry} className="rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink hover:opacity-90">{NET.testMoney ? "Start with free test money" : "Connect your wallet"}</button>
@@ -96,6 +97,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
         <Stat v={<Counter value={s.totals.receipts + (s.perps?.receipts?.length ?? 0)} />} k="Receipts anyone can check" />
       </section>
 
+      <DecisionGraph s={s} />
       <TrackRecord s={s} />
       <PracticeBoard s={s} />
       <Marketplace s={s} onConnect={onTry} />
@@ -200,7 +202,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
         <section className="mt-14" aria-label="What it is watching">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-[28px]">What it&apos;s watching now</h2>
-            <span className="text-[12.5px] text-dim">the crowd&apos;s chance of YES · a deal means one side is cheap here</span>
+            <span className="text-[12.5px] text-dim">the crowd&apos;s chance of YES · gap means one side is priced off here, before costs</span>
           </div>
           <ul className="mt-5 grid gap-x-8 sm:grid-cols-2">
             {s.markets.map((m: Any, i: number) => {
@@ -209,7 +211,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
                 <li key={m.pda} className="border-t border-line">
                   <button onClick={() => onOpenMarket(i)} className="group flex w-full items-center gap-3 py-3 text-left">
                     <span className="min-w-0 flex-1 truncate text-[14.5px] text-paper/90 group-hover:text-paper">{shortQ(m.name)}</span>
-                    {gap >= 0.03 && <span className="shrink-0 rounded-full bg-go/15 px-2 py-0.5 text-[11px] text-go">deal</span>}
+                    {gap >= 0.03 && <span className="shrink-0 rounded-full bg-go/15 px-2 py-0.5 text-[11px] text-go" title="The price here is 3+ points off the crowd. The crew still checks fees and price impact before anything is bought.">gap</span>}
                     <span className="num w-12 shrink-0 text-right text-[14px] text-src">{m.pSource != null ? pc(m.pSource) : "—"}</span>
                     <span className="shrink-0 text-dim group-hover:text-paper" aria-hidden>→</span>
                   </button>

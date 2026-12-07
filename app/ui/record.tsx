@@ -69,7 +69,7 @@ export function TrackRecord({ s }: { s: Any }) {
               </div>
               <p className="mt-3 text-[12.5px] leading-relaxed text-mute">
                 Buying one share on each of those noes would be <span className={n.oneShareEach <= 0 ? "text-go" : "text-hold"}>{signed(n.oneShareEach)}</span> today
-                {n.oneShareEach <= 0 ? ": saying no kept that money." : ": so far the noes have cost that. It goes on the record too."}
+                {n.oneShareEach <= 0 ? ": at today's prices, those noes avoided that. A what-if, not money anyone held." : ": at today's prices, the noes missed that. A what-if, and it goes on the record too."}
               </p>
             </>
           ) : <p className="mt-3 text-[13px] text-mute">Noes are judged after ten minutes, once the price has had time to move.</p>}

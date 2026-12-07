@@ -128,7 +128,7 @@ export default function SimpleDesk(p: Props) {
                 className={`flex max-w-[260px] shrink-0 items-center gap-2 rounded-full border px-3 py-1 ${i === marketIdx ? "border-paper text-paper" : "border-line text-mute hover:text-paper"}`}>
                 <span className="truncate">{shortQ(x.name)}</span>
                 {x.pSource != null && <span className="num shrink-0 text-[11.5px] text-src">{pc(x.pSource)}</span>}
-                {g >= 0.03 && <span className="shrink-0 rounded-full bg-go/15 px-1.5 text-[10.5px] text-go" title="The price here is off from the crowd: one side is cheap">deal</span>}
+                {g >= 0.03 && <span className="shrink-0 rounded-full bg-go/15 px-1.5 text-[10.5px] text-go" title="The price here is 3+ points off the crowd, before fees and price impact">gap</span>}
               </button>
             );
           })}
