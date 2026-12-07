@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Connection, PublicKey, type Transaction, type VersionedTransaction } from "@solana/web3.js";
+import { Connection, PublicKey, type Transaction, type TransactionInstruction, type VersionedTransaction } from "@solana/web3.js";
 import { AnchorProvider } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
 import { isSolanaWallet } from "@dynamic-labs/solana";
-import { DEVNET, assertDevnetConnection, ensureFunded, getBalances, type Balances } from "../burner/burner";
+import { DEVNET, assertDevnetConnection, ensureFunded, getBalances, sendInstructionsWith, type Balances } from "../burner/burner";
 import type { VisitorWallet } from "./types";
 
 /**
@@ -68,6 +68,10 @@ export function useDynamicWallet(): VisitorWallet {
       const sig = await sol.signMessage(text);
       if (!sig) throw new Error("the wallet did not sign");
       return sig;
+    },
+    sendInstructions: async (ixs: TransactionInstruction[]) => {
+      if (!sol || !publicKey) throw new Error("connect a wallet first");
+      return sendInstructionsWith(connection, publicKey, ixs, async (tx) => (await sol.getSigner()).signTransaction(tx) as Promise<Transaction>);
     },
     connect: () => setShowAuthFlow(true),
     disconnect: () => { void handleLogOut(); },

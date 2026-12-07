@@ -10,7 +10,7 @@
  * See burner.ts for the DEVNET-ONLY caveat.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Connection, Keypair } from "@solana/web3.js";
+import { Connection, Keypair, type TransactionInstruction } from "@solana/web3.js";
 import nacl from "tweetnacl";
 import type { PmAmmClient } from "@pm-amm/sdk";
 import {
@@ -21,6 +21,7 @@ import {
   exportBurner,
   getBalances,
   importBurner,
+  sendInstructionsWith,
   loadOrCreateBurner,
   resetBurner,
 } from "./burner";
@@ -88,6 +89,11 @@ export function useBurnerWallet(opts: { storageKey?: string; rpc?: string; enabl
     signMessage: async (text: string) => {
       if (!keypair) throw new Error("no wallet yet");
       return btoa(String.fromCharCode(...nacl.sign.detached(new TextEncoder().encode(text), keypair.secretKey)));
+    },
+    /** Sign with the browser key and send. */
+    sendInstructions: async (ixs: TransactionInstruction[]) => {
+      if (!keypair) throw new Error("no wallet yet");
+      return sendInstructionsWith(connection, keypair.publicKey, ixs, async (tx) => { tx.partialSign(keypair); return tx; });
     },
     /** Base58 secret, e.g. for a "copy my wallet" button. */
     exportKey: () => exportBurner(storageKey),

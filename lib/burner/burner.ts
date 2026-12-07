@@ -18,6 +18,7 @@ import {
   LAMPORTS_PER_SOL,
   PublicKey,
   Transaction,
+  type TransactionInstruction,
   VersionedTransaction,
 } from "@solana/web3.js";
 import { AnchorProvider } from "@anchor-lang/core";
@@ -173,6 +174,23 @@ export function keypairWallet(kp: Keypair, guard?: () => Promise<void>) {
       return txs.map(sign);
     },
   };
+}
+
+/**
+ * Builds one transaction from `ixs` with `feePayer`, has `sign` sign it, sends and confirms it. Devnet only: the
+ * connection's genesis hash is checked before anything is signed.
+ */
+export async function sendInstructionsWith(
+  connection: Connection, feePayer: PublicKey, ixs: TransactionInstruction[], sign: (tx: Transaction) => Promise<Transaction>,
+): Promise<string> {
+  await assertDevnetConnection(connection);
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+  const tx = new Transaction({ feePayer, blockhash, lastValidBlockHeight }).add(...ixs);
+  const signed = await sign(tx);
+  const sig = await connection.sendRawTransaction(signed.serialize());
+  const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+  if (res.value.err) throw new Error(`transaction failed: ${JSON.stringify(res.value.err)}`);
+  return sig;
 }
 
 /** A pm-AMM client that signs with the burner, and only on devnet. */

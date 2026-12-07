@@ -56,6 +56,14 @@ export interface Venue {
    * limit). Throws without sending when the quote itself is already under `minSharesOut`.
    */
   buy(market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number): Promise<string>;
+  /** The same buy, made from a visitor's agent account by the autopilot's limited role. Optional. */
+  buyFrom?(acct: ActingAccount, market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number): Promise<string>;
+  /** Native and quote-token balance of any address (agent accounts included). Optional. */
+  balancesOf?(address: string): Promise<{ native: number; quote: number }>;
+  /** What an agent role needs on this venue: the programs it calls and the token it spends. Optional. */
+  agentScope?(): { programs: string[]; quoteMint: string };
+  /** Every token an agent account may hold here (quote token and each market's outcome tokens), for a full withdrawal. */
+  tokensOf?(marketRefs: string[]): Promise<string[]>;
   createMarket(a: { name: string; durationSecs: number; initialPriceBps: number; deposit: number }): Promise<{ ref: string; marketId: string; tx?: string }>;
   addLiquidity(ref: string, amount: number): Promise<string>;
   /**
@@ -205,4 +213,45 @@ export interface Anchor {
   /** Writes `text` somewhere public and append-only. Returns the transaction id. */
   anchor(text: string): Promise<string>;
   url(tx: string): string;
+}
+
+// ── Agent wallet: an account the visitor owns, where the autopilot may act inside on-chain limits ─
+
+/** An instruction in plain JSON (base64 data), so it can be prepared on the server and signed in the browser. */
+export interface PlainIx {
+  programId: string;
+  keys: { pubkey: string; isSigner: boolean; isWritable: boolean }[];
+  data: string;
+}
+
+/** The autopilot acting as a visitor's agent account, through the limited role the visitor granted. */
+export interface ActingAccount {
+  /** The account that holds the assets and trades. */
+  address: string;
+  /** Who pays fees and rent for `setup` (the autopilot's own key). */
+  payer: string;
+  /** Runs `ixs` as `address` under the agent's role; `setup` runs first, outside the role, paid by the agent. Returns the tx id. */
+  run(ixs: PlainIx[], setup: PlainIx[]): Promise<string>;
+}
+
+/**
+ * Smart accounts the visitor owns from their own wallet (any wallet: Phantom, Solflare, ...), where the desk's
+ * autopilot holds a narrow role: which programs it may call and how much it may spend per day, enforced on-chain.
+ * The visitor signs the grant, the revoke and the withdrawal; the desk never holds the visitor's key.
+ */
+export interface AgentWallets {
+  readonly id: string;
+  readonly name: string;
+  /** False when this deployment has no autopilot key. */
+  live(): boolean;
+  /** The owner's agent account, whether it exists yet, and whether the autopilot's role is active on it. */
+  status(owner: string): Promise<{ account: string; exists: boolean; active: boolean }>;
+  /** Transactions (each a list of instructions) the OWNER signs, in order: create the account if needed, then grant the role. */
+  grant(owner: string, a: { perDay: number; programs: string[]; quoteMint: string }): Promise<PlainIx[][]>;
+  /** One transaction the owner signs to remove the autopilot's role. */
+  revoke(owner: string): Promise<PlainIx[]>;
+  /** One transaction the owner signs to move these tokens' balances from the agent account to their own wallet. */
+  withdraw(owner: string, mints: string[]): Promise<PlainIx[]>;
+  /** The autopilot acting for this owner, or null when there is no active role. */
+  actingAs(owner: string): Promise<ActingAccount | null>;
 }

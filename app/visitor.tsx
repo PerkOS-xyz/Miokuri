@@ -6,15 +6,21 @@ import type { MarketAccount } from "@pm-amm/sdk";
 import { DEVNET, createBurnerClient, getBalances } from "@/lib/burner/burner";
 import { fetchMarkets, marketState, minOutput, quoteSwap } from "@/lib/solana/pm-amm-helpers";
 import { memberMessage, type MemberPayload } from "@/lib/member";
-import type { MemberStrategy } from "@/lib/types";
+import type { AutopilotRules, MemberStrategy } from "@/lib/types";
 import type { PageWallet } from "./wallet-root";
 
 interface Mk { pda: string; name: string; pSource: number | null }
 export interface Src { id: string; label: string; type: string; url?: string; signals?: number }
 /** A decision the visitor wants to copy: same market, same side, no worse a price than the agent allowed itself. */
 export interface CopyRequest { receiptId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; headline: string }
+export interface AutopilotView {
+  available: boolean; provider: string; account: string | null; exists: boolean; granted: boolean; balance: number;
+  rules: AutopilotRules | null; spent: { day: number; total: number };
+  log: { ts: number; kind: "bought" | "skipped" | "failed"; text: string; receiptId?: string; tx?: string }[];
+}
 export interface Me {
-  member: { favorites: string[]; strategy: MemberStrategy | null; updatedAt: number };
+  member: { favorites: string[]; strategy: MemberStrategy | null; autopilot?: AutopilotRules | null; updatedAt: number };
+  autopilot?: AutopilotView;
   positions: { pda: string; name: string; yes: number; no: number; pAmm: number | null; pSource: number | null; spentHere: number; valueAtAmm: number | null; valueAtSource: number | null }[];
   copies: { tx: string; ts: number; side: string; usdc: number; receiptId: string; headline: string; agentAvg: number | null; maxAvg: number | null; marketPda: string }[];
   matches: { id: string; ts: number; headline: string; sourceId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; edgeNet: number; favorite: boolean; priceNow: number | null; open: boolean }[];

@@ -10,8 +10,10 @@
  *   JUDGE   auto (default) | typesafe | off   typed judgments (TypeSafe Jev when TYPESAFE_API_KEY is set)
  *   REF     jupiter (default) | off      executable reference price on Solana, evidence in receipts
  *   STORE   auto (default) | file | redis | postgres
+ *   AGENT_WALLETS auto (default) | swig | off   the visitor-owned account the autopilot may act in, inside on-chain limits
  */
-import type { Anchor, ExecReference, Judge, LlmProvider, MarketSource, StateStore, Venue } from "./ports";
+import type { AgentWallets, Anchor, ExecReference, Judge, LlmProvider, MarketSource, StateStore, Venue } from "./ports";
+import { noAgentWallets, swigAgentWallets } from "./agent-wallets/swig";
 import { jupiterPredictRef } from "./refs/jupiter-predict";
 import { noRef } from "./refs/off";
 import { pmAmmVenue } from "./venues/pmamm";
@@ -42,6 +44,11 @@ const JUDGES: Record<string, () => Judge> = {
 };
 
 const REFS: Record<string, () => ExecReference> = { jupiter: () => jupiterPredictRef, off: () => noRef };
+const AGENT_WALLETS: Record<string, () => AgentWallets> = {
+  swig: () => swigAgentWallets,
+  off: () => noAgentWallets,
+  auto: () => (swigAgentWallets.live() ? swigAgentWallets : noAgentWallets),
+};
 
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "";
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
@@ -53,7 +60,7 @@ const STORES: Record<string, () => StateStore> = {
   auto: () => (REDIS_URL && REDIS_TOKEN ? redisStore(REDIS_URL, REDIS_TOKEN) : PG_URL ? postgresStore(PG_URL) : fileStore),
 };
 
-const chosen: { venue?: Venue; source?: MarketSource; anchor?: Anchor; llm?: LlmProvider; judge?: Judge; store?: StateStore; ref?: ExecReference } = {};
+const chosen: { venue?: Venue; source?: MarketSource; anchor?: Anchor; llm?: LlmProvider; judge?: Judge; store?: StateStore; ref?: ExecReference; agents?: AgentWallets } = {};
 const w = () => chosen;
 
 export const venue = (): Venue => (w().venue ??= pick("VENUE", VENUES, env("VENUE", "pmamm")));
@@ -72,3 +79,4 @@ export const llm = (): LlmProvider => (w().llm ??= pick("LLM", LLMS, env("LLM", 
 export const judge = (): Judge => (w().judge ??= pick("JUDGE", JUDGES, env("JUDGE", "auto")));
 export const execRef = (): ExecReference => (w().ref ??= pick("REF", REFS, env("REF", "jupiter")));
 export const stateStore = (): StateStore => (w().store ??= pick("STORE", STORES, env("STORE", "auto")));
+export const agentWallets = (): AgentWallets => (w().agents ??= pick("AGENT_WALLETS", AGENT_WALLETS, env("AGENT_WALLETS", "auto")));

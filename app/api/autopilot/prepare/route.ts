@@ -1,0 +1,57 @@
+import { PublicKey } from "@solana/web3.js";
+import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { handle } from "@/lib/http";
+import { load } from "@/lib/store";
+import { agentWallets, venue } from "@/lib/wiring";
+import type { PlainIx } from "@/lib/ports";
+
+export const maxDuration = 30;
+
+const MAX_FUND = 50;
+const plain = (ix: { programId: PublicKey; keys: { pubkey: PublicKey; isSigner: boolean; isWritable: boolean }[]; data: Buffer }): PlainIx => ({
+  programId: ix.programId.toBase58(),
+  keys: ix.keys.map((k) => ({ pubkey: k.pubkey.toBase58(), isSigner: k.isSigner, isWritable: k.isWritable })),
+  data: Buffer.from(ix.data).toString("base64"),
+});
+
+/**
+ * Prepares the transactions a visitor signs in their own wallet to run the autopilot: grant (create the agent
+ * account and give the autopilot its limited role), fund, revoke, withdraw. Nothing here signs or sends: anyone may
+ * ask, but only the owner's wallet can sign what comes back. Grant uses the daily limit the owner already signed.
+ */
+export async function POST(req: Request) {
+  const b = (await req.json().catch(() => ({}))) as { wallet?: string; action?: string; amount?: number };
+  return handle(async () => {
+    const v = venue();
+    const owner = v.normalizeAddress(String(b.wallet));
+    const ag = agentWallets();
+    if (!ag.live()) throw new Error("the autopilot is not available on this deployment");
+    const scope = v.agentScope?.();
+    if (!scope) throw new Error(`${v.name} has no autopilot scope`);
+    const d = load();
+
+    if (b.action === "grant") {
+      const rules = d.members[owner]?.autopilot;
+      if (!rules?.on) throw new Error("save your autopilot limits first (signed), then grant");
+      return { txs: await ag.grant(owner, { perDay: rules.perDayUsdc, programs: scope.programs, quoteMint: scope.quoteMint }) };
+    }
+    if (b.action === "revoke") return { txs: [await ag.revoke(owner)].filter((t) => t.length) };
+    if (b.action === "withdraw") {
+      const mints = v.tokensOf ? await v.tokensOf(d.markets.map((m) => m.pda)) : [scope.quoteMint];
+      return { txs: [await ag.withdraw(owner, mints)].filter((t) => t.length) };
+    }
+    if (b.action === "fund") {
+      const amount = Math.round(Number(b.amount) * 100) / 100;
+      if (!(amount >= 1 && amount <= MAX_FUND)) throw new Error(`fund 1 to ${MAX_FUND} test mUSDC`);
+      const st = await ag.status(owner);
+      if (!st.exists) throw new Error("grant the autopilot first: that creates your agent account");
+      const mint = new PublicKey(scope.quoteMint), who = new PublicKey(owner), to = new PublicKey(st.account);
+      const from = getAssociatedTokenAddressSync(mint, who), dest = getAssociatedTokenAddressSync(mint, to, true);
+      return { txs: [[
+        plain(createAssociatedTokenAccountIdempotentInstruction(who, dest, to, mint)),
+        plain(createTransferInstruction(from, dest, who, BigInt(Math.round(amount * 1e6)))),
+      ]] };
+    }
+    throw new Error("unknown action");
+  });
+}

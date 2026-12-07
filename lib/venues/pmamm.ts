@@ -1,11 +1,11 @@
-import { PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction, LAMPORTS_PER_SOL } from "@solana/web3.js";
+import { Keypair, PublicKey, SystemProgram, Transaction, type TransactionInstruction, sendAndConfirmTransaction, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync, unpackAccount } from "@solana/spl-token";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { PmAmmClient, type MarketAccount, type SwapDirection } from "@pm-amm/sdk";
 import { SOLANA } from "../config";
-import type { BuyQuote, Venue, VenueMarket } from "../ports";
+import type { BuyQuote, PlainIx, Venue, VenueMarket } from "../ports";
 import type { Side } from "../types";
 import { assertDevnet, solWallet } from "../solana/wallet";
 import { fetchMarkets, marketState, minOutput, priceAfterBuy, quoteSwap, type SwapQuote } from "../solana/pm-amm-helpers";
@@ -22,7 +22,32 @@ function client(): PmAmmClient {
   }
   return g.__pmamm;
 }
-type BuyDirection = Extract<SwapDirection, "usdcToYes" | "usdcToNo">;
+export const toPlain = (ix: TransactionInstruction): PlainIx => ({
+  programId: ix.programId.toBase58(),
+  keys: ix.keys.map((k) => ({ pubkey: k.pubkey.toBase58(), isSigner: k.isSigner, isWritable: k.isWritable })),
+  data: Buffer.from(ix.data).toString("base64"),
+});
+const ata = (mint: PublicKey, owner: PublicKey) => getAssociatedTokenAddressSync(mint, owner, true);
+/** A fixed on-curve key nobody uses: only its derived addresses are needed, and they are swapped out. */
+const STAND_IN = Keypair.fromSeed(new Uint8Array(32).fill(7)).publicKey;
+
+/**
+ * A swap instruction for an owner that is a program address (an agent account). The SDK derives the owner's token
+ * accounts without allowing an off-curve owner, so the instruction is built for a stand-in key and the owner's
+ * accounts are put in its place. The program itself accepts such an owner (checked on devnet).
+ */
+async function swapIxFor(owner: PublicKey, market: PublicKey, acct: MarketAccount, dir: BuyDirection, amountRaw: number, minOut: number) {
+  // Never the market's creator: for the creator the SDK leaves out the creator's fee account, and the program then
+  // refuses a swapper who isn't the creator. Any other key works, since it is only used to derive addresses.
+  const stand = STAND_IN;
+  const ix = await client().ix.swap({ signer: stand, market, direction: dir, amountIn: amountRaw, minOutput: minOut });
+  const usdc = new PublicKey(SOLANA.usdcMint);
+  const swap = new Map([[stand, owner], [ata(usdc, stand), ata(usdc, owner)], [ata(acct.yesMint, stand), ata(acct.yesMint, owner)], [ata(acct.noMint, stand), ata(acct.noMint, owner)]]
+    .map(([a, b]) => [a.toBase58(), b] as const));
+  ix.keys = ix.keys.map((k) => (swap.has(k.pubkey.toBase58()) ? { ...k, pubkey: swap.get(k.pubkey.toBase58())! } : k));
+  return ix;
+}
+type BuyDirection =Extract<SwapDirection, "usdcToYes" | "usdcToNo">;
 const dirOf = (side: Side): BuyDirection => (side === "yes" ? "usdcToYes" : "usdcToNo");
 interface RawQuote { q: SwapQuote; dir: BuyDirection; amountRaw: number }
 
@@ -76,6 +101,38 @@ export const pmAmmVenue: Venue = {
     return client().send.swap(new PublicKey(market.ref), dir, amountRaw, Math.max(minOutput(q, slippageBps), floorRaw));
   },
 
+  async buyFrom(acct, market, quote, slippageBps, minSharesOut = 0) {
+    await assertDevnet();
+    const { q, dir, amountRaw } = quote.raw as RawQuote;
+    const floorRaw = Math.ceil(minSharesOut * UNITS - 1e-6);
+    if (floorRaw > q.out) throw new Error("the quote is already under the minimum output: order not sent");
+    const raw = market.raw as MarketAccount;
+    const owner = new PublicKey(acct.address);
+    const payer = new PublicKey(acct.payer);
+    // The account's outcome-token accounts are opened outside the role (by the payer), so the role only ever calls pm-AMM.
+    const setup = [raw.yesMint, raw.noMint].map((mint) => toPlain(createAssociatedTokenAccountIdempotentInstruction(payer, ata(mint, owner), owner, mint)));
+    const swap = await swapIxFor(owner, new PublicKey(market.ref), raw, dir, amountRaw, Math.max(minOutput(q, slippageBps), floorRaw));
+    return acct.run([toPlain(swap)], setup);
+  },
+
+  agentScope: () => ({ programs: [SOLANA.programId], quoteMint: SOLANA.usdcMint }),
+
+  async tokensOf(marketRefs) {
+    const accts = await fetchMarkets(client(), marketRefs.map((r) => new PublicKey(r)));
+    return [SOLANA.usdcMint, ...accts.flatMap((a) => (a ? [a.yesMint.toBase58(), a.noMint.toBase58()] : []))];
+  },
+
+  async balancesOf(address) {
+    const { conn } = solWallet();
+    const owner = new PublicKey(address);
+    const quoteAcct = ata(new PublicKey(SOLANA.usdcMint), owner);
+    const [lamports, quote] = await Promise.all([
+      conn.getBalance(owner),
+      conn.getTokenAccountBalance(quoteAcct).then((b) => Number(b.value.uiAmount ?? 0)).catch(() => 0),
+    ]);
+    return { native: lamports / LAMPORTS_PER_SOL, quote };
+  },
+
   async createMarket({ name, durationSecs, initialPriceBps, deposit }) {
     await assertDevnet();
     const r = (await client().send.createMarket({ name, durationSecs, initialPriceBps, depositUsdc: deposit })) as { marketId: unknown; marketPda: unknown; signature?: string };
@@ -112,7 +169,7 @@ export const pmAmmVenue: Venue = {
     const { conn } = solWallet();
     const who = new PublicKey(owner);
     const accts = await fetchMarkets(client(), marketRefs.map((r) => new PublicKey(r)));
-    const atas = accts.flatMap((a) => (a ? [getAssociatedTokenAddressSync(a.yesMint, who), getAssociatedTokenAddressSync(a.noMint, who)] : []));
+    const atas = accts.flatMap((a) => (a ? [ata(a.yesMint, who), ata(a.noMint, who)] : []));
     const infos = atas.length ? await conn.getMultipleAccountsInfo(atas) : [];
     const shares = (i: number) => { const info = infos[i]; if (!info) return 0; try { return Number(unpackAccount(atas[i], info).amount) / UNITS; } catch { return 0; } };
     let k = 0;

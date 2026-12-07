@@ -1,5 +1,6 @@
 import { load, log, save } from "@/lib/store";
-import { venue } from "@/lib/wiring";
+import { agentWallets, venue } from "@/lib/wiring";
+import { spentBy } from "@/lib/autopilot";
 import { handle } from "@/lib/http";
 import { MEMBER_LIMITS, cleanPayload, memberMessage, type MemberPayload } from "@/lib/member";
 
@@ -18,7 +19,16 @@ export async function GET(req: Request) {
     const d = load();
     const member = d.members[key] ?? { favorites: [], strategy: null, updatedAt: 0 };
     const accts = await v.readMarkets(d.markets.map((m) => m.pda)).catch(() => d.markets.map(() => null));
-    const held = v.positions ? await v.positions(key, d.markets.map((m) => m.pda)).catch(() => []) : [];
+    // The visitor owns two accounts here: their wallet, and the agent account the autopilot trades from.
+    const ag = agentWallets();
+    const agent = ag.live() ? await ag.status(key).catch(() => null) : null;
+    const refs = d.markets.map((m) => m.pda);
+    const own = v.positions ? await v.positions(key, refs).catch(() => []) : [];
+    const auto = v.positions && agent?.exists ? await v.positions(agent.account, refs).catch(() => []) : [];
+    const held = refs.map((ref) => {
+      const a = own.find((x) => x.ref === ref), b = auto.find((x) => x.ref === ref);
+      return { ref, yes: (a?.yes ?? 0) + (b?.yes ?? 0), no: (a?.no ?? 0) + (b?.no ?? 0), autoYes: b?.yes ?? 0, autoNo: b?.no ?? 0 };
+    });
     const trades = d.visitorTrades.filter((t) => t.wallet === key);
     const lastSource = (pda: string) => [...d.receipts].reverse().find((r) => r.signal.marketPda === pda && r.signal.sourceType === "market_prob")?.signal.pSource ?? null;
 
@@ -52,7 +62,17 @@ export async function GET(req: Request) {
       })
       .sort((a, b) => Number(b.open) - Number(a.open) || Number(b.favorite) - Number(a.favorite));
 
-    return { wallet: key, member, positions, copies, matches, limits: MEMBER_LIMITS };
+    // The autopilot: is it available here, the visitor's agent account and whether its role is granted, limits, log.
+    const spent = spentBy(d, key, Date.now());
+    const agentBal = agent?.exists && v.balancesOf ? await v.balancesOf(agent.account).catch(() => null) : null;
+    const autopilot = {
+      available: ag.live(), provider: ag.name, account: agent?.account ?? null, exists: agent?.exists ?? false, granted: agent?.active ?? false,
+      balance: agentBal?.quote ?? 0,
+      rules: member.autopilot ?? null, spent: { day: Number(spent.day.toFixed(2)), total: Number(spent.total.toFixed(2)) },
+      log: d.autopilotLog.filter((n) => n.wallet === key).slice(-12).reverse(),
+    };
+
+    return { wallet: key, member, positions, copies, matches, autopilot, limits: MEMBER_LIMITS };
   });
 }
 
@@ -72,7 +92,8 @@ export async function POST(req: Request) {
     const prev = d.members[key];
     if (prev && prev.updatedAt >= ts) throw new Error("a newer save is already stored");
     if (!prev && Object.keys(d.members).length >= 5000) throw new Error("the desk is full of members for now");
-    d.members[key] = { ...clean, updatedAt: ts };
+    // A save that doesn't mention the autopilot (an older page) keeps whatever was signed before.
+    d.members[key] = { ...clean, autopilot: b.payload.autopilot === undefined ? prev?.autopilot ?? null : clean.autopilot, updatedAt: ts };
     log("desk", `Visitor ${key.slice(0, 4)}…${key.slice(-4)} saved its desk (${clean.favorites.length} favorite${clean.favorites.length === 1 ? "" : "s"}${clean.strategy ? `, edge ≥ ${(clean.strategy.minEdgeBps / 100).toFixed(1)} pts, ${clean.strategy.stakeUsdc} mUSDC a copy` : ""})`);
     save();
     return { ok: true, member: d.members[key] };

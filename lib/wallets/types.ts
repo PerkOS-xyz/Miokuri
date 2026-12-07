@@ -1,4 +1,4 @@
-import type { PublicKey } from "@solana/web3.js";
+import type { PublicKey, TransactionInstruction } from "@solana/web3.js";
 import type { PmAmmClient } from "@pm-amm/sdk";
 import type { Balances } from "../burner/burner";
 
@@ -23,6 +23,8 @@ export interface VisitorWallet {
   fund(): Promise<void>;
   /** Signs a text message (no transaction, no funds); resolves with the signature, base64 or base58. */
   signMessage(text: string): Promise<string>;
+  /** Signs and sends one devnet transaction made of these instructions, paid by this wallet; resolves with its id once confirmed. */
+  sendInstructions(ixs: TransactionInstruction[]): Promise<string>;
   connect?(): void;
   disconnect?(): void;
 }

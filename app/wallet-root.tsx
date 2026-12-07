@@ -57,6 +57,7 @@ function Bridge({ onWallet, dyn }: { onWallet: (w: PageWallet) => void; dyn: Vis
       refresh: () => latest.current.refresh(),
       fund: () => latest.current.fund(),
       signMessage: (t) => latest.current.signMessage(t),
+      sendInstructions: (ixs) => latest.current.sendInstructions(ixs),
       connect: () => { if (dyn) { setKind("own"); dyn.connect?.(); } else setKind("browser"); },
       disconnect: () => { if (kind === "browser") { try { localStorage.removeItem(KIND_KEY); } catch { /* */ } setKindState(dyn ? "own" : "none"); } else latest.current.disconnect?.(); },
       using, canConnectOwn: !!dyn,

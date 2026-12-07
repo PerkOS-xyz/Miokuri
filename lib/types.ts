@@ -236,7 +236,9 @@ export interface DeskData {
   perpReceipts: PerpReceipt[];
   perpSeq: number;
   stakeToday: { day: string; n: number };
-  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string }[];
+  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string; /** Placed by the autopilot with the visitor's delegated permission. */ auto?: boolean }[];
+  /** What the autopilot did or declined for each visitor, newest last. Public facts only. */
+  autopilotLog: AutopilotNote[];
   /** Everything the desk learned from its own receipts, oldest first. */
   lessons: Lesson[];
   lessonSeq: number;
@@ -254,6 +256,8 @@ export interface Member {
   /** Source ids the visitor starred. */
   favorites: string[];
   strategy: MemberStrategy | null;
+  /** Permission for the desk to copy Miokuri's buys from this wallet, inside these limits. Signed like the rest. */
+  autopilot?: AutopilotRules | null;
   updatedAt: number;
 }
 
@@ -269,4 +273,24 @@ export interface PerpReceipt {
   assumptions: { kappa: number; holdHours: number; slippageBps: number; bufferBps: number; maxAgainstApr: number };
   root: string;
   anchor: { tx?: string; error?: string } | null;
+}
+
+/** The limits a visitor sets for the autopilot. Every one is checked before each trade; any one can stop it. */
+export interface AutopilotRules {
+  on: boolean;
+  /** Most mUSDC on one trade. */
+  perTradeUsdc: number;
+  /** Most mUSDC in any rolling 24 hours. */
+  perDayUsdc: number;
+  /** Most mUSDC the autopilot may ever spend until the visitor raises it. */
+  totalUsdc: number;
+}
+
+export interface AutopilotNote {
+  wallet: string;
+  ts: number;
+  kind: "bought" | "skipped" | "failed";
+  text: string;
+  receiptId?: string;
+  tx?: string;
 }

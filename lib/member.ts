@@ -1,9 +1,15 @@
-import type { MemberStrategy } from "./types";
+import type { AutopilotRules, MemberStrategy } from "./types";
 
 /** What a visitor saves to "My desk". Each save is signed by the visitor's wallet, so nobody else can change it. */
-export interface MemberPayload { favorites: string[]; strategy: MemberStrategy | null }
+export interface MemberPayload { favorites: string[]; strategy: MemberStrategy | null; autopilot?: AutopilotRules | null }
 
-export const MEMBER_LIMITS = { favorites: 50, stakeMin: 1, stakeMax: 25, edgeMinBps: 100, edgeMaxBps: 1500, maxAgeMs: 10 * 60_000 };
+export const MEMBER_LIMITS = {
+  favorites: 50, stakeMin: 1, stakeMax: 25, edgeMinBps: 100, edgeMaxBps: 1500, maxAgeMs: 10 * 60_000,
+  /** Autopilot ceilings: test money only, and small on purpose. */
+  autoPerTradeMax: 10, autoPerDayMax: 50, autoTotalMax: 200,
+};
+
+export const DEFAULT_AUTOPILOT: AutopilotRules = { on: false, perTradeUsdc: 2, perDayUsdc: 10, totalUsdc: 25 };
 
 /** Deterministic JSON (sorted keys), the same in the browser and on the server. */
 function canonical(v: unknown): string {
@@ -15,7 +21,24 @@ function canonical(v: unknown): string {
 
 /** The exact text the wallet signs. Readable in the wallet's prompt: it says what is being saved, for which wallet, when. */
 export function memberMessage(wallet: string, ts: number, payload: MemberPayload): string {
-  return `Miokuri: save my desk\nwallet: ${wallet}\ntime: ${ts}\nThis signature only saves settings. It cannot move funds.\n${canonical(payload)}`;
+  const a = payload.autopilot;
+  const auto = a?.on
+    ? `\nAutopilot ON: copy Miokuri's buys from this wallet, at most ${a.perTradeUsdc} test mUSDC a trade, ${a.perDayUsdc} a day, ${a.totalUsdc} in total.`
+    : "";
+  return `Miokuri: save my desk\nwallet: ${wallet}\ntime: ${ts}\nThis signature only saves settings. It cannot move funds.${auto}\n${canonical(payload)}`;
+}
+
+/** Autopilot limits, cleaned; throws on anything out of bounds. */
+export function cleanAutopilot(p: unknown): AutopilotRules | null {
+  if (!p) return null;
+  const o = p as Record<string, unknown>;
+  const r = (x: unknown) => Math.round(Number(x) * 100) / 100;
+  const perTrade = r(o.perTradeUsdc), perDay = r(o.perDayUsdc), total = r(o.totalUsdc);
+  const L = MEMBER_LIMITS;
+  if (!(perTrade >= 1 && perTrade <= L.autoPerTradeMax)) throw new Error(`autopilot: 1 to ${L.autoPerTradeMax} a trade`);
+  if (!(perDay >= perTrade && perDay <= L.autoPerDayMax)) throw new Error(`autopilot: a day must be at least one trade and at most ${L.autoPerDayMax}`);
+  if (!(total >= perDay && total <= L.autoTotalMax)) throw new Error(`autopilot: the total must be at least a day and at most ${L.autoTotalMax}`);
+  return { on: o.on === true, perTradeUsdc: perTrade, perDayUsdc: perDay, totalUsdc: total };
 }
 
 /** Clean a payload into the shape the desk stores; throws on anything out of bounds. */
@@ -31,5 +54,5 @@ export function cleanPayload(p: unknown, knownSources: Set<string>): MemberPaylo
     if (!(edge >= MEMBER_LIMITS.edgeMinBps && edge <= MEMBER_LIMITS.edgeMaxBps)) throw new Error("minimum edge must be 1 to 15 pts");
     strategy = { stakeUsdc: Math.round(stake * 100) / 100, minEdgeBps: edge, onlyFavorites: s.onlyFavorites === true };
   }
-  return { favorites: favs, strategy };
+  return { favorites: favs, strategy, autopilot: cleanAutopilot(o.autopilot) };
 }

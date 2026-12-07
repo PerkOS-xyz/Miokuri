@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { quoteSwap } from "@/lib/solana/pm-amm-helpers";
 import { GATE_WORDS, crewForMove, narrate, payout } from "@/lib/explain";
 import { AgentGraph } from "./ui/agent-graph";
+import { Autopilot } from "./ui/autopilot";
 import { type Any, ago } from "./ui/kit";
 import { WalletMenu } from "./ui/wallet-menu";
 import { DEFAULT_STRATEGY, ready, useTrader, type CopyRequest, type Me } from "./visitor";
@@ -309,6 +310,8 @@ export default function SimpleDesk(p: Props) {
               </>
             )}
           </section>
+
+          {conn && me && <Autopilot wallet={wallet} me={me} reloadMe={p.reloadMe} />}
         </aside>
       </div>
 
