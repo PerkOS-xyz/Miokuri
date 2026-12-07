@@ -234,6 +234,7 @@ function OrderForm({ m, t, conn, wallet, book, me, connect, className }: Props &
           <Row k="Fee" v={fee == null ? "—" : `${fee.toFixed(3)} mUSDC`} />
           <Row k="YES price after" v={pctTxt(after)} />
           <Row k={`Fair (${m.sourceName ?? "Polymarket"})`} v={c(fair)} />
+          {m.solana && <Row k={`On Solana (${m.solana.venue})`} v={<a className="link" href={m.solana.url} target="_blank" rel="noreferrer">{c(side === "yes" ? m.solana.buyYes : m.solana.buyNo)}</a>} />}
           <Row k="Edge after costs" v={<span className={edge == null ? "" : edge > 0.015 ? "text-go" : "text-wash"}>{edge == null ? "—" : `${edge >= 0 ? "+" : ""}${(edge * 100).toFixed(1)} pts`}</span>} />
         </div>
         <p className="text-[11.5px] text-mute">{edge == null ? "Reading the market…" : edge > 0.015 ? <>The agent’s read: <span className="text-go">this side still clears its costs</span>.</> : <>The agent’s read: <span className="text-wash">this does not clear its costs</span>. It would let this go.</>}</p>

@@ -118,6 +118,27 @@ export interface MarketSource {
   tradeUrl(tx: string): string;
 }
 
+// ── Executable reference: what the same question costs to trade elsewhere on Solana today ────────
+
+/** Buy and sell prices per share (0..1) for one outside question, as a venue on Solana would fill them now. */
+export interface ExecQuote {
+  venue: string;
+  buyYes: number;
+  sellYes: number;
+  buyNo: number;
+  sellNo: number;
+  at: number;
+  url: string;
+}
+
+/** Optional port. Evidence only: it goes in the signal and the receipt, it does not move a gate. */
+export interface ExecReference {
+  readonly id: string;
+  readonly name: string;
+  /** `sourceMarketId` is the id of the outside question on the market source (e.g. a Polymarket market id). */
+  quote(sourceId: string, sourceMarketId: string): Promise<ExecQuote | null>;
+}
+
 // ── Judge (typed judgments) ─────────────────────────────────────────────────────────────────────
 
 /**

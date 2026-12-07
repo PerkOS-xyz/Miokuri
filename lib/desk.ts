@@ -2,8 +2,10 @@ import { BRAND, MODELS, RAILS } from "./config";
 import { llmLive } from "./llm";
 import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOnly, writerOk } from "./store";
 import { receiptRoot } from "./receipt";
-import { anchor, judge, source, sourceById, stateStore, venue } from "./wiring";
+import { anchor, execRef, judge, source, sourceById, stateStore, venue } from "./wiring";
 import { applyLesson, effective, learningOn, proposeLessons } from "./learning";
+import { perpsOn, readPerps } from "./perps";
+import { GATE as PERP_GATE } from "./perps/gate";
 import type { MarketSource, SourceQuote, VenueMarket } from "./ports";
 import { callAuthor } from "./sources/social";
 import { callSignal, marketProbSignal, promoReasons, walletSignals } from "./agents/scout";
@@ -11,7 +13,7 @@ import { writeStrategy, type SourceBrief } from "./agents/strategist";
 import { assess, type Book, type MarketView } from "./agents/risk";
 import { decideOrder } from "./agents/trader";
 import { headlineOf, outcomeOf, withinMandate, writeNote } from "./agents/auditor";
-import type { Execution, FleetStatus, LedgerEntry, MirrorMarket, Receipt, Role, Signal, Source } from "./types";
+import type { Execution, FleetStatus, LedgerEntry, MirrorMarket, PerpReceipt, Receipt, Role, Signal, Source } from "./types";
 
 const DAY = 86_400_000;
 const cache = new Map<string, { at: number; v: unknown }>();
@@ -320,6 +322,15 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
 
     // Markets are read in parallel so a desk with many mirrors still fits the turn's time budget.
     // A followed wallet is only read on the mirror it was picked for (older ones: the mirrors that existed when it was added).
+    // Executable reference on Solana (evidence for the receipt): a few lookups a turn, the stalest first.
+    const ref = execRef();
+    let refBudget = 4;
+    const refFor = async (mk: MirrorMarket, moved: boolean) => {
+      const old = d.execQuotes[mk.pda];
+      if (refBudget <= 0 || (!moved && old && Date.now() - old.at < 15 * 60_000)) return old && Date.now() - old.at < 15 * 60_000 ? old : undefined;
+      refBudget -= 1;
+      try { const q = await ref.quote(mk.sourceId, mk.source.id); if (q) d.execQuotes[mk.pda] = q; return q ?? undefined; } catch { return undefined; }
+    };
     const readsWallet = (src: Source, mk: MirrorMarket) => (src.marketPda ? src.marketPda === mk.pda : mk.createdAt <= src.addedAt + 3_600_000);
     await Promise.all(d.markets.map(async (mk, i) => {
       const acct = accts[i];
@@ -336,7 +347,8 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
           if (src.type === "market_prob" && src.id === `${mk.sourceId}:${mk.source.id}`) {
             const last = d.lastCheck[src.id + mk.pda];
             const moved = !last || Math.abs(last.pSource - pm.pYes) > 0.004 || Math.abs(last.pAmm - pAmm) > 0.004;
-            if (moved) queue.push({ sig: marketProbSignal(src0, mk, src, pm, pAmm), cost: 0, model: "deterministic reader" });
+            const sq = await refFor(mk, moved);
+            if (moved) { const sig = marketProbSignal(src0, mk, src, pm, pAmm); if (sq) sig.solanaQuote = sq; queue.push({ sig, cost: 0, model: "deterministic reader" }); }
             else log("scout", `No change on "${mk.name.slice(0, 32)}…" (${src0.name} ${(pm.pYes * 100).toFixed(1)}%, ${v.name} ${(pAmm * 100).toFixed(1)}%)`);
             d.lastCheck[src.id + mk.pda] = { pSource: pm.pYes, pAmm, verdict: "", at: Date.now() };
           } else if (src.type === "wallet" && readsWallet(src, mk)) {
@@ -365,10 +377,38 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
       try { await decide(q.sig, q.cost, q.model); } catch (e) { log("desk", `Decision failed: ${(e as Error).message.slice(0, 160)}`); }
     }
     if (learningOn()) await learn(pNow);
+    if (perpsOn()) { try { await perpsTurn(); } catch (e) { log("risk", `Perps (paper) skipped: ${short(e, 100)}`); } }
     log("desk", `Turn ${d.turn} finished: ${d.receipts.length - before} receipt(s)`);
     save();
     return { turn: d.turn, receipts: d.receipts.length - before };
   });
+}
+
+/**
+ * Paper perps. Read the watched markets, run the Funding Gate, and write a receipt when a market's verdict changes
+ * or an hour has passed since its last one (at most 4 a turn, stalest first). Nothing is ever traded.
+ */
+async function perpsTurn() {
+  const d = load();
+  const { rows, failed } = await readPerps();
+  d.perps = { at: Date.now(), rows, failed };
+  const lastFor = (k: string) => [...d.perpReceipts].reverse().find((r) => `${r.quote.venue}:${r.quote.symbol}` === k);
+  const due = rows.map((r) => ({ r, last: lastFor(`${r.quote.venue}:${r.quote.symbol}`) }))
+    .filter(({ r, last }) => !last || last.verdict.verdict !== r.verdict.verdict || Date.now() - last.ts > 3600_000)
+    .sort((a, b) => (a.last?.ts ?? 0) - (b.last?.ts ?? 0)).slice(0, 4);
+  const made: PerpReceipt[] = [];
+  for (const { r } of due) {
+    const body = { id: `p${d.turn}-${++d.perpSeq}`, kind: "perp" as const, turn: d.turn, ts: Date.now(), quote: r.quote, verdict: r.verdict,
+      assumptions: { kappa: PERP_GATE.kappa, holdHours: PERP_GATE.holdHours, slippageBps: PERP_GATE.slippageBps, bufferBps: PERP_GATE.bufferBps, maxAgainstApr: PERP_GATE.maxAgainstApr } };
+    made.push({ ...body, root: receiptRoot(body as unknown as Record<string, unknown>), anchor: null });
+  }
+  await Promise.all(made.map(async (p) => {
+    try { p.anchor = { tx: await anchor().anchor(`perkos-agent:v1:PERP:${p.root}`) }; } catch (e) { p.anchor = { error: short(e, 120) }; }
+  }));
+  d.perpReceipts.push(...made);
+  if (d.perpReceipts.length > 200) d.perpReceipts = d.perpReceipts.slice(-200);
+  if (made.length) { bust("bal"); log("risk", `Perps (paper): ${made.map((p) => `${p.quote.venue} ${p.quote.symbol} ${p.verdict.verdict === "paper_copy" ? "would copy" : "let go"}`).join(", ")}${failed.length ? ` · unreachable: ${failed.join(", ")}` : ""}`); }
+  save();
 }
 
 /** Autolearning step: read the desk's own receipts, move at most one bounded setting per source, anchor each lesson. */
@@ -428,7 +468,7 @@ export async function snapshot() {
     const sourceUrl = from ? from.marketUrl(mk.source) : "", venueUrl = v.marketUrl({ ref: mk.pda, marketId: mk.marketId });
     return { ...mk, polymarket: mk.polymarket ?? mk.source, pAmm: st?.price ?? null, secondsLeft: st?.secondsLeft ?? null, pSource: pm?.pYes ?? null, volume24h: pm?.volume24h ?? null,
       sourceUrl, sourceName: from?.name ?? mk.sourceId, venueUrl, venueName: v.name,
-      polymarketUrl: sourceUrl, ammUrl: venueUrl, explorer: v.accountUrl(mk.pda) };
+      polymarketUrl: sourceUrl, ammUrl: venueUrl, explorer: v.accountUrl(mk.pda), solana: d.execQuotes[mk.pda] ?? null };
   }));
   const live = llmLive();
   const fleet: FleetStatus[] = ([
@@ -446,6 +486,8 @@ export async function snapshot() {
         minEdgeBps: set ? (set.minEdgeBps ?? d.strategy!.minEdgeBps) : null, weight: set?.weight ?? null, learned: d.learned[s.id] ?? null };
     }),
     judge: { id: j.id, name: j.name, live: j.live() },
+    perps: d.perps ? { at: d.perps.at, failed: d.perps.failed, rows: d.perps.rows,
+      receipts: d.perpReceipts.slice(-30).reverse().map((p) => ({ ...p, anchorUrl: p.anchor?.tx ? anc.url(p.anchor.tx) : null })) } : null,
     learning: { on: learningOn(), total: d.lessons.length,
       lessons: d.lessons.slice(-20).reverse().map((l) => ({ ...l, sourceLabel: d.sources.find((x) => x.id === l.sourceId)?.label ?? l.sourceId, anchorUrl: l.anchor?.tx ? anc.url(l.anchor.tx) : null })) },
     receipts: d.receipts.slice(-60).reverse().map((r) => ({ ...r, copiedBy: d.visitorTrades.filter((t) => t.copyOf === r.id).length, txUrl: r.execution?.tx ? v.txUrl(r.execution.tx) : null, anchorUrl: r.anchor?.tx ? anc.url(r.anchor.tx) : null })),

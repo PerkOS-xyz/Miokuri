@@ -150,6 +150,11 @@ export default function SimpleDesk(p: Props) {
                   ? <>Here the price matches what the crowd thinks. No side is cheap right now.</>
                   : <>Here {cheap === "no" ? "YES is priced higher" : "YES is priced lower"} than the crowd thinks, so <b className="font-medium text-go">{cheap.toUpperCase()} is the cheap side</b>: {cents(cheap === "no" ? 1 - priceYes : priceYes)} for something the crowd gives {pc(cheap === "no" ? 1 - crowdYes : crowdYes)}.</>}
               </p>
+              {m.solana && (
+                <p className="mt-2 text-[12.5px] text-mute">
+                  On Solana today, <a className="link" href={m.solana.url} target="_blank" rel="noreferrer">{m.solana.venue}</a> sells the same question at {cents(m.solana.buyYes)} for YES and {cents(m.solana.buyNo)} for NO, with real money. Here it&apos;s test money.
+                </p>
+              )}
             </section>
           )}
 
@@ -170,6 +175,7 @@ export default function SimpleDesk(p: Props) {
                 <p>Receipt {last.id} · {new Date(last.ts).toLocaleString()}</p>
                 <p>At decision: YES {cents(last.risk.pAmm)} here · crowd YES {pc(last.signal.pSource)}</p>
                 <p>Gap {(last.risk.costs.gapGross * 100).toFixed(1)} pts · cost {(last.risk.costs.totalCost * 100).toFixed(1)} pts · net {(last.risk.costs.edgeNet * 100).toFixed(1)} pts</p>
+                {last.signal.solanaQuote && <p>On Solana then ({last.signal.solanaQuote.venue}): YES {cents(last.signal.solanaQuote.buyYes)} · NO {cents(last.signal.solanaQuote.buyNo)}</p>}
                 <p className="break-all">root {last.root}</p>
                 {last.anchorUrl && <a className="link" href={last.anchorUrl} target="_blank" rel="noreferrer">Anchored on Solana devnet ↗</a>}
               </div>

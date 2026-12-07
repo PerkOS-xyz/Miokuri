@@ -8,9 +8,12 @@
  *   ANCHOR  solana-memo (default)        where receipt roots are written
  *   LLM     openai-compatible (default)  model provider; LLM_BASE_URL picks the endpoint
  *   JUDGE   auto (default) | typesafe | off   typed judgments (TypeSafe Jev when TYPESAFE_API_KEY is set)
+ *   REF     jupiter (default) | off      executable reference price on Solana, evidence in receipts
  *   STORE   auto (default) | file | redis | postgres
  */
-import type { Anchor, Judge, LlmProvider, MarketSource, StateStore, Venue } from "./ports";
+import type { Anchor, ExecReference, Judge, LlmProvider, MarketSource, StateStore, Venue } from "./ports";
+import { jupiterPredictRef } from "./refs/jupiter-predict";
+import { noRef } from "./refs/off";
 import { pmAmmVenue } from "./venues/pmamm";
 import { polymarketSource } from "./sources/polymarket";
 import { solanaMemoAnchor } from "./anchors/solana-memo";
@@ -38,6 +41,8 @@ const JUDGES: Record<string, () => Judge> = {
   auto: () => (process.env.TYPESAFE_API_KEY ? typeSafeJudge() : noJudge),
 };
 
+const REFS: Record<string, () => ExecReference> = { jupiter: () => jupiterPredictRef, off: () => noRef };
+
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "";
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
 const PG_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || "";
@@ -48,7 +53,7 @@ const STORES: Record<string, () => StateStore> = {
   auto: () => (REDIS_URL && REDIS_TOKEN ? redisStore(REDIS_URL, REDIS_TOKEN) : PG_URL ? postgresStore(PG_URL) : fileStore),
 };
 
-const chosen: { venue?: Venue; source?: MarketSource; anchor?: Anchor; llm?: LlmProvider; judge?: Judge; store?: StateStore } = {};
+const chosen: { venue?: Venue; source?: MarketSource; anchor?: Anchor; llm?: LlmProvider; judge?: Judge; store?: StateStore; ref?: ExecReference } = {};
 const w = () => chosen;
 
 export const venue = (): Venue => (w().venue ??= pick("VENUE", VENUES, env("VENUE", "pmamm")));
@@ -65,4 +70,5 @@ export function sourceById(id: string): MarketSource {
 export const anchor = (): Anchor => (w().anchor ??= pick("ANCHOR", ANCHORS, env("ANCHOR", "solana-memo")));
 export const llm = (): LlmProvider => (w().llm ??= pick("LLM", LLMS, env("LLM", "openai-compatible")));
 export const judge = (): Judge => (w().judge ??= pick("JUDGE", JUDGES, env("JUDGE", "auto")));
+export const execRef = (): ExecReference => (w().ref ??= pick("REF", REFS, env("REF", "jupiter")));
 export const stateStore = (): StateStore => (w().store ??= pick("STORE", STORES, env("STORE", "auto")));

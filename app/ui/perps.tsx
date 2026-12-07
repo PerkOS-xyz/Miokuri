@@ -1,0 +1,69 @@
+"use client";
+
+import { useState } from "react";
+import { type Any, ago } from "./kit";
+
+/** Perps, on paper: the Funding Gate's verdict per market and venue. Nothing here is ever traded. */
+export function PerpsPaper({ perps }: { perps: Any }) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (!perps?.rows?.length) return null;
+  const symbols: string[] = [...new Set<string>(perps.rows.map((r: Any) => r.quote.symbol))];
+  const venues: string[] = [...new Set<string>(perps.rows.map((r: Any) => r.quote.venue))];
+  const cell = (sym: string, venue: string) => perps.rows.find((r: Any) => r.quote.symbol === sym && r.quote.venue === venue);
+  const sel = open ? perps.rows.find((r: Any) => `${r.quote.venue}:${r.quote.symbol}` === open) : null;
+  const rec = sel ? perps.receipts.find((p: Any) => p.quote.venue === sel.quote.venue && p.quote.symbol === sel.quote.symbol) : null;
+  const apr = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(0)}%`;
+
+  return (
+    <section className="panel mt-4 px-4 py-4 sm:px-5" aria-label="Perps on paper">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-lg">Perps, on paper</h2>
+        <span className="rounded border border-hold/50 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-hold">paper only · never traded</span>
+      </div>
+      <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-mute">
+        The same question, on leveraged markets: if you copied the crowd&apos;s side for a day, would the move it expects pay for getting in, getting out and the funding? The gate assumes half of yesterday&apos;s move repeats; that is a guess, written into each receipt. Prices and funding are read from public APIs.
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="num w-full min-w-[520px] text-[12.5px]">
+          <thead className="text-[10.5px] uppercase tracking-wider text-dim">
+            <tr><th className="py-1.5 text-left font-normal">Market</th><th className="py-1.5 text-right font-normal">24h</th>{venues.map((v) => <th key={v} className="py-1.5 text-right font-normal">{v}</th>)}</tr>
+          </thead>
+          <tbody>
+            {symbols.map((sym) => {
+              const any = cell(sym, venues[0]) ?? cell(sym, venues[1]);
+              return (
+                <tr key={sym} className="border-t border-line">
+                  <td className="py-2 text-paper">{sym}</td>
+                  <td className={`py-2 text-right ${any.verdict.movePct >= 0 ? "text-go" : "text-wash"}`}>{any.verdict.movePct >= 0 ? "+" : "−"}{Math.abs(any.verdict.movePct).toFixed(1)}%</td>
+                  {venues.map((v) => {
+                    const c = cell(sym, v);
+                    if (!c) return <td key={v} className="py-2 text-right text-dim">—</td>;
+                    const k = `${v}:${sym}`, yes = c.verdict.verdict === "paper_copy";
+                    return (
+                      <td key={v} className="py-2 text-right">
+                        <button onClick={() => setOpen(open === k ? null : k)} title={c.verdict.line}
+                          className={`rounded-md border px-2 py-0.5 ${open === k ? "bg-ink-3" : ""} ${yes ? "border-hold/50 text-hold" : "border-wash/40 text-wash"}`}>
+                          {yes ? "would copy" : "let go"} <span className="text-dim">· funding {apr(c.verdict.fundingApr)}/yr</span>
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {sel && (
+        <div className="mt-3 rounded-lg bg-ink-2 px-4 py-3 text-[13px] leading-relaxed">
+          <p className="text-paper">{sel.verdict.line}</p>
+          <p className="num mt-1.5 text-[11.5px] text-mute">
+            {sel.quote.venue} {sel.quote.symbol}: mark {sel.quote.mark} · expected {sel.verdict.expectedBps} bps · fees {sel.verdict.feesBps} · funding {sel.verdict.fundingBps} · left {sel.verdict.edgeBps} bps
+            {rec && <> · receipt {rec.id} ({ago(rec.ts)}){rec.anchorUrl && <> · <a className="link" href={rec.anchorUrl} target="_blank" rel="noreferrer">anchored ↗</a></>}</>}
+          </p>
+        </div>
+      )}
+      {perps.failed?.length ? <p className="mt-2 text-[11.5px] text-dim">Unreachable this turn: {perps.failed.join(", ")}.</p> : null}
+    </section>
+  );
+}

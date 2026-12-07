@@ -6,6 +6,7 @@ import { type Any, Counter, OUTCOME, Tape, ago, kindOf, pct, pts, short } from "
 import { type History, LiveChart, type Tick } from "./ui/LiveChart";
 import { Pass } from "./ui/Pass";
 import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
+import { PerpsPaper } from "./ui/perps";
 import type { CopyRequest, Me } from "./visitor";
 import type { PageWallet } from "./wallet-root";
 import { WalletMenu } from "./ui/wallet-menu";
@@ -391,6 +392,8 @@ export default function Page() {
             ))}
           </div>
         </section>
+
+        <PerpsPaper perps={s.perps} />
 
         {s.receipts.length > 0 && (
           <section className="panel mt-4 px-4 py-4 sm:px-5">

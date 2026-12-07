@@ -56,6 +56,8 @@ export interface Signal {
   promoReasons: string[];
   parsedBy: string;
   /** Typed judgment of a pasted call (only when a judge is configured): probabilities, not prose. */
+  /** What the same question costs to trade elsewhere on Solana at capture time (evidence, not a gate). */
+  solanaQuote?: import("./ports").ExecQuote;
   judged?: { by: string; side: "yes" | "no" | "unclear"; pSide: number; pOnTopic: number; pPromo: number;
     /** Which outcome a percentage in the post is the chance of, when the judge is sure of it. */
     statedFor?: "yes" | "no"; pStatedFor?: number };
@@ -227,6 +229,12 @@ export interface DeskData {
   stakeSent: string[];
   /** Visitors who saved a "My desk": favorites and their own strategy, keyed by wallet. Written only with a wallet signature. */
   members: Record<string, Member>;
+  /** Latest executable reference price per mirror (for the UI). */
+  execQuotes: Record<string, import("./ports").ExecQuote>;
+  /** Paper perps: the latest read of every watched market, and a receipt each time a verdict changes (or hourly). */
+  perps: { at: number; rows: { quote: import("./perps/gate").PerpQuote; verdict: import("./perps/gate").PerpVerdict }[]; failed: string[] } | null;
+  perpReceipts: PerpReceipt[];
+  perpSeq: number;
   stakeToday: { day: string; n: number };
   visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string }[];
   /** Everything the desk learned from its own receipts, oldest first. */
@@ -247,4 +255,18 @@ export interface Member {
   favorites: string[];
   strategy: MemberStrategy | null;
   updatedAt: number;
+}
+
+/** A paper decision on a perp: never traded, hashed and anchored like any receipt. */
+export interface PerpReceipt {
+  id: string;
+  kind: "perp";
+  turn: number;
+  ts: number;
+  quote: import("./perps/gate").PerpQuote;
+  verdict: import("./perps/gate").PerpVerdict;
+  /** Assumptions behind the verdict, so the receipt says what it guessed. */
+  assumptions: { kappa: number; holdHours: number; slippageBps: number; bufferBps: number; maxAgainstApr: number };
+  root: string;
+  anchor: { tx?: string; error?: string } | null;
 }
