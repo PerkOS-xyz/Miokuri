@@ -10,6 +10,7 @@ import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
 const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => <p className="text-sm text-mute">Loading the wallet…</p> });
 
 const AUTO_MIN = process.env.NEXT_PUBLIC_AUTO_TURN_MIN || "";
+const RECEIPTS_PAGE = 8;
 const EVIDENCE = ["", "claim, no record", "backtest", "paper", "real money, per platform", "real money, on-chain"];
 const SLIP: Record<string, string> = { go: "var(--go)", hold: "var(--hold)", wash: "var(--wash)", dim: "var(--line)" };
 
@@ -28,6 +29,8 @@ export default function Page() {
   const [err, setErr] = useState("");
   const [auto, setAuto] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  // Receipts shown at once; the rest stay one click away so the page does not run for metres.
+  const [shown, setShown] = useState(RECEIPTS_PAGE);
   const [flash, setFlash] = useState<string | null>(null);
   const [call, setCall] = useState({ url: "", text: "", marketPda: "" });
   const [visitor, setVisitor] = useState(false);
@@ -44,6 +47,8 @@ export default function Page() {
   const playing = useRef(false);
   const playKey = useRef(0);
   const passRef = useRef<HTMLDivElement>(null);
+  const sRef = useRef<Any>(null);
+  useEffect(() => { sRef.current = s; }, [s]);
   const ids = useRef<string[]>([]);
   const liveNow = useRef(false);
   const idle = useRef({ i: 0, timer: 0 as unknown as ReturnType<typeof setTimeout> });
@@ -75,6 +80,9 @@ export default function Page() {
     passRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []);
   const pick = useCallback((id: string) => {
+    // A receipt picked from the tape may be further down than the list shows: show enough to include it.
+    const at = sRef.current?.receipts.findIndex((r: Any) => r.id === id) ?? -1;
+    if (at >= 0) setShown((n) => Math.max(n, Math.ceil((at + 1) / RECEIPTS_PAGE) * RECEIPTS_PAGE));
     setOpen(id); setFlash(id);
     setTimeout(() => document.getElementById(`slip-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
     setTimeout(() => setFlash(null), 1800);
@@ -288,9 +296,9 @@ export default function Page() {
         </section>
 
         {/* The crew: one face per seat, Miokuri in the middle */}
-        <section className="panel mt-4 overflow-hidden">
+        <section className="panel mt-4 overflow-hidden"><div className="bg-[#3e0376]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/miokuri-crew-1200.webp" alt="The Miokuri crew: Scout with a spyglass, Strategist with a go board, Miokuri, Trader with the key card, Auditor with ledger and stamp, and Risk, a stone komainu at five gate posts" width={1200} height={800} loading="lazy" className="block aspect-[3/2] max-h-[460px] w-full object-cover object-[50%_25%]" />
+          <img src="/brand/miokuri-crew-1200.webp" alt="The Miokuri crew: Scout with a spyglass, Strategist with a go board, Miokuri, Trader with the key card, Auditor with ledger and stamp, and Risk, a stone komainu at five gate posts" width={1200} height={800} loading="lazy" className="mx-auto block aspect-[3/2] max-h-[460px] w-full object-contain" /></div>
           <div className="grid grid-cols-3 gap-x-4 gap-y-1.5 px-4 py-3 text-[11.5px] text-mute sm:grid-cols-6 sm:px-5">
             {[["Scout", "reads the sources", "#03E1FF"], ["Strategist", "sets who to follow", "#9945FF"], [s.brand.name, "the desk itself", "#9945FF"], ["Trader", "only one who spends", "#14F195"], ["Auditor", "stamps every receipt", "#DC1FFF"], ["Risk", "five gates, no model", "#a8a29e"]].map(([n, j, c]) => (
               <div key={n}><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: c }} /><span className="text-paper">{n}</span> · {j}</div>
@@ -391,7 +399,7 @@ export default function Page() {
           </div>
 
           {/* The ledger */}
-          <div className="min-w-0">
+          <div id="receipts" className="min-w-0 scroll-mt-6">
             <div className="flex items-end justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl">Decision receipts</h2>
@@ -401,7 +409,7 @@ export default function Page() {
             </div>
             <div className="mt-3 space-y-2.5">
               {s.receipts.length === 0 && <div className="panel px-4 py-8 text-sm text-mute">No decisions yet. Run a turn and the first receipts land here.</div>}
-              {s.receipts.map((r: Any) => {
+              {s.receipts.slice(0, shown).map((r: Any) => {
                 const c = r.risk.costs; const isOpen = open === r.id; const o = OUTCOME[r.outcome] ?? OUTCOME.FAILED;
                 const hs = hindsight(r, s.markets.find((x: Any) => x.pda === r.signal.marketPda)?.pSource);
                 return (
@@ -459,6 +467,15 @@ export default function Page() {
                 );
               })}
             </div>
+            {s.receipts.length > RECEIPTS_PAGE && (
+              <div className="mt-3 flex items-center justify-between gap-3 text-xs text-mute">
+                <span className="num">showing {Math.min(shown, s.receipts.length)} of {s.receipts.length}</span>
+                <div className="flex gap-2">
+                  {shown > RECEIPTS_PAGE && <button onClick={() => { setShown(RECEIPTS_PAGE); document.getElementById("receipts")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="rounded-lg border border-line px-3 py-1.5 hover:text-paper">Show fewer</button>}
+                  {shown < s.receipts.length && <button onClick={() => setShown((n) => n + RECEIPTS_PAGE)} className="rounded-lg border border-line px-3 py-1.5 text-paper hover:border-accent">Show {Math.min(RECEIPTS_PAGE, s.receipts.length - shown)} more</button>}
+                </div>
+              </div>
+            )}
 
             <h2 className="mt-9 font-display text-xl">Desk log</h2>
             <div className="panel mt-3 max-h-72 overflow-auto px-4 py-3 text-xs">
