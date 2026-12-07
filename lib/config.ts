@@ -7,6 +7,13 @@ export const BRAND = {
   descriptor: "The Solana Trading Agent",
   builtBy: "Built by PerkOS",
   tagline: "Copies an outside signal only when the edge still clears the cost of copying, and keeps a receipt for every decision, including every no.",
+  /** The official X account. */
+  x: process.env.NEXT_PUBLIC_AGENT_X || "MiokuriMarket",
+  /**
+   * The canonical site, for link previews. Set NEXT_PUBLIC_SITE_URL=https://miokuri.xyz once that domain serves this
+   * app (until then previews keep using the deployment's own URL).
+   */
+  site: process.env.NEXT_PUBLIC_SITE_URL || "",
 };
 
 /** Settings of the Solana adapters (lib/venues/pmamm.ts, lib/anchors/solana-memo.ts). The core never reads these. */

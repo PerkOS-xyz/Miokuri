@@ -8,10 +8,11 @@ const sans = Instrument_Sans({ variable: "--font-body", subsets: ["latin"] });
 const mono = IBM_Plex_Mono({ variable: "--font-num", weight: ["400", "500"], subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  ...(BRAND.site ? { metadataBase: new URL(BRAND.site), alternates: { canonical: "/" } } : {}),
   title: `${BRAND.name} · ${BRAND.descriptor}`,
   description: BRAND.tagline,
-  openGraph: { title: `${BRAND.name} · ${BRAND.descriptor}`, description: BRAND.tagline, images: [{ url: "/brand/miokuri-avatar-512.webp", width: 512, height: 512 }] },
-  twitter: { card: "summary", images: ["/brand/miokuri-avatar-512.webp"] },
+  openGraph: { title: `${BRAND.name} · ${BRAND.descriptor}`, description: BRAND.tagline, images: [{ url: "/brand/miokuri-avatar-512.webp", width: 512, height: 512 }], ...(BRAND.site ? { url: BRAND.site } : {}) },
+  twitter: { card: "summary", images: ["/brand/miokuri-avatar-512.webp"], site: `@${BRAND.x}`, creator: `@${BRAND.x}` },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

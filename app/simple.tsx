@@ -322,7 +322,7 @@ export default function SimpleDesk(p: Props) {
         </aside>
       </div>
 
-      <footer className="mt-auto pt-10 text-[12px] text-dim">Test money on Solana devnet. Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number.</footer>
+      <footer className="mt-auto pt-10 text-[12px] text-dim">Test money on Solana devnet. Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number. <a className="link" href={`https://x.com/${s.brand?.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">@{s.brand?.x ?? "MiokuriMarket"} on X ↗</a></footer>
     </div>
   );
 }
