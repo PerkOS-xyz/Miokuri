@@ -348,7 +348,7 @@ function StartHere({ s, me, conn, usdc, t, connect, open }: {
     { done: conn, label: "Connect a wallet", hint: "Phantom or any Solana wallet. Nothing moves without your signature.", act: conn ? null : { label: "Connect", go: connect } },
     { done: conn && usdc >= 1, label: "Get free test money", hint: "$25 of devnet test money, plus a little SOL for fees.", act: conn && usdc < 1 ? { label: t.busy === "funds" ? "Sending…" : "Get it", go: t.getFunds } : null },
     { done: holds, label: "Try $1 on a deal", hint: picks[0] ? `${shortQ(picks[0].m.name)}: ${picks[0].side.toUpperCase()} looks cheap.` : "Pick any market and a side. $1 is enough to learn.", act: !holds && picks[0] ? { label: "Set it up", go: () => open(picks[0].i, picks[0].side, 1) } : null },
-    { done: copied, label: "Copy one of Miokuri's buys", hint: "Same bet the agent made, never above the price it paid.", act: !copied && boughtIdx >= 0 ? { label: "Show me", go: () => open(boughtIdx, boughtSide, 1) } : null },
+    { done: copied, label: "Copy one of Miokuri's buys", hint: "Same trade the agent made, never above the price it paid.", act: !copied && boughtIdx >= 0 ? { label: "Show me", go: () => open(boughtIdx, boughtSide, 1) } : null },
   ];
   const doneN = steps.filter((x) => x.done).length;
   if (hidden || doneN === steps.length) return null;

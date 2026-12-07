@@ -141,7 +141,7 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             const worst = Math.min(total, ap.spent.total + ap.balance);
             return (
               <Safety rows={[
-                ["Worst case", `${usd(worst)}: the ${usd(ap.spent.total)} already in bets could end at $0, plus the most it can still spend`],
+                ["Worst case", `${usd(worst)}: the ${usd(ap.spent.total)} already in trades could end at $0, plus the most it can still spend`],
                 ["Can still spend", `${usd(leftToday)} today, ${usd(leftTotal)} in total`],
                 ["Never", "your own wallet, other apps, or withdrawing to anyone but you"],
                 ["Stop it", "Pause here, or Revoke on Solana below: one signature"],

@@ -46,7 +46,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
           <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets</p>
           <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-mute">
-            Miokuri&apos;s five AI agents watch {sourceName} and copy a bet only when it still pays after fees, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits Solana enforces. Every yes and every no is written on Solana, so you can check the record yourself.
+            Miokuri&apos;s five AI agents watch {sourceName} and copy a trade only when it still pays after fees, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits Solana enforces. Every yes and every no is written on Solana, so you can check the record yourself.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
             <button onClick={onTry} className="rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink hover:opacity-90">Start with free test money</button>
@@ -86,8 +86,8 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
 
       {/* Real numbers */}
       <section className="num mt-12 grid grid-cols-2 gap-x-8 gap-y-5 border-y border-line py-6 sm:grid-cols-4" aria-label="Live numbers">
-        <Stat v={<><Counter value={s.totals.refused} /> <span className="text-[13px] text-mute">of {s.totals.receipts}</span></>} k="Bets it said no to" />
-        <Stat v={<Counter value={s.totals.copied} />} k="Bets it made on-chain" />
+        <Stat v={<><Counter value={s.totals.refused} /> <span className="text-[13px] text-mute">of {s.totals.receipts}</span></>} k="Trades it said no to" />
+        <Stat v={<Counter value={s.totals.copied} />} k="Trades it made on-chain" />
         <Stat v={watching} k="Markets it watches" />
         <Stat v={<Counter value={s.totals.receipts + (s.perps?.receipts?.length ?? 0)} />} k="Receipts anyone can check" />
       </section>
@@ -182,7 +182,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
           <ol className="mt-6 space-y-5">
             <Step n="Scout" title="Reads the crowd">The odds on Polymarket, the wallets that trade them, and calls posted on X.</Step>
             <Step n="Strategist" title="Works out the gap">How far the price here is from the crowd&apos;s chance, and what copying would cost.</Step>
-            <Step n="Risk" title="Five checks, no AI">Fresh, worth it after costs, a sensible size, inside the limits, a trusted source. One no stops the bet.</Step>
+            <Step n="Risk" title="Five checks, no AI">Fresh, worth it after costs, a sensible size, inside the limits, a trusted source. One no stops the trade.</Step>
             <Step n="Trader" title="The only one who spends">Buys only after every check passes. For you, it only prepares the move: you sign it.</Step>
             <Step n="Auditor" title="Writes the receipt">Hashes every decision and anchors it on Solana, including every no.</Step>
           </ol>
