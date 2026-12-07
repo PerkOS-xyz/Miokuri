@@ -1,103 +1,57 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Connection, PublicKey } from "@solana/web3.js";
 import type { MarketAccount } from "@pm-amm/sdk";
-import { DynamicContextProvider } from "@dynamic-labs/sdk-react-core";
-import { SolanaWalletConnectors } from "@dynamic-labs/solana";
 import { DEVNET, getBalances } from "@/lib/burner/burner";
 import { fetchMarkets, marketState, minOutput, quoteSwap } from "@/lib/solana/pm-amm-helpers";
-import { useBrowserWallet } from "@/lib/wallets/useBrowserWallet";
-import { useDynamicWallet } from "@/lib/wallets/useDynamicWallet";
-import type { VisitorWallet } from "@/lib/wallets/types";
 import { memberMessage, type MemberPayload } from "@/lib/member";
 import type { MemberStrategy } from "@/lib/types";
+import type { PageWallet } from "./wallet-root";
 
 interface Mk { pda: string; name: string; pSource: number | null }
-export interface Src { id: string; label: string; type: string; url?: string }
+export interface Src { id: string; label: string; type: string; url?: string; signals?: number }
 /** A decision the visitor wants to copy: same market, same side, no worse a price than the agent allowed itself. */
 export interface CopyRequest { receiptId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; headline: string }
+export interface Me {
+  member: { favorites: string[]; strategy: MemberStrategy | null; updatedAt: number };
+  positions: { pda: string; name: string; yes: number; no: number; pAmm: number | null; pSource: number | null; spentHere: number; valueAtAmm: number | null; valueAtSource: number | null }[];
+  copies: { tx: string; ts: number; side: string; usdc: number; receiptId: string; headline: string; agentAvg: number | null; maxAvg: number | null; marketPda: string }[];
+  matches: { id: string; ts: number; headline: string; sourceId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; edgeNet: number; favorite: boolean; priceNow: number | null; open: boolean }[];
+}
 interface Props {
-  /** "panel": the small box next to the agent. "mydesk": the visitor's own dashboard. */
   view: "panel" | "mydesk";
+  wallet: PageWallet | null;
+  me: Me | null;
+  reloadMe: () => void;
   markets: Mk[];
   sources: Src[];
   copy: CopyRequest | null;
   onCopyDone: () => void;
   onTrade: () => void;
-  /** Bumped by the header button: open the wallet picker right away. */
-  connectAsk?: number;
-  /** Called once, the first time a wallet connects in this page. */
-  onConnected?: () => void;
+  /** Connect, then stay here (copy flow) or go to My desk. */
+  connect: (then: "stay" | "me") => void;
+  goMe: () => void;
 }
 
-const STAKE = 5;
+export const DEFAULT_STAKE = 5;
+export const DEFAULT_STRATEGY: MemberStrategy = { stakeUsdc: 5, minEdgeBps: 150, onlyFavorites: false };
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
-const DYNAMIC_ENV = process.env.NEXT_PUBLIC_DYNAMIC_ENV_ID || "";
-const KIND_KEY = "perkos-agent-wallet-kind";
-const sol = (sig: string) => `https://solscan.io/tx/${sig}?cluster=devnet`;
+/** Signing time for a save (called from an event handler, never during render). */
+const nowMs = () => Date.now();
+const solTx = (sig: string) => `https://solscan.io/tx/${sig}?cluster=devnet`;
+const ready = (w: PageWallet | null): w is PageWallet & { publicKey: PublicKey } => !!w && !!w.publicKey && !!w.client && (w.status === "ready" || w.status === "error");
 
-/** The visitor's side of the desk. With a Dynamic environment the visitor connects a wallet; without one, a browser wallet. */
-export default function Visitor(props: Props) {
-  if (!DYNAMIC_ENV) return <BrowserOnly {...props} />;
-  return (
-    <DynamicContextProvider settings={{ environmentId: DYNAMIC_ENV, walletConnectors: [SolanaWalletConnectors], appName: "Miokuri", initialAuthenticationMode: "connect-only" }}>
-      <WithDynamic {...props} />
-    </DynamicContextProvider>
-  );
+export default function VisitorViews(props: Props) {
+  return props.view === "mydesk" ? <MyDesk {...props} /> : <TradeMirrors {...props} />;
 }
 
-function BrowserOnly(props: Props) {
-  const w = useBrowserWallet(true);
-  return <View wallet={w} {...props} />;
-}
-
-function WithDynamic(props: Props) {
-  const dyn = useDynamicWallet();
-  // Which wallet the visitor chose survives tab switches (each tab mounts this again).
-  const [browser, setBrowserState] = useState(() => { try { return localStorage.getItem(KIND_KEY) === "browser"; } catch { return false; } });
-  const setBrowser = (on: boolean) => { try { localStorage.setItem(KIND_KEY, on ? "browser" : "dynamic"); } catch { /* private mode */ } setBrowserState(on); };
-  const local = useBrowserWallet(browser);
-  const { connect, status } = dyn;
-  const handled = useRef(0);
-  useEffect(() => {
-    if (!props.connectAsk || props.connectAsk === handled.current || status !== "idle" || browser) return;
-    handled.current = props.connectAsk;
-    connect?.();
-  }, [props.connectAsk, status, connect, browser]);
-  const { onConnected } = props;
-  const wasIdle = useRef(false);
-  useEffect(() => {
-    if (status === "idle") wasIdle.current = true;
-    else if (status === "ready" && wasIdle.current) { wasIdle.current = false; onConnected?.(); }
-  }, [status, onConnected]);
-
-  if (browser) return <View wallet={local} {...props} switchTo={{ label: "Connect your own wallet instead", go: () => setBrowser(false) }} />;
-  if (dyn.status === "idle" || dyn.status === "loading") {
-    return (
-      <div className={props.view === "mydesk" ? "panel mx-auto max-w-xl px-6 py-8 text-center" : ""}>
-        {props.view === "mydesk" && <h2 className="mb-2 font-display text-2xl">My desk</h2>}
-        {props.view === "mydesk" && <p className="mb-4 text-[13px] text-mute">Connect a wallet to see your positions, the decisions you copied, your favorite sources and your own strategy.</p>}
-        {props.copy && <CopyCard copy={props.copy} stake={STAKE} />}
-        <button disabled={dyn.status === "loading"} onClick={dyn.connect} className="w-full rounded-xl bg-paper px-4 py-2.5 text-sm font-medium text-ink hover:opacity-90 disabled:opacity-60">{dyn.status === "loading" ? "Loading…" : "Connect a Solana wallet"}</button>
-        <p className="mt-2 text-[12px] leading-relaxed text-mute">Phantom, Solflare, Backpack, or sign in with email for a new wallet. Devnet only: test funds, never real ones.</p>
-        <button onClick={() => setBrowser(true)} className="link mt-2 text-xs text-dim">or use a throwaway wallet in this browser</button>
-      </div>
-    );
-  }
-  return <View wallet={dyn} {...props} />;
-}
-
-function View(props: Props & { wallet: VisitorWallet; switchTo?: { label: string; go: () => void } }) {
-  return props.view === "mydesk" ? <MyDesk {...props} /> : <Panel {...props} />;
-}
-
-/** Reading the mirrors, buying, copying and topping up: shared by the panel and My desk. */
-function useTrader(wallet: VisitorWallet, markets: Mk[], onTrade: () => void) {
-  const { client, publicKey, balances, refresh } = wallet;
+/** Reading the mirrors, buying, copying and topping up: shared by both views. */
+function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () => void) {
+  const client = wallet?.client ?? null, publicKey = wallet?.publicKey ?? null, balances = wallet?.balances ?? null;
   const [accts, setAccts] = useState<Record<string, MarketAccount>>({});
   const [busy, setBusy] = useState("");
-  const [msg, setMsg] = useState<{ text: string; url?: string } | null>(null);
+  const [msg, setMsg] = useState<{ text: string; url?: string; copied?: boolean } | null>(null);
   const [gasAsked, setGasAsked] = useState(false);
   const pdas = markets.map((m) => m.pda).join(",");
 
@@ -109,7 +63,7 @@ function useTrader(wallet: VisitorWallet, markets: Mk[], onTrade: () => void) {
       const next: Record<string, MarketAccount> = {};
       rows.forEach((r, i) => { if (r) next[list[i]] = r; });
       setAccts(next);
-    } catch { /* RPC rate limit: try again on the next tick */ }
+    } catch { /* RPC rate limit: next tick */ }
   }, [client, pdas]);
   useEffect(() => { const first = setTimeout(read, 0); const t = setInterval(read, 20_000); return () => { clearTimeout(first); clearInterval(t); }; }, [read]);
 
@@ -119,13 +73,13 @@ function useTrader(wallet: VisitorWallet, markets: Mk[], onTrade: () => void) {
     const t = setTimeout(async () => {
       setGasAsked(true);
       await fetch("/api/gas", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58() }) }).catch(() => undefined);
-      refresh();
+      wallet?.refresh();
     }, 0);
     return () => clearTimeout(t);
-  }, [publicKey, balances, gasAsked, refresh]);
+  }, [publicKey, balances, gasAsked, wallet]);
 
   const buy = async (pda: string, side: "yes" | "no", stake: number, copyOf?: CopyRequest) => {
-    if (busy || !client || !publicKey) return false;
+    if (busy || !client || !publicKey || !wallet) return false;
     setBusy(copyOf ? "copy:" + copyOf.receiptId : pda + side); setMsg(null);
     let ok = false;
     try {
@@ -142,9 +96,9 @@ function useTrader(wallet: VisitorWallet, markets: Mk[], onTrade: () => void) {
         minOut = Math.max(minOut, Math.ceil((stake / copyOf.maxAvgPrice) * 1e6));
       }
       const tx = await client.send.swap(new PublicKey(pda), dir, Math.round(stake * 1e6), minOut);
-      setMsg({ text: `${copyOf ? `Copied ${copyOf.receiptId}: bought` : "Bought"} ${(q.out / 1e6).toFixed(2)} ${side.toUpperCase()} for ${stake} mUSDC.`, url: sol(tx) });
+      setMsg({ text: `${copyOf ? `Copied ${copyOf.receiptId}: bought` : "Bought"} ${(q.out / 1e6).toFixed(2)} ${side.toUpperCase()} for ${stake} mUSDC.`, url: solTx(tx), copied: !!copyOf });
       await fetch("/api/visit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58(), tx, side, usdc: stake, marketPda: pda, copyOf: copyOf?.receiptId }) }).catch(() => undefined);
-      await Promise.all([refresh(), read()]);
+      await Promise.all([wallet.refresh(), read()]);
       onTrade();
       ok = true;
     } catch (e) { setMsg({ text: `${copyOf ? "Copy" : "Trade"} not sent: ${(e as Error).message.split("\n")[0].slice(0, 160)}` }); }
@@ -154,51 +108,58 @@ function useTrader(wallet: VisitorWallet, markets: Mk[], onTrade: () => void) {
 
   /** The faucet first; when it is out (it has a shared daily cap), the desk sends test funds once per wallet. */
   const getFunds = async () => {
-    if (!publicKey) return;
+    if (!publicKey || !wallet) return;
     setBusy("funds"); setMsg(null);
     try {
       await wallet.fund().catch(() => undefined);
       const b = await getBalances(new Connection(DEVNET.rpc, "confirmed"), publicKey);
-      if (b.usdc < STAKE) {
+      if (b.usdc < DEFAULT_STAKE) {
         const res = await fetch("/api/stake", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58() }) });
         const j = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(j.error ?? `desk ${res.status}`);
-        setMsg({ text: `The faucet was out, so the desk sent you ${j.amount} test mUSDC.`, url: sol(j.tx) });
+        setMsg({ text: `The faucet was out, so the desk sent you ${j.amount} test mUSDC.`, url: solTx(j.tx) });
       }
-      await refresh();
+      await wallet.refresh();
     } catch (e) { setMsg({ text: `No test funds right now: ${(e as Error).message.slice(0, 140)}` }); }
     setBusy("");
   };
   const low = (stake: number) => (balances?.usdc ?? 0) < stake || (balances?.sol ?? 0) < 0.003;
-  return { accts, busy, msg, buy, getFunds, low, read };
+  return { accts, busy, msg, buy, getFunds, low };
+}
+type Trader = ReturnType<typeof useTrader>;
+
+function Msg({ t, goMe }: { t: Trader; goMe?: () => void }) {
+  if (!t.msg) return null;
+  return (
+    <p className="mt-3 text-xs text-mute">
+      {t.msg.text} {t.msg.url && <a className="link" href={t.msg.url} target="_blank" rel="noreferrer">View on Solscan</a>}
+      {t.msg.copied && goMe && <> · <button onClick={goMe} className="link text-go">See it in My desk →</button></>}
+    </p>
+  );
 }
 
-function WalletLine({ wallet, t }: { wallet: VisitorWallet; t: ReturnType<typeof useTrader> }) {
-  const { publicKey, balances, status, error } = wallet;
-  if (!publicKey) return null;
+function ConnectBox({ wallet, then, connect, compact }: { wallet: PageWallet | null; then: "stay" | "me"; connect: Props["connect"]; compact?: boolean }) {
+  const loading = !wallet || wallet.status === "loading" || wallet.status === "funding";
   return (
     <div>
-      <p className="num flex flex-wrap items-center gap-x-2 text-xs text-mute">
-        <span className="text-paper">{wallet.label}</span>
-        <a className="link" href={`https://solscan.io/account/${publicKey.toBase58()}?cluster=devnet`} target="_blank" rel="noreferrer">{short(publicKey.toBase58())}</a>
-        <span>{balances ? `${balances.usdc.toFixed(0)} mUSDC · ${balances.sol.toFixed(3)} SOL` : "reading balances…"}</span>
-        {wallet.disconnect && <button onClick={wallet.disconnect} className="link ml-auto text-dim">Disconnect</button>}
-      </p>
-      {status === "error" && error && t.low(STAKE) && <p className="mt-1 text-xs text-wash">Faucet: {error}. The desk can cover you instead.</p>}
-      {t.low(STAKE) && balances && <button disabled={!!t.busy} onClick={t.getFunds} className="mt-2 rounded-lg border border-paper/60 px-3 py-1.5 text-xs hover:bg-paper hover:text-ink">{t.busy === "funds" ? "Getting test funds…" : "Get test funds"}</button>}
+      <button disabled={!wallet} onClick={() => connect(then)} className="w-full rounded-xl bg-paper px-4 py-2.5 text-sm font-medium text-ink hover:opacity-90 disabled:opacity-60">
+        {!wallet ? "Loading…" : wallet.status === "funding" ? "Getting test funds…" : loading ? "Opening the wallet…" : wallet.canConnectOwn ? "Connect a Solana wallet" : "Create a devnet wallet"}
+      </button>
+      {!compact && <p className="mt-2 text-[12px] leading-relaxed text-mute">{wallet?.canConnectOwn ? "Phantom, Solflare, Backpack, or email. " : ""}Devnet only: test funds, never real ones. You sign every trade.</p>}
+      {wallet?.canConnectOwn && <button onClick={() => wallet.useBrowser()} className="link mt-1.5 text-xs text-dim">or use a throwaway wallet in this browser</button>}
     </div>
   );
 }
 
-function CopyCard({ copy, stake, onCopy, busy, cancel }: { copy: CopyRequest; stake: number; onCopy?: () => void; busy?: boolean; cancel?: () => void }) {
+function CopyCard({ copy, stake, onCopy, busy, cancel, needFunds }: { copy: CopyRequest; stake: number; onCopy?: () => void; busy?: boolean; cancel?: () => void; needFunds?: boolean }) {
   return (
     <div className="mb-3 rounded-xl border border-go/40 bg-go/5 px-3 py-3 text-left">
       <p className="text-[11px] uppercase tracking-[0.14em] text-go">Copy decision {copy.receiptId}</p>
       <p className="mt-1 text-[13px] leading-snug text-paper">{copy.headline}</p>
-      <p className="mt-1 text-xs text-mute">Same market and side, {stake} mUSDC, at no worse than {(copy.maxAvgPrice * 100).toFixed(1)}c a share: the limit the agent gave itself. If the price has moved past it, nothing is sent.</p>
+      <p className="mt-1 text-xs text-mute">Same market and side, {stake} mUSDC, no worse than {(copy.maxAvgPrice * 100).toFixed(1)}c a share (the agent&apos;s own limit). If the price moved past it, nothing is sent.</p>
       {onCopy && (
         <div className="mt-2.5 flex gap-2">
-          <button disabled={busy} onClick={onCopy} className="num rounded-lg bg-go px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-60">{busy ? "Signing…" : `Copy with ${stake} mUSDC`}</button>
+          <button disabled={busy || needFunds} onClick={onCopy} className="num rounded-lg bg-go px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-60">{busy ? "Signing…" : needFunds ? `Needs ${stake} mUSDC` : `Copy with ${stake} mUSDC`}</button>
           {cancel && <button onClick={cancel} className="rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper">Not now</button>}
         </div>
       )}
@@ -206,27 +167,24 @@ function CopyCard({ copy, stake, onCopy, busy, cancel }: { copy: CopyRequest; st
   );
 }
 
-/** The small box next to the agent: trade the mirrors yourself, or copy one decision. */
-function Panel({ wallet, markets, copy, onCopyDone, onTrade, switchTo }: Props & { wallet: VisitorWallet; switchTo?: { label: string; go: () => void } }) {
+/** Public page: trade the mirrors yourself, or finish copying one decision. Your wallet itself lives in the header. */
+function TradeMirrors({ wallet, me, markets, copy, onCopyDone, onTrade, connect, goMe }: Props) {
   const t = useTrader(wallet, markets, onTrade);
-  const { client, publicKey, status, error } = wallet;
-  if (status === "loading" || status === "funding") return <p className="text-sm text-mute">{status === "loading" ? "Opening the wallet…" : "Asking the devnet faucet for test funds…"}</p>;
-  if (!publicKey || !client) return <p className="text-sm text-mute">{error ?? "Wallet unavailable."}</p>;
+  const stake = me?.member.strategy?.stakeUsdc ?? DEFAULT_STAKE;
+  if (!ready(wallet)) return (<div>{copy && <CopyCard copy={copy} stake={stake} />}<ConnectBox wallet={wallet} then="stay" connect={connect} /></div>);
   return (
     <div>
-      <WalletLine wallet={wallet} t={t} />
-      <div className="mt-3">
-        {copy && <CopyCard copy={copy} stake={STAKE} busy={t.busy === "copy:" + copy.receiptId}
-          onCopy={t.low(STAKE) ? undefined : async () => { if (await t.buy(copy.marketPda, copy.side, STAKE, copy)) onCopyDone(); }} cancel={onCopyDone} />}
-      </div>
+      {t.low(stake) && <FundsCallout t={t} stake={stake} />}
+      {copy && <CopyCard copy={copy} stake={stake} busy={t.busy === "copy:" + copy.receiptId} needFunds={t.low(stake)}
+        onCopy={async () => { if (await t.buy(copy.marketPda, copy.side, stake, copy)) onCopyDone(); }} cancel={onCopyDone} />}
       <div className="space-y-3">
         {markets.map((m) => {
           const a = t.accts[m.pda];
           if (!a || m.pSource == null) return <p key={m.pda} className="text-xs text-dim">Reading “{m.name.slice(0, 40)}…”</p>;
           const st = marketState(a);
           const row = (side: "yes" | "no") => {
-            const q = quoteSwap(a, side === "yes" ? "usdcToYes" : "usdcToNo", STAKE * 1e6);
-            const avg = STAKE / (q.out / 1e6);
+            const q = quoteSwap(a, side === "yes" ? "usdcToYes" : "usdcToNo", stake * 1e6);
+            const avg = stake / (q.out / 1e6);
             const fair = side === "yes" ? m.pSource! : 1 - m.pSource!;
             return { side, avg, edge: fair - avg };
           };
@@ -242,9 +200,9 @@ function Panel({ wallet, markets, copy, onCopyDone, onTrade, switchTo }: Props &
               </p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {rows.map((r) => (
-                  <button key={r.side} disabled={!!t.busy || t.low(STAKE)} onClick={() => t.buy(m.pda, r.side, STAKE)}
+                  <button key={r.side} disabled={!!t.busy || t.low(stake)} onClick={() => t.buy(m.pda, r.side, stake)}
                     className="num rounded-lg border border-line px-3 py-1.5 text-xs hover:border-paper/60">
-                    {t.busy === m.pda + r.side ? "Signing…" : `Buy ${r.side.toUpperCase()} · ${STAKE} mUSDC @ ${(r.avg * 100).toFixed(1)}c`}
+                    {t.busy === m.pda + r.side ? "Signing…" : `Buy ${r.side.toUpperCase()} · ${stake} mUSDC @ ${(r.avg * 100).toFixed(1)}c`}
                   </button>
                 ))}
               </div>
@@ -252,184 +210,222 @@ function Panel({ wallet, markets, copy, onCopyDone, onTrade, switchTo }: Props &
           );
         })}
       </div>
-      {t.msg && <p className="mt-3 text-xs text-mute">{t.msg.text} {t.msg.url && <a className="link" href={t.msg.url} target="_blank" rel="noreferrer">View on Solscan</a>}</p>}
-      <p className="mt-3 text-[11px] leading-relaxed text-dim">
-        {wallet.kind === "browser" ? "The key lives in this browser only (localStorage). " : "Your wallet signs every trade; the desk never holds your key. "}
-        Devnet play money: never send real funds.
-      </p>
-      {switchTo && <button onClick={switchTo.go} className="link mt-1 text-xs text-dim">{switchTo.label}</button>}
+      <Msg t={t} goMe={goMe} />
     </div>
   );
 }
 
-interface Me {
-  member: { favorites: string[]; strategy: MemberStrategy | null; updatedAt: number };
-  positions: { pda: string; name: string; yes: number; no: number; pAmm: number | null; pSource: number | null; spentHere: number; valueAtAmm: number | null; valueAtSource: number | null }[];
-  copies: { tx: string; ts: number; side: string; usdc: number; receiptId: string; headline: string; agentAvg: number | null; maxAvg: number | null }[];
-  matches: { id: string; ts: number; headline: string; sourceId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; edgeNet: number; favorite: boolean; priceNow: number | null; open: boolean }[];
+function FundsCallout({ t, stake }: { t: Trader; stake: number }) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-hold/50 bg-hold/5 px-3 py-2.5">
+      <p className="text-[12.5px] text-paper">You need {stake} mUSDC to copy. Devnet test funds are free.</p>
+      <button disabled={!!t.busy} onClick={t.getFunds} className="ml-auto rounded-lg bg-paper px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-60">{t.busy === "funds" ? "Getting test funds…" : "Get free test funds"}</button>
+    </div>
+  );
 }
-const DEFAULT_STRATEGY: MemberStrategy = { stakeUsdc: 5, minEdgeBps: 150, onlyFavorites: false };
 
-/** The visitor's own dashboard: what it holds, what it copied, who it follows, and its own rails. */
-function MyDesk({ wallet, markets, sources, onTrade, switchTo }: Props & { wallet: VisitorWallet; switchTo?: { label: string; go: () => void } }) {
-  const addr = wallet.publicKey?.toBase58() ?? "";
-  const [me, setMe] = useState<Me | null>(null);
+/** The visitor's own dashboard: who you are, what is ready to copy, what you hold, your rules, who you follow. */
+function MyDesk({ wallet, me, reloadMe, markets, sources, onTrade, connect }: Props) {
+  const t = useTrader(wallet, markets, () => { onTrade(); reloadMe(); });
   const [favs, setFavs] = useState<Set<string> | null>(null);
   const [strategy, setStrategy] = useState<MemberStrategy | null>(null);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState("");
-  const load = useCallback(async () => {
-    if (!addr) return;
-    try { const r = await fetch(`/api/me?wallet=${addr}`, { cache: "no-store" }); if (r.ok) setMe(await r.json()); } catch { /* next tick */ }
-  }, [addr]);
-  const t = useTrader(wallet, markets, () => { onTrade(); load(); });
-  useEffect(() => { const first = setTimeout(load, 0); const iv = setInterval(load, 20_000); return () => { clearTimeout(first); clearInterval(iv); }; }, [load]);
+  const [showMissed, setShowMissed] = useState(false);
+  const [allFavs, setAllFavs] = useState(false);
+  const [editRules, setEditRules] = useState(false);
 
-  const savedFavs = useMemo(() => new Set(me?.member.favorites ?? []), [me]);
+  if (!ready(wallet)) {
+    return (
+      <section className="mx-auto mt-6 max-w-md rounded-2xl border border-go/30 bg-ink-2/80 px-6 py-8 text-center">
+        <p className="label text-go">Your desk</p>
+        <h2 className="mt-2 font-display text-2xl">Copy Miokuri’s decisions, on your own rules</h2>
+        <p className="mb-5 mt-2 text-[13px] text-mute">Connect a wallet to see what is ready to copy, what you hold, and the sources you follow. Nothing moves without your signature.</p>
+        <ConnectBox wallet={wallet} then="me" connect={connect} />
+      </section>
+    );
+  }
+
+  const addr = wallet.publicKey.toBase58();
+  const saved = me?.member.strategy ?? null;
+  const rules = strategy ?? saved ?? DEFAULT_STRATEGY;
+  const savedFavs = new Set(me?.member.favorites ?? []);
   const draftFavs = favs ?? savedFavs;
-  const draftStrategy = strategy ?? me?.member.strategy ?? DEFAULT_STRATEGY;
   const dirty = favs != null || strategy != null;
-  const stake = me?.member.strategy?.stakeUsdc ?? STAKE;
+  const stake = saved?.stakeUsdc ?? DEFAULT_STAKE;
   const mkName = (pda: string) => markets.find((m) => m.pda === pda)?.name ?? "";
   const srcLabel = (id: string) => sources.find((s) => s.id === id)?.label.trim() ?? id;
-
-  if (wallet.status === "loading" || wallet.status === "funding") return <p className="panel px-5 py-6 text-sm text-mute">{wallet.status === "loading" ? "Opening the wallet…" : "Asking the devnet faucet for test funds…"}</p>;
-  if (!wallet.publicKey || !wallet.client) return <p className="panel px-5 py-6 text-sm text-mute">{wallet.error ?? "Wallet unavailable."}</p>;
+  const open = me?.matches.filter((x) => x.open) ?? [];
+  const missed = me?.matches.filter((x) => !x.open) ?? [];
+  const held = me?.positions.filter((p) => p.yes + p.no > 0) ?? [];
+  const spent = me?.positions.reduce((a, p) => a + p.spentHere, 0) ?? 0;
+  const worth = me?.positions.reduce((a, p) => a + (p.valueAtSource ?? p.valueAtAmm ?? 0), 0) ?? 0;
+  const pnl = worth - spent;
+  const funded = (wallet.balances?.usdc ?? 0) >= stake;
+  const steps = [
+    { done: funded, label: "Test funds", hint: funded ? "ready" : "free devnet mUSDC" },
+    { done: !!saved, label: "Your rules", hint: saved ? "saved" : "stake and minimum edge" },
+    { done: (me?.copies.length ?? 0) > 0, label: "First copy", hint: (me?.copies.length ?? 0) > 0 ? "done" : "pick one below" },
+  ];
 
   const toggle = (id: string) => { const n = new Set(draftFavs); if (n.has(id)) n.delete(id); else n.add(id); setFavs(n); };
   const save = async () => {
     setSaving(true); setNote("");
     try {
-      const payload: MemberPayload = { favorites: [...draftFavs].sort(), strategy: draftStrategy };
-      const ts = Date.now();
+      const payload: MemberPayload = { favorites: [...draftFavs].sort(), strategy: rules };
+      const ts = nowMs();
       const signature = await wallet.signMessage(memberMessage(addr, ts, payload));
       const r = await fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: addr, ts, payload, signature }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? `desk ${r.status}`);
-      setFavs(null); setStrategy(null); setNote("Saved. Signed by your wallet, so only you can change it.");
-      await load();
+      setFavs(null); setStrategy(null); setEditRules(false); setNote("Saved with your wallet’s signature.");
+      reloadMe();
     } catch (e) { setNote(`Not saved: ${(e as Error).message.slice(0, 140)}`); }
     setSaving(false);
   };
-  const totalSpent = me?.positions.reduce((a, p) => a + p.spentHere, 0) ?? 0;
-  const totalValue = me?.positions.reduce((a, p) => a + (p.valueAtSource ?? p.valueAtAmm ?? 0), 0) ?? 0;
+  const favList = [...sources].sort((a, b) => Number(draftFavs.has(b.id)) - Number(draftFavs.has(a.id)) || (b.signals ?? 0) - (a.signals ?? 0));
+  const shownFavs = allFavs ? favList : favList.slice(0, 6);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-      <div className="min-w-0 space-y-5">
-        <section className="panel px-4 py-4 sm:px-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-xl">My desk</h2>
-            <span className="label">devnet · test funds</span>
+    <div className="space-y-5">
+      {/* Identity: this page is about you */}
+      <section className="rounded-2xl border border-go/30 border-l-4 border-l-go bg-ink-2/80 px-5 py-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="label text-go">Your desk</p>
+            <h1 className="mt-1 font-display text-[26px] leading-none">{wallet.label} <span className="num text-mute">{short(addr)}</span></h1>
+            <p className="mt-2 text-[12.5px] text-mute">Copying Miokuri’s decisions on your own rules · you sign every trade · <a className="link" href={`https://solscan.io/account/${addr}?cluster=devnet`} target="_blank" rel="noreferrer">wallet on Solscan</a></p>
           </div>
-          <div className="mt-2"><WalletLine wallet={wallet} t={t} /></div>
-          <div className="num mt-4 grid grid-cols-3 gap-3 text-xs">
-            <div><div className="label">Positions</div><span className="text-lg text-paper">{me?.positions.filter((p) => p.yes + p.no > 0).length ?? "…"}</span></div>
-            <div><div className="label">Spent here</div><span className="text-lg text-paper">{totalSpent.toFixed(2)}</span> <span className="text-dim">mUSDC</span></div>
-            <div><div className="label">Worth now</div><span className={`text-lg ${totalValue >= totalSpent ? "text-go" : "text-wash"}`}>{totalValue.toFixed(2)}</span> <span className="text-dim">mUSDC</span></div>
-          </div>
-        </section>
+          <button onClick={wallet.disconnect} className="rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper">Disconnect</button>
+        </div>
+        <div className="num mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
+          <div><div className="label">Balance</div><span className="text-lg text-paper">{wallet.balances ? wallet.balances.usdc.toFixed(2) : "…"}</span> <span className="text-dim">mUSDC</span></div>
+          <div><div className="label">Open positions</div><span className="text-lg text-paper">{me ? held.length : "…"}</span></div>
+          <div><div className="label">Spent</div><span className="text-lg text-paper">{spent.toFixed(2)}</span></div>
+          <div><div className="label">Worth now</div><span className="text-lg text-paper">{worth.toFixed(2)}</span></div>
+          <div><div className="label">P&amp;L</div><span className={`text-lg ${pnl >= 0 ? "text-go" : "text-wash"}`}>{pnl >= 0 ? "+" : ""}{pnl.toFixed(2)}</span></div>
+        </div>
+      </section>
 
-        <section className="panel px-4 py-4 sm:px-5">
-          <h3 className="font-display text-lg">Fits your strategy</h3>
-          <p className="mt-1 text-[12.5px] text-mute">{me?.member.strategy ? <>The agent’s decisions from the last two days that clear your own rails{me.member.strategy.onlyFavorites ? ", from your favorites only" : ""}.</> : "The agent’s recent decisions. Save a strategy to filter them to your own rails."} Copying keeps the agent’s price limit.</p>
-          <div className="mt-3 space-y-2.5">
-            {!me && <p className="text-xs text-dim">Reading…</p>}
-            {me && me.matches.length === 0 && <p className="text-xs text-dim">Nothing fits right now. The desk decides every few minutes; matches show up here.</p>}
-            {me?.matches.map((x) => {
-              const req: CopyRequest = { receiptId: x.id, marketPda: x.marketPda, side: x.side, maxAvgPrice: x.maxAvgPrice, headline: x.headline };
-              return (
-                <div key={x.id} className="rounded-xl border border-line px-3 py-2.5">
-                  <div className="flex items-center gap-2 text-[11px] text-dim">
-                    <span className="num">{x.id}</span>{x.favorite && <span className="text-hold">★ favorite</span>}
-                    <span className="truncate">{srcLabel(x.sourceId)}</span>
-                    <span className="num ml-auto shrink-0 text-go">edge {(x.edgeNet * 100).toFixed(1)} pts</span>
-                  </div>
-                  <p className="mt-1 text-[13px] leading-snug text-paper">{x.headline}</p>
-                  <p className="text-[11.5px] text-mute">{mkName(x.marketPda)}</p>
-                  {x.open ? (
+      {/* First run: three steps, gone once all are done */}
+      {steps.some((s) => !s.done) && (
+        <section className="grid gap-2 sm:grid-cols-3">
+          {steps.map((s, i) => (
+            <div key={s.label} className={`rounded-xl border px-4 py-3 ${s.done ? "border-go/40 bg-go/5" : "border-line bg-ink-2/60"}`}>
+              <p className="text-[13px] text-paper"><span className={`num mr-2 ${s.done ? "text-go" : "text-dim"}`}>{s.done ? "✓" : `0${i + 1}`}</span>{s.label}</p>
+              <p className="mt-0.5 text-[11.5px] text-mute">{s.hint}</p>
+              {i === 0 && !s.done && <button disabled={!!t.busy} onClick={t.getFunds} className="mt-2 rounded-lg bg-paper px-3 py-1 text-xs font-medium text-ink disabled:opacity-60">{t.busy === "funds" ? "Getting…" : "Get free test funds"}</button>}
+              {i === 1 && !s.done && <button onClick={() => setEditRules(true)} className="mt-2 rounded-lg border border-line px-3 py-1 text-xs text-mute hover:text-paper">Set your rules</button>}
+            </div>
+          ))}
+        </section>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+        <div className="min-w-0 space-y-5">
+          <section className="panel px-4 py-4 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-xl">Ready to copy</h2>
+              <button onClick={() => setEditRules(true)} className="num rounded-full border border-line px-2.5 py-0.5 text-[11px] text-mute hover:text-paper">
+                {stake} mUSDC · ≥ {((saved?.minEdgeBps ?? DEFAULT_STRATEGY.minEdgeBps) / 100).toFixed(1)} pts · {saved?.onlyFavorites ? "favorites" : "all sources"} · edit
+              </button>
+            </div>
+            {!saved && <p className="mt-1 text-[12px] text-mute">Showing the agent’s recent decisions with default rules. <button className="link" onClick={() => setEditRules(true)}>Set your rules →</button></p>}
+            <div className="mt-3 space-y-2.5">
+              {!me && <p className="text-xs text-dim">Reading…</p>}
+              {me && open.length === 0 && <p className="text-[12.5px] text-mute">Nothing clears your rules right now. The desk decides every few minutes; new matches land here.</p>}
+              {open.slice(0, 5).map((x) => {
+                const req: CopyRequest = { receiptId: x.id, marketPda: x.marketPda, side: x.side, maxAvgPrice: x.maxAvgPrice, headline: x.headline };
+                return (
+                  <div key={x.id} className="rounded-xl border border-line px-3 py-3">
+                    <div className="flex items-center gap-2 text-[11px] text-dim">
+                      <button onClick={() => toggle(x.sourceId)} className={draftFavs.has(x.sourceId) ? "text-hold" : "hover:text-hold"} title="Favorite source">{draftFavs.has(x.sourceId) ? "★" : "☆"}</button>
+                      <span className="truncate">{srcLabel(x.sourceId)}</span>
+                      <span className="num ml-auto shrink-0">{x.id}</span>
+                    </div>
+                    <p className="mt-1 text-[13.5px] leading-snug text-paper">{x.side.toUpperCase()} on {mkName(x.marketPda)}</p>
+                    <p className="num mt-0.5 text-[11.5px] text-mute">edge <span className="text-go">{(x.edgeNet * 100).toFixed(1)} pts</span> vs your {((saved?.minEdgeBps ?? DEFAULT_STRATEGY.minEdgeBps) / 100).toFixed(1)} · price now {x.priceNow == null ? "?" : `${(x.priceNow * 100).toFixed(1)}c`} · limit {(x.maxAvgPrice * 100).toFixed(1)}c</p>
                     <button disabled={!!t.busy || t.low(stake)} onClick={() => t.buy(x.marketPda, x.side, stake, req)}
                       className="num mt-2 rounded-lg bg-go px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50">
-                      {t.busy === "copy:" + x.id ? "Signing…" : `Copy ${x.side.toUpperCase()} · ${stake} mUSDC, ≤ ${(x.maxAvgPrice * 100).toFixed(1)}c`}
+                      {t.busy === "copy:" + x.id ? "Signing…" : t.low(stake) ? `Needs ${stake} mUSDC` : `Copy ${x.side.toUpperCase()} · ${stake} mUSDC`}
                     </button>
-                  ) : <p className="num mt-1.5 text-[11.5px] text-dim">Missed: {x.side.toUpperCase()} is {x.priceNow == null ? "unknown" : `${(x.priceNow * 100).toFixed(1)}c`} now, past the agent’s {(x.maxAvgPrice * 100).toFixed(1)}c limit.</p>}
-                </div>
-              );
-            })}
-          </div>
-          {t.msg && <p className="mt-3 text-xs text-mute">{t.msg.text} {t.msg.url && <a className="link" href={t.msg.url} target="_blank" rel="noreferrer">View on Solscan</a>}</p>}
-        </section>
+                  </div>
+                );
+              })}
+              {missed.length > 0 && (
+                <button onClick={() => setShowMissed(!showMissed)} className="link text-xs text-dim">{showMissed ? "Hide missed" : `Show ${missed.length} missed (price moved past the limit)`}</button>
+              )}
+              {showMissed && missed.map((x) => (
+                <p key={x.id} className="num text-[11.5px] text-dim">{x.id} · {x.side.toUpperCase()} on {mkName(x.marketPda).slice(0, 40)} · now {x.priceNow == null ? "?" : `${(x.priceNow * 100).toFixed(1)}c`}, limit {(x.maxAvgPrice * 100).toFixed(1)}c</p>
+              ))}
+            </div>
+            <Msg t={t} />
+          </section>
 
-        <section className="panel px-4 py-4 sm:px-5">
-          <h3 className="font-display text-lg">Positions</h3>
-          <p className="mt-1 text-[12.5px] text-mute">Read from the chain for this wallet. Worth is marked at the outside price the mirror follows, unrealised.</p>
-          <div className="mt-3 space-y-2">
-            {me && me.positions.length === 0 && <p className="text-xs text-dim">No positions yet. Copy a decision or buy a side to start.</p>}
-            {me?.positions.map((p) => (
-              <div key={p.pda} className="rounded-xl border border-line px-3 py-2.5 text-xs">
-                <p className="text-[13px] text-paper">{p.name}</p>
-                <div className="num mt-1.5 grid grid-cols-4 gap-2">
-                  <div><div className="label">YES</div>{p.yes.toFixed(2)}</div>
-                  <div><div className="label">NO</div>{p.no.toFixed(2)}</div>
-                  <div><div className="label">Spent here</div>{p.spentHere.toFixed(2)}</div>
-                  <div><div className="label">Worth now</div><span className={(p.valueAtSource ?? 0) >= p.spentHere ? "text-go" : "text-wash"}>{(p.valueAtSource ?? p.valueAtAmm ?? 0).toFixed(2)}</span></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="panel px-4 py-4 sm:px-5">
-          <h3 className="font-display text-lg">Decisions I copied</h3>
-          <div className="mt-2 space-y-2">
-            {me && me.copies.length === 0 && <p className="text-xs text-dim">None yet. “Copy this decision” on any copied receipt, or from the list above.</p>}
-            {me?.copies.map((c) => (
-              <div key={c.tx} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line pt-2 text-xs first:border-0 first:pt-0">
-                <span className="num text-paper">{c.receiptId}</span>
-                <span className="text-mute">{c.side.toUpperCase()} · {c.usdc.toFixed(2)} mUSDC</span>
-                {c.agentAvg != null && <span className="num text-dim">agent paid {(c.agentAvg * 100).toFixed(1)}c · limit {(c.maxAvg! * 100).toFixed(1)}c</span>}
-                <a className="link ml-auto text-dim" href={sol(c.tx)} target="_blank" rel="noreferrer">tx</a>
-                <p className="w-full text-[12px] text-mute">{c.headline}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <div className="min-w-0 space-y-5">
-        <section className="panel px-4 py-4 sm:px-5">
-          <h3 className="font-display text-lg">My strategy</h3>
-          <p className="mt-1 text-[12.5px] text-mute">Your own rails. The desk shows you only decisions that clear them; you still sign each copy. Saved with a signature from your wallet: it cannot move funds.</p>
-          <div className="mt-3 space-y-3 text-sm">
-            <label className="block"><span className="label">Stake per copy (mUSDC)</span>
-              <input type="number" min={1} max={25} step={1} value={draftStrategy.stakeUsdc} onChange={(e) => setStrategy({ ...draftStrategy, stakeUsdc: Number(e.target.value) })} className="num mt-1 w-full rounded-lg border border-line bg-ink-3 px-3 py-2" />
-            </label>
-            <label className="block"><span className="label">Minimum net edge (pts)</span>
-              <input type="number" min={1} max={15} step={0.1} value={draftStrategy.minEdgeBps / 100} onChange={(e) => setStrategy({ ...draftStrategy, minEdgeBps: Math.round(Number(e.target.value) * 100) })} className="num mt-1 w-full rounded-lg border border-line bg-ink-3 px-3 py-2" />
-            </label>
-            <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={draftStrategy.onlyFavorites} onChange={(e) => setStrategy({ ...draftStrategy, onlyFavorites: e.target.checked })} /> Only decisions from my favorite sources</label>
-          </div>
-        </section>
-
-        <section className="panel px-4 py-4 sm:px-5">
-          <h3 className="font-display text-lg">Favorite sources</h3>
-          <p className="mt-1 text-[12.5px] text-mute">Star the markets, wallets and X accounts you trust. Their decisions show first, and “only favorites” filters to them.</p>
-          <div className="mt-3 space-y-1.5">
-            {sources.map((s) => (
-              <button key={s.id} onClick={() => toggle(s.id)} className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] ${draftFavs.has(s.id) ? "border-hold/60 text-paper" : "border-line text-mute hover:text-paper"}`}>
-                <span className={draftFavs.has(s.id) ? "text-hold" : "text-dim"}>{draftFavs.has(s.id) ? "★" : "☆"}</span>
-                <span className="truncate">{s.label.trim()}</span>
-                <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wider text-dim">{s.type.replace("_", " ")}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <div className="sticky bottom-4">
-          <button disabled={!dirty || saving} onClick={save} className="w-full rounded-xl bg-paper px-4 py-2.5 text-sm font-medium text-ink shadow-lg disabled:opacity-40">{saving ? "Waiting for your wallet…" : dirty ? "Save my desk (sign with wallet)" : "Saved"}</button>
-          {note && <p className="mt-2 text-xs text-mute">{note}</p>}
+          <section className="panel px-4 py-4 sm:px-5">
+            <h2 className="font-display text-xl">Positions</h2>
+            <div className="mt-3 space-y-2.5">
+              {me && me.positions.length === 0 && <p className="text-[12.5px] text-mute">Nothing held yet. Your first copy lands here, with its on-chain transaction.</p>}
+              {me?.positions.map((p) => {
+                const val = p.valueAtSource ?? p.valueAtAmm ?? 0;
+                const from = me.copies.filter((c) => c.marketPda === p.pda);
+                return (
+                  <div key={p.pda} className="rounded-xl border border-line px-3 py-3 text-xs">
+                    <p className="text-[13.5px] text-paper">{p.name}</p>
+                    <div className="num mt-2 grid grid-cols-4 gap-2">
+                      <div><div className="label">YES</div>{p.yes.toFixed(2)}</div>
+                      <div><div className="label">NO</div>{p.no.toFixed(2)}</div>
+                      <div><div className="label">Spent</div>{p.spentHere.toFixed(2)}</div>
+                      <div><div className="label">Worth</div><span className={val >= p.spentHere ? "text-go" : "text-wash"}>{val.toFixed(2)}</span></div>
+                    </div>
+                    {from.map((c) => (
+                      <p key={c.tx} className="num mt-1.5 text-[11.5px] text-dim">from {c.receiptId} · {c.side.toUpperCase()} {c.usdc.toFixed(2)} mUSDC{c.agentAvg != null ? ` · agent paid ${(c.agentAvg * 100).toFixed(1)}c` : ""} · <a className="link" href={solTx(c.tx)} target="_blank" rel="noreferrer">tx ↗</a></p>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         </div>
-        {switchTo && <button onClick={switchTo.go} className="link text-xs text-dim">{switchTo.label}</button>}
+
+        <div className="min-w-0 space-y-5">
+          <section className={`panel px-4 py-4 sm:px-5 ${editRules || !saved ? "ring-1 ring-go/40" : ""}`}>
+            <h2 className="font-display text-xl">Your rules</h2>
+            <p className="mt-1 text-[12px] text-mute">Only decisions that clear these show up to copy. You still sign each one.</p>
+            <div className="mt-3 space-y-3 text-sm">
+              <label className="block"><span className="label">Stake per copy (mUSDC)</span>
+                <input type="number" min={1} max={25} step={1} value={rules.stakeUsdc} onChange={(e) => setStrategy({ ...rules, stakeUsdc: Number(e.target.value) })} className="num mt-1 w-full rounded-lg border border-line bg-ink-3 px-3 py-2" />
+              </label>
+              <label className="block"><span className="label">Minimum net edge (pts)</span>
+                <input type="number" min={1} max={15} step={0.1} value={rules.minEdgeBps / 100} onChange={(e) => setStrategy({ ...rules, minEdgeBps: Math.round(Number(e.target.value) * 100) })} className="num mt-1 w-full rounded-lg border border-line bg-ink-3 px-3 py-2" />
+              </label>
+              <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={rules.onlyFavorites} onChange={(e) => setStrategy({ ...rules, onlyFavorites: e.target.checked })} /> Only my favorite sources</label>
+            </div>
+            {(dirty || !saved) && (
+              <div className="mt-4 rounded-xl border border-go/40 bg-go/5 px-3 py-2.5">
+                <p className="text-[11.5px] text-mute">{dirty ? "Unsaved changes." : "Not saved yet: defaults in use."} Saving asks your wallet to sign a message. It cannot move funds.</p>
+                <button disabled={saving} onClick={save} className="mt-2 w-full rounded-lg bg-go px-3 py-2 text-sm font-medium text-ink disabled:opacity-60">{saving ? "Waiting for your wallet…" : "Save rules (sign message)"}</button>
+              </div>
+            )}
+            {note && <p className="mt-2 text-xs text-mute">{note}</p>}
+          </section>
+
+          <section className="panel px-4 py-4 sm:px-5">
+            <h2 className="font-display text-xl">Favorite sources</h2>
+            <p className="mt-1 text-[12px] text-mute">Star who you trust. Starred sources rank first{rules.onlyFavorites ? " and are the only ones shown" : ""}.</p>
+            <div className="mt-3 space-y-1.5">
+              {shownFavs.map((s) => (
+                <button key={s.id} onClick={() => toggle(s.id)} className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] ${draftFavs.has(s.id) ? "border-hold/60 text-paper" : "border-line text-mute hover:text-paper"}`}>
+                  <span className={draftFavs.has(s.id) ? "text-hold" : "text-dim"}>{draftFavs.has(s.id) ? "★" : "☆"}</span>
+                  <span className="truncate">{s.label.trim()}</span>
+                  <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wider text-dim">{s.type.replace("_", " ")}</span>
+                </button>
+              ))}
+              {favList.length > 6 && <button onClick={() => setAllFavs(!allFavs)} className="link text-xs text-dim">{allFavs ? "Show fewer" : `Show all ${favList.length}`}</button>}
+            </div>
+            {favs != null && <p className="mt-2 text-[11.5px] text-hold">Favorites changed: save them with your rules above.</p>}
+          </section>
+        </div>
       </div>
     </div>
   );

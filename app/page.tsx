@@ -6,10 +6,12 @@ import { type Any, Counter, OUTCOME, Tape, ago, kindOf, pct, pts, short } from "
 import { type History, LiveChart, type Tick } from "./ui/LiveChart";
 import { Pass } from "./ui/Pass";
 import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
-import type { CopyRequest } from "./visitor";
+import type { CopyRequest, Me } from "./visitor";
+import type { PageWallet } from "./wallet-root";
 
-const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => <p className="text-sm text-mute">Loading the wallet…</p> });
-const WALLET_CONNECT = Boolean(process.env.NEXT_PUBLIC_DYNAMIC_ENV_ID);
+const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => <p className="text-sm text-mute">Loading…</p> });
+// One wallet connection for the whole page, loaded in the browser only.
+const WalletRoot = dynamic(() => import("./wallet-root"), { ssr: false });
 
 const AUTO_MIN = process.env.NEXT_PUBLIC_AUTO_TURN_MIN || "";
 const RECEIPTS_PAGE = 8;
@@ -39,12 +41,14 @@ export default function Page() {
   const [shown, setShown] = useState(RECEIPTS_PAGE);
   const [allSources, setAllSources] = useState(false);
   const [copyReq, setCopyReq] = useState<CopyRequest | null>(null);
-  const [connectAsk, setConnectAsk] = useState(0);
-  const [tab, setTab] = useState<"desk" | "me">("desk");
+  const [wallet, setWallet] = useState<PageWallet | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  // Which page: the agent's public desk, or the visitor's own (?view=me). The URL keeps it across refresh and back.
+  const [view, setViewState] = useState<"desk" | "me">("desk");
+  const afterConnect = useRef<"stay" | "me" | null>(null);
   const visitorRef = useRef<HTMLElement>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [call, setCall] = useState({ url: "", text: "", marketPda: "" });
-  const [visitor, setVisitor] = useState(false);
   const [owner, setOwner] = useState(false);
   const [ownerBox, setOwnerBox] = useState(false);
   const [ownerMsg, setOwnerMsg] = useState("");
@@ -90,17 +94,39 @@ export default function Page() {
     setPlay({ id, live: false, key: playKey.current });
     passRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []);
-  const openVisitor = useCallback(() => {
-    try { localStorage.setItem("perkos-agent-visitor-on", "1"); } catch { /* private mode */ }
-    setVisitor(true);
+  const setView = useCallback((v: "desk" | "me") => {
+    setViewState(v);
+    const url = new URL(window.location.href);
+    if (v === "me") url.searchParams.set("view", "me"); else url.searchParams.delete("view");
+    if (url.toString() !== window.location.href) window.history.pushState({ view: v }, "", url);
+    window.scrollTo({ top: 0 });
   }, []);
+  useEffect(() => {
+    const sync = () => setViewState(new URLSearchParams(window.location.search).get("view") === "me" ? "me" : "desk");
+    const t = setTimeout(sync, 0);
+    window.addEventListener("popstate", sync);
+    return () => { clearTimeout(t); window.removeEventListener("popstate", sync); };
+  }, []);
+  /** Connect the visitor's wallet, then stay (copying one decision here) or go to My desk. */
+  const connect = useCallback((then: "stay" | "me") => { afterConnect.current = then; wallet?.connect?.(); }, [wallet]);
+  const addr = wallet?.publicKey?.toBase58() ?? "";
+  const connected = !!addr && !!wallet && (wallet.status === "ready" || wallet.status === "error");
+  useEffect(() => {
+    if (!connected) return;
+    if (afterConnect.current === "me") { const t = setTimeout(() => setView("me"), 0); afterConnect.current = null; return () => clearTimeout(t); }
+    afterConnect.current = null;
+  }, [connected, setView]);
+  const reloadMe = useCallback(async () => {
+    if (!addr) { setMe(null); return; }
+    try { const r = await fetch(`/api/me?wallet=${addr}`, { cache: "no-store" }); if (r.ok) setMe(await r.json()); } catch { /* next tick */ }
+  }, [addr]);
+  useEffect(() => { const first = setTimeout(reloadMe, 0); const t = setInterval(reloadMe, 20_000); return () => { clearTimeout(first); clearInterval(t); }; }, [reloadMe]);
 
   /** "Copy this decision": open the visitor's wallet with this receipt's market, side and price limit ready to sign. */
   const copyDecision = useCallback((r: Any) => {
     setCopyReq({ receiptId: r.id, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate.maxAvgPrice, headline: r.headline });
-    openVisitor();
     setTimeout(() => visitorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-  }, [openVisitor]);
+  }, []);
 
   const pick = useCallback((id: string) => {
     // A receipt picked from the tape may be further down than the list shows: show enough to include it.
@@ -161,7 +187,6 @@ export default function Page() {
   useEffect(() => { const t = setTimeout(() => {
     try {
       if (localStorage.getItem("perkos-agent-admin")) setOwner(true);
-      if (localStorage.getItem("perkos-agent-visitor-on")) setVisitor(true);
     } catch { /* private mode */ }
   }, 0); return () => clearTimeout(t); }, []);
   useEffect(() => {
@@ -200,9 +225,9 @@ export default function Page() {
   const noSol = s.wallet.sol < 0.01;
   const hasMarkets = s.markets.length > 0;
   const visitorMarkets = s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }));
-  const visitorSources = s.sources.map((x: Any) => ({ id: x.id, label: x.label, type: x.type, url: x.url }));
-  // The first wallet connection takes the visitor to My desk, unless it connected to copy one decision right here.
-  const toMyDesk = () => { if (!copyReq) { setTab("me"); window.scrollTo({ top: 0, behavior: "smooth" }); } };
+  const visitorSources = s.sources.map((x: Any) => ({ id: x.id, label: x.label, type: x.type, url: x.url, signals: x.score?.signals ?? 0 }));
+  const stake = me?.member.strategy?.stakeUsdc ?? 5;
+  const readyCount = me?.matches.filter((x) => x.open).length ?? 0;
   const canAdmin = s.adminOpen || owner;
   const m = hasMarkets ? s.markets[Math.min(marketIdx, s.markets.length - 1)] : null;
   const venueName: string = m?.venueName ?? s.venue?.name ?? "pm-AMM";
@@ -213,40 +238,58 @@ export default function Page() {
 
   return (
     <>
-      <Tape receipts={s.receipts} onPick={pick} />
+      <WalletRoot onWallet={setWallet} />
+      {view === "desk" && <Tape receipts={s.receipts} onPick={pick} />}
       <main className="mx-auto max-w-[1280px] px-5 pb-24 pt-6">
         {/* Identity */}
-        <header className="flex flex-wrap items-center gap-4">
-          <div className="relative h-16 w-16 shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/miokuri-avatar-256.webp" alt={`${s.brand.name}, the agent`} width={64} height={64} className="h-16 w-16 rounded-2xl border border-line object-cover" />
-            <div className="seal absolute -bottom-1.5 -right-1.5 grid h-6 w-6 place-items-center font-display text-[13px]" title={s.brand.kanji}>{s.brand.seal}</div>
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="font-display text-[22px] leading-tight tracking-wide sm:text-[28px] sm:leading-none">{s.brand.name} <span className="text-mute">· {s.brand.descriptor}</span></h1>
-            <p className="mt-1.5 text-[13px] text-mute"><i className="perkos-mark mr-1.5 h-[13px] align-[-2px]" aria-hidden /> {s.brand.builtBy} · <span className="text-paper">Solana devnet</span> · <span className="font-display">{s.brand.kanji}</span> {s.brand.meaning}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {hasMarkets && (
-              <div className="flex rounded-xl border border-line p-0.5 text-xs">
-                <button onClick={() => setTab("desk")} className={`rounded-[10px] px-3 py-1.5 ${tab === "desk" ? "bg-ink-3 text-paper" : "text-mute hover:text-paper"}`}>Desk</button>
-                <button onClick={() => { openVisitor(); setTab("me"); setConnectAsk((n) => n + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                  className={`rounded-[10px] px-3 py-1.5 font-medium ${tab === "me" ? "bg-paper text-ink" : "text-paper hover:bg-ink-3"}`}>My desk</button>
-              </div>
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <button onClick={() => setView("desk")} className="flex min-w-0 items-center gap-3 text-left" title="Miokuri's public desk">
+            <span className={`relative shrink-0 ${view === "me" ? "h-10 w-10" : "h-16 w-16"}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/miokuri-avatar-256.webp" alt={`${s.brand.name}, the agent`} width={64} height={64} className="h-full w-full rounded-2xl border border-line object-cover" />
+              <span className={`seal absolute -bottom-1.5 -right-1.5 grid place-items-center font-display ${view === "me" ? "h-5 w-5 text-[11px]" : "h-6 w-6 text-[13px]"}`} title={s.brand.kanji}>{s.brand.seal}</span>
+            </span>
+            {view === "me" ? (
+              <span className="font-display text-xl">{s.brand.name}</span>
+            ) : (
+              <span className="min-w-0">
+                <span className="block font-display text-[22px] leading-tight tracking-wide sm:text-[28px] sm:leading-none">{s.brand.name} <span className="text-mute">· {s.brand.descriptor}</span></span>
+                <span className="mt-1.5 block text-[13px] text-mute"><i className="perkos-mark mr-1.5 h-[13px] align-[-2px]" aria-hidden /> {s.brand.builtBy} · <span className="text-paper">Solana devnet</span> · <span className="font-display">{s.brand.kanji}</span> {s.brand.meaning}</span>
+              </span>
             )}
-            <a className="num rounded-xl border border-line px-3 py-2 text-xs text-mute hover:text-paper" href={s.wallet.explorer} target="_blank" rel="noreferrer" title="Agent wallet on Solscan (devnet)">
-              <span className="live-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-go align-middle" />{short(s.wallet.address)} · {s.wallet.usdc.toFixed(0)} mUSDC · {s.wallet.sol.toFixed(3)} SOL
-            </a>
-            {(canAdmin || s.killSwitch) && <button disabled={!canAdmin} onClick={() => act("kill", () => post("/api/kill", { on: !s.killSwitch }))}
+          </button>
+          {hasMarkets && (
+            <nav className="ml-auto flex rounded-xl border border-line p-1 text-[13px]" aria-label="Pages">
+              <button onClick={() => setView("desk")} aria-current={view === "desk" ? "page" : undefined}
+                className={`rounded-lg px-3.5 py-1.5 ${view === "desk" ? "bg-paper font-medium text-ink" : "text-mute hover:text-paper"}`}>Miokuri</button>
+              <button onClick={() => setView("me")} aria-current={view === "me" ? "page" : undefined}
+                className={`relative rounded-lg px-3.5 py-1.5 ${view === "me" ? "bg-go font-medium text-ink" : "text-mute hover:text-paper"}`}>
+                My desk{connected && readyCount > 0 && <span className={`num ml-1.5 rounded-full px-1.5 text-[10.5px] ${view === "me" ? "bg-ink text-go" : "bg-go text-ink"}`}>{readyCount}</span>}
+              </button>
+            </nav>
+          )}
+          <div className={`flex items-center gap-2 ${hasMarkets ? "" : "ml-auto"}`}>
+            {connected ? (
+              <button onClick={() => setView("me")} title="Your wallet: open My desk"
+                className={`num flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${view === "me" ? "border-go text-paper ring-2 ring-go/30" : "border-line text-mute hover:text-paper"}`}>
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-go/20 text-[10px] text-go">{addr.slice(0, 1)}</span>
+                {short(addr)} · {(wallet?.balances?.usdc ?? 0).toFixed(0)} mUSDC
+              </button>
+            ) : (
+              <button disabled={!wallet || wallet.status === "loading"} onClick={() => connect("me")}
+                className="rounded-xl bg-paper px-3.5 py-2 text-xs font-medium text-ink hover:opacity-90 disabled:opacity-60">{wallet?.canConnectOwn === false ? "Create a wallet" : "Connect wallet"}</button>
+            )}
+            {canAdmin && <button onClick={() => act("kill", () => post("/api/kill", { on: !s.killSwitch }))}
               className={`rounded-xl border px-3 py-2 text-xs ${s.killSwitch ? "border-alert bg-alert text-white" : "border-line text-mute hover:text-paper"}`}>
               {s.killSwitch ? "Kill switch ON" : "Kill switch"}
             </button>}
+            {!canAdmin && s.killSwitch && <span className="rounded-xl border border-alert/60 px-3 py-2 text-xs text-alert">Paused by operator</span>}
           </div>
         </header>
 
-        {tab === "me" && hasMarkets ? (
-          <div className="mt-8">
-            <Visitor view="mydesk" markets={visitorMarkets} sources={visitorSources} copy={null} onCopyDone={() => setCopyReq(null)} onTrade={refresh} connectAsk={connectAsk} />
+        {view === "me" && hasMarkets ? (
+          <div className="mt-6">
+            <Visitor view="mydesk" wallet={wallet} me={me} reloadMe={reloadMe} markets={visitorMarkets} sources={visitorSources} copy={null} onCopyDone={() => setCopyReq(null)} onTrade={refresh} connect={connect} goMe={() => setView("me")} />
           </div>
         ) : (<>
 
@@ -266,6 +309,9 @@ export default function Page() {
               <Stat k="Visitor trades" v={<Counter value={s.totals.visitorTrades} />} />
               <Stat k="Inference cost" v={<Counter value={s.totals.inferenceUsd} decimals={4} prefix="$" />} />
             </div>
+            <a className="num mt-4 inline-flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper" href={s.wallet.explorer} target="_blank" rel="noreferrer" title="The agent's own wallet on Solscan (devnet)">
+              <span className="live-dot inline-block h-1.5 w-1.5 rounded-full" style={{ background: "var(--sol)" }} /><span className="text-dim">Agent wallet</span> {short(s.wallet.address)} · {s.wallet.usdc.toFixed(0)} mUSDC · {s.wallet.sol.toFixed(2)} SOL ↗
+            </a>
           </div>
         </section>
 
@@ -360,13 +406,10 @@ export default function Page() {
           <div className="min-w-0 space-y-5">
             {hasMarkets && (
               <section ref={visitorRef} className="panel scroll-mt-6 px-4 py-4 sm:px-5">
-                <h2 className="font-display text-lg">Trade next to the agent</h2>
-                <p className="mt-1 text-[13px] text-mute">{WALLET_CONNECT
-                  ? "Connect your Solana wallet (devnet) and copy any decision the agent made, at the same price limit it gave itself, or trade the mirrors yourself. Test funds come from the faucet."
-                  : "One tap creates a devnet wallet in your browser, funded with test mUSDC. Before you buy, you see whether the trade still clears its costs."}</p>
+                <h2 className="font-display text-lg">Trade the mirrors</h2>
+                <p className="mt-1 text-[13px] text-mute">Buy a side yourself, or copy any decision from the receipts at the agent&apos;s own price limit. Test funds, and you sign every trade.</p>
                 <div className="mt-3">
-                  {visitor ? <Visitor view="panel" markets={visitorMarkets} sources={visitorSources} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={refresh} connectAsk={connectAsk} onConnected={toMyDesk} />
-                    : <button onClick={openVisitor} className="rounded-lg border border-paper/60 px-3 py-2 text-sm hover:bg-paper hover:text-ink">{WALLET_CONNECT ? "Connect a wallet" : "Create my devnet wallet"}</button>}
+                  <Visitor view="panel" wallet={wallet} me={me} reloadMe={reloadMe} markets={visitorMarkets} sources={visitorSources} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={() => { refresh(); reloadMe(); }} connect={connect} goMe={() => setView("me")} />
                 </div>
               </section>
             )}
@@ -506,7 +549,7 @@ export default function Page() {
                           <a className="link" href={r.signal.evidenceUrl || undefined} target="_blank" rel="noreferrer">source evidence</a>
                           <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} />
                           {(r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && s.markets.some((x: Any) => x.pda === r.signal.marketPda) && (
-                            <button onClick={() => copyDecision(r)} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">Copy this decision{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>
+                            <button onClick={() => copyDecision(r)} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? `Copy · ${stake} mUSDC` : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>
                           )}
                           <a className="link" href={`/api/receipt/${r.id}`} target="_blank" rel="noreferrer">raw bytes</a>
                           <span>inference ${r.inferenceUsd.toFixed(5)}</span>
