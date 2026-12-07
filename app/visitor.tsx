@@ -21,13 +21,14 @@ export interface AutopilotView {
   log: { ts: number; kind: "bought" | "skipped" | "failed"; text: string; receiptId?: string; tx?: string }[];
 }
 export interface Me {
-  member: { favorites: string[]; strategy: MemberStrategy | null; autopilot?: AutopilotRules | null; updatedAt: number };
+  member: { favorites: string[]; strategy: MemberStrategy | null; autopilot?: AutopilotRules | null; practice?: { template: string; stakeUsdc: number; since: number } | null; updatedAt: number };
   autopilot?: AutopilotView;
   positions: { pda: string; name: string; yes: number; no: number; pAmm: number | null; pSource: number | null; spentHere: number; valueAtAmm: number | null; valueAtSource: number | null }[];
   copies: { tx: string; ts: number; side: string; usdc: number; receiptId: string; headline: string; agentAvg: number | null; maxAvg: number | null; marketPda: string }[];
   matches: { id: string; ts: number; headline: string; sourceId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; edgeNet: number; favorite: boolean; priceNow: number | null; open: boolean }[];
   geo?: { country: string | null; blocked: boolean; enforced: boolean };
   pro?: { usdPerMonth: number; joined: boolean; count: number };
+  practice?: { template: string; name: string; rule: string; since: number; stakeUsdc: number; result: import("@/lib/practice").PracticeResult } | null;
 }
 interface Props {
   view: "panel" | "mydesk";

@@ -6,6 +6,7 @@ import { GATE_WORDS, crewForMove, narrate, payout } from "@/lib/explain";
 import { AgentGraph } from "./ui/agent-graph";
 import { Autopilot } from "./ui/autopilot";
 import { ProPlan } from "./ui/pro";
+import { Practice } from "./ui/practice";
 import { type Any, ago } from "./ui/kit";
 import { WalletMenu } from "./ui/wallet-menu";
 import { DEFAULT_STRATEGY, FEE, ready, useTrader, type CopyRequest, type Me } from "./visitor";
@@ -314,6 +315,7 @@ export default function SimpleDesk(p: Props) {
           </section>
 
           {conn && me && <Autopilot wallet={wallet} me={me} reloadMe={p.reloadMe} />}
+          {conn && me && wallet?.publicKey && <Practice s={s} me={me} wallet={wallet} reloadMe={p.reloadMe} />}
           {conn && me && wallet?.publicKey && <ProPlan me={me} wallet={wallet.publicKey.toBase58()} reloadMe={p.reloadMe} />}
         </aside>
       </div>

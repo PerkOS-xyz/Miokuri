@@ -1,7 +1,8 @@
+import { PRACTICE, templateById } from "./practice";
 import type { AutopilotRules, MemberStrategy } from "./types";
 
 /** What a visitor saves to "My desk". Each save is signed by the visitor's wallet, so nobody else can change it. */
-export interface MemberPayload { favorites: string[]; strategy: MemberStrategy | null; autopilot?: AutopilotRules | null }
+export interface MemberPayload { favorites: string[]; strategy: MemberStrategy | null; autopilot?: AutopilotRules | null; practice?: { template: string; stakeUsdc: number } | null }
 
 export const MEMBER_LIMITS = {
   favorites: 50, stakeMin: 1, stakeMax: 25, edgeMinBps: 100, edgeMaxBps: 1500, maxAgeMs: 10 * 60_000,
@@ -25,7 +26,9 @@ export function memberMessage(wallet: string, ts: number, payload: MemberPayload
   const auto = a?.on
     ? `\nAutopilot ON: copy Miokuri's buys from this wallet, at most ${a.perTradeUsdc} test mUSDC a trade, ${a.perDayUsdc} a day, ${a.totalUsdc} in total.`
     : "";
-  return `Miokuri: save my desk\nwallet: ${wallet}\ntime: ${ts}\nThis signature only saves settings. It cannot move funds.${auto}\n${canonical(payload)}`;
+  const pr = payload.practice ? templateById(payload.practice.template) : null;
+  const practice = pr ? `\nPractice: ${pr.name}, ${payload.practice!.stakeUsdc} pretend dollars a trade. No money moves.` : "";
+  return `Miokuri: save my desk\nwallet: ${wallet}\ntime: ${ts}\nThis signature only saves settings. It cannot move funds.${auto}${practice}\n${canonical(payload)}`;
 }
 
 /** Autopilot limits, cleaned; throws on anything out of bounds. */
@@ -41,6 +44,16 @@ export function cleanAutopilot(p: unknown): AutopilotRules | null {
   return { on: o.on === true, perTradeUsdc: perTrade, perDayUsdc: perDay, totalUsdc: total };
 }
 
+/** A practice choice, cleaned; throws on an unknown template or a stake that isn't offered. */
+export function cleanPractice(p: unknown): { template: string; stakeUsdc: number } | null {
+  if (!p) return null;
+  const o = p as Record<string, unknown>;
+  const template = String(o.template), stake = Number(o.stakeUsdc);
+  if (!templateById(template)) throw new Error("unknown practice strategy");
+  if (!(PRACTICE.stakes as readonly number[]).includes(stake)) throw new Error(`practice amount must be one of ${PRACTICE.stakes.join(", ")}`);
+  return { template, stakeUsdc: stake };
+}
+
 /** Clean a payload into the shape the desk stores; throws on anything out of bounds. */
 export function cleanPayload(p: unknown, knownSources: Set<string>): MemberPayload {
   const o = (p ?? {}) as Record<string, unknown>;
@@ -54,5 +67,5 @@ export function cleanPayload(p: unknown, knownSources: Set<string>): MemberPaylo
     if (!(edge >= MEMBER_LIMITS.edgeMinBps && edge <= MEMBER_LIMITS.edgeMaxBps)) throw new Error("minimum edge must be 1 to 15 pts");
     strategy = { stakeUsdc: Math.round(stake * 100) / 100, minEdgeBps: edge, onlyFavorites: s.onlyFavorites === true };
   }
-  return { favorites: favs, strategy, autopilot: cleanAutopilot(o.autopilot) };
+  return { favorites: favs, strategy, autopilot: cleanAutopilot(o.autopilot), practice: cleanPractice(o.practice) };
 }

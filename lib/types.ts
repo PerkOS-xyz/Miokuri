@@ -262,6 +262,8 @@ export interface Member {
   strategy: MemberStrategy | null;
   /** Permission for the desk to copy Miokuri's buys from this wallet, inside these limits. Signed like the rest. */
   autopilot?: AutopilotRules | null;
+  /** A practice strategy run on the desk's decisions with pretend money, counted from `since` (set by the desk). */
+  practice?: { template: string; stakeUsdc: number; since: number } | null;
   updatedAt: number;
 }
 

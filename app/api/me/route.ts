@@ -1,5 +1,6 @@
 import { geoOf } from "@/lib/geo";
-import { PRO } from "@/lib/fees";
+import { PRO, feeConfig } from "@/lib/fees";
+import { runPractice, templateById } from "@/lib/practice";
 import { load, log, save } from "@/lib/store";
 import { agentWallets, venue } from "@/lib/wiring";
 import { spentBy } from "@/lib/autopilot";
@@ -75,8 +76,13 @@ export async function GET(req: Request) {
     };
 
     const geo = geoOf(req.headers);
+    // This wallet's practice, marked at the last source price the desk recorded for each market.
+    const pr = member.practice ? templateById(member.practice.template) : null;
+    const marks = new Map(d.markets.flatMap((m) => { const p = lastSource(m.pda); return p == null ? [] : [[m.pda, p] as [string, number]]; }));
+    const practice = pr && member.practice ? { template: pr.id, name: pr.name, rule: pr.rule, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc,
+      result: runPractice(pr, { receipts: d.receipts, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc, pSourceNow: marks, feeBps: feeConfig().bps }) } : null;
     const pro = { usdPerMonth: PRO.usdPerMonth, joined: d.waitlist.some((w) => w.wallet === key), count: d.waitlist.length };
-    return { wallet: key, member, positions, copies, matches, autopilot, limits: MEMBER_LIMITS, geo, pro };
+    return { wallet: key, member, positions, copies, matches, autopilot, limits: MEMBER_LIMITS, geo, pro, practice };
   });
 }
 
@@ -97,7 +103,11 @@ export async function POST(req: Request) {
     if (prev && prev.updatedAt >= ts) throw new Error("a newer save is already stored");
     if (!prev && Object.keys(d.members).length >= 5000) throw new Error("the desk is full of members for now");
     // A save that doesn't mention the autopilot (an older page) keeps whatever was signed before.
-    d.members[key] = { ...clean, autopilot: b.payload.autopilot === undefined ? prev?.autopilot ?? null : clean.autopilot, updatedAt: ts };
+    // Same for the practice; a new strategy or amount starts counting now, an unchanged one keeps its start.
+    const was = prev?.practice ?? null;
+    const practice = b.payload.practice === undefined ? was
+      : clean.practice ? { ...clean.practice, since: was && was.template === clean.practice.template && was.stakeUsdc === clean.practice.stakeUsdc ? was.since : ts } : null;
+    d.members[key] = { favorites: clean.favorites, strategy: clean.strategy, autopilot: b.payload.autopilot === undefined ? prev?.autopilot ?? null : clean.autopilot, practice, updatedAt: ts };
     log("desk", `Visitor ${key.slice(0, 4)}…${key.slice(-4)} saved its desk (${clean.favorites.length} favorite${clean.favorites.length === 1 ? "" : "s"}${clean.strategy ? `, edge ≥ ${(clean.strategy.minEdgeBps / 100).toFixed(1)} pts, ${clean.strategy.stakeUsdc} mUSDC a copy` : ""})`);
     save();
     return { ok: true, member: d.members[key] };

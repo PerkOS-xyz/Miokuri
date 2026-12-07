@@ -5,6 +5,7 @@ import { receiptRoot } from "./receipt";
 import { trackRecord } from "./record";
 import { dailyReset, repeatOf } from "./caps";
 import { feeConfig, feeSensitivity } from "./fees";
+import { PRACTICE, TEMPLATES, TEMPLATES_SINCE, board } from "./practice";
 import { anchor, execRef, judge, source, sourceById, stateStore, venue } from "./wiring";
 import { applyLesson, effective, learningOn, proposeLessons } from "./learning";
 import { perpsOn, readPerps } from "./perps";
@@ -499,6 +500,13 @@ export async function snapshot() {
   const fee = feeConfig();
   const paid = d.visitorTrades.filter((t) => (t.fee ?? 0) > 0);
   const decided = d.receipts.length;
+  // Practice ranking: the public templates (since their fixed start) and every member's practice (since they began).
+  const practiceRows = [
+    ...TEMPLATES.map((t) => ({ who: `template:${t.id}`, kind: "template" as const, template: t.id, name: t.name, since: TEMPLATES_SINCE, stakeUsdc: 5 })),
+    ...Object.entries(d.members).flatMap(([w, m]) => (m.practice ? [{ who: w, kind: "member" as const, template: m.practice.template, name: TEMPLATES.find((t) => t.id === m.practice!.template)?.name ?? m.practice.template, since: m.practice.since, stakeUsdc: m.practice.stakeUsdc }] : [])),
+  ];
+  const ranking = board(practiceRows, { receipts: d.receipts, pSourceNow: marks, feeBps: fee.bps });
+  const slim = (rows: typeof ranking.ranked) => rows.slice(0, 20).map((r) => ({ ...r, result: { ...r.result, recent: r.result.recent.slice(0, 3) } }));
   return {
     brand: BRAND, network: v.network, venue: { id: v.id, name: v.name, network: v.network, unit: v.unit }, source: { id: src.id, name: src.name }, anchor: { id: anc.id, name: anc.name, network: anc.network },
     adminOpen: adminOpen(), adminConfigured: Boolean(process.env.ADMIN_TOKEN), store: { id: stateStore().id, shared: remote() }, readOnly: readOnly(), llmLive: live, turn: d.turn, killSwitch: d.killSwitch, wallet: { ...bal, explorer: bal.address ? v.accountUrl(bal.address) : "" },
@@ -525,6 +533,7 @@ export async function snapshot() {
       aiPerDecision: decided ? Number((d.receipts.reduce((a, r) => a + r.inferenceUsd, 0) / decided).toFixed(5)) : 0,
       sensitivity: feeSensitivity(d.receipts),
     },
+    practice: { templates: TEMPLATES, since: TEMPLATES_SINCE, minTrades: PRACTICE.minTrades, stakes: PRACTICE.stakes, ranked: slim(ranking.ranked), early: slim(ranking.early), members: practiceRows.filter((r) => r.kind === "member").length },
     caps: { dailyCap: RAILS.maxDailySpendUsdc, spentToday: day.spent, full: day.full, resetsAt: day.resetsAt,
       repeats: repeats.reduce((a, [, x]) => a + x.skipped, 0), repeatsOf: Object.fromEntries(repeats.map(([id, x]) => [id, x.skipped])) },
     record: { ...rec, rows: rec.rows.map((x) => ({ ...x, anchorUrl: x.anchorTx ? anc.url(x.anchorTx) : null })) },
