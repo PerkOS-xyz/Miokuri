@@ -109,6 +109,12 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
           <Pick label="Most in total" values={TOTAL} value={draft.totalUsdc} set={(v) => setDraft({ ...draft, totalUsdc: v, perDayUsdc: Math.min(draft.perDayUsdc, v), perTradeUsdc: Math.min(draft.perTradeUsdc, v) })} />
           <button onClick={turnOn} disabled={!!busy} className="mt-4 w-full rounded-xl bg-paper py-2.5 text-[14px] font-medium text-ink disabled:opacity-60">{busy || "Turn on autopilot"}</button>
           <p className="mt-2 text-[12px] leading-relaxed text-dim">You sign three times: your limits, then two Solana transactions that create your autopilot wallet (you own it) and give Miokuri a limited role inside it. Limits are enforced by code and by Solana, not by the AI. Revoke any time.</p>
+          {ap.exists && (
+            <p className="mt-3 border-t border-line pt-3 text-[12.5px] text-mute">
+              Your {ap.account && <a className="link" href={solscan("account", ap.account)} target="_blank" rel="noreferrer">autopilot wallet ↗</a>} still exists and holds {usd(ap.balance)} plus any shares it bought. The autopilot can&apos;t use it.{" "}
+              <button onClick={withdraw} disabled={!!busy} className="text-paper underline underline-offset-2 hover:opacity-80">{busy === "Withdraw" ? "Approve in your wallet…" : "Withdraw all to my wallet"}</button>
+            </p>
+          )}
         </>
       ) : (
         <>
