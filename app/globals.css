@@ -67,7 +67,9 @@ body::before {
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.05; mix-blend-mode: screen;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.9'/></svg>");
 }
-body > * { position: relative; z-index: 1; }
+body > *:not([id^="dynamic-"]) { position: relative; z-index: 1; }
+/* Wallet windows (Dynamic) mount as children of body: they must sit above every panel of the page. */
+body > [id^="dynamic-"] { position: relative; z-index: 2147483000; }
 
 .panel { background: linear-gradient(180deg, color-mix(in srgb, var(--ink-2) 92%, transparent), color-mix(in srgb, var(--ink-2) 70%, transparent)); border: 1px solid var(--line); border-radius: 18px; }
 .cost-hatch { background: repeating-linear-gradient(135deg, #332b52 0 5px, #221d38 5px 10px); }
