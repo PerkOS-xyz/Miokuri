@@ -1,3 +1,4 @@
+import { archiveDropped } from "./archive";
 import { NET } from "./network";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { DeskData, DeskEvent, LedgerEntry, MirrorMarket, Receipt, Role } from "./types";
@@ -75,6 +76,8 @@ const empty = (): DeskData => ({
   autopilotLog: [],
   autoSpend: {},
   usedPayments: [],
+  archive: [],
+  history: [],
   capRepeats: {},
   waitlist: [],
   profiles: {},
@@ -185,7 +188,8 @@ export function save(): void {
   const d = load();
   if (d.events.length > 200) d.events = d.events.slice(-200);
   if (d.signalsSeen.length > 1500) d.signalsSeen = d.signalsSeen.slice(-1500);
-  if (d.receipts.length > 150) d.receipts = d.receipts.slice(-150);
+  // Receipts leaving the window are archived compactly first, so no practice record loses a trade.
+  if (d.receipts.length > 150) { archiveDropped(d, d.receipts.slice(0, d.receipts.length - 150)); d.receipts = d.receipts.slice(-150); }
   if (d.ledger.length > LEDGER_MAX) {
     const cut = Date.now() - LEDGER_KEEP_MS;
     const recent = d.ledger.filter((e) => e.ts >= cut);

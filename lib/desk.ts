@@ -8,6 +8,7 @@ import { feeConfig, feeSensitivity } from "./fees";
 import { PRACTICE, TEMPLATES, TEMPLATES_SINCE, board } from "./practice";
 import { marketplace, rulesFor } from "./social-view";
 import { libraryRows } from "./library";
+import { addPoint, curveOf, forRecords, shouldRecord } from "./archive";
 import { anchor, execRef, judge, source, sourceById, stateStore, venue } from "./wiring";
 import { applyLesson, effective, learningOn, proposeLessons } from "./learning";
 import { perpsOn, readPerps } from "./perps";
@@ -468,6 +469,32 @@ function briefs(marks?: Map<string, number>): SourceBrief[] {
   });
 }
 
+/**
+ * Once an hour (driven by the turn cron), write down each public strategy's forward result as it stands: the
+ * templates and every published strategy. These points are the library's curves. Nothing is back-filled: an hour
+ * that was not recorded has no point. Visitors' own practices are not recorded here.
+ */
+export async function recordHistory(): Promise<{ recorded: boolean; strategies?: number }> {
+  if (!shouldRecord(load().history, Date.now())) return { recorded: false };
+  const d0 = load();
+  const marks = new Map<string, number>();
+  for (const m of d0.markets) { try { marks.set(m.pda, (await pmQuote(m)).pYes); } catch { /* mark unavailable: that market's trades stay unpriced */ } }
+  return withLock(async () => {
+    const d = load(), now = Date.now();
+    if (!shouldRecord(d.history, now)) return { recorded: false };
+    const rows = [
+      ...TEMPLATES.map((t) => ({ who: `template:${t.id}`, kind: "template" as const, template: t.id, name: t.name, since: TEMPLATES_SINCE, stakeUsdc: 5 })),
+      ...Object.values(d.strategies).filter((s) => s.publishedAt).map((s) => ({ who: `strategy:${s.id}`, kind: "strategy" as const, template: `strategy:${s.id}`, name: s.name, since: s.createdAt, stakeUsdc: 5, rules: s.rules })),
+    ];
+    const b = board(rows, { receipts: forRecords(d), pSourceNow: marks, feeBps: feeConfig().bps, now });
+    const v: Record<string, [number, number, number]> = {};
+    for (const r of [...b.ranked, ...b.early]) if (r.result.priced > 0) v[r.who] = [r.result.pnl, r.result.invested, r.result.priced];
+    addPoint(d, { at: now, v });
+    save();
+    return { recorded: true, strategies: Object.keys(v).length };
+  }, 25_000);
+}
+
 export async function snapshot() {
   const d = load();
   const warnings: string[] = [];
@@ -514,11 +541,11 @@ export async function snapshot() {
     ...Object.values(d.strategies).filter((s) => s.publishedAt).map((s) => ({ who: `strategy:${s.id}`, kind: "strategy" as const, template: `strategy:${s.id}`,
       name: `${s.name} by ${d.profiles[s.owner]?.name ?? s.owner.slice(0, 4)}`, since: s.createdAt, stakeUsdc: 5, rules: s.rules })),
   ];
-  const ranking = board(practiceRows, { receipts: d.receipts, pSourceNow: marks, feeBps: fee.bps });
+  const ranking = board(practiceRows, { receipts: forRecords(d), pSourceNow: marks, feeBps: fee.bps });
   const market = marketplace(d, { marks, feeBps: fee.bps });
   // The strategy library: the same rows, with public rules only (a paid strategy's rules and recent picks stay hidden).
   const library = libraryRows([...ranking.ranked, ...ranking.early], market).slice(0, 60)
-    .map((r) => ({ ...r, result: { ...r.result, recent: r.kind === "template" ? r.result.recent.slice(0, 3) : [] } }));
+    .map((r) => ({ ...r, result: { ...r.result, recent: r.kind === "template" ? r.result.recent.slice(0, 3) : [] }, curve: r.kind === "member" ? [] : curveOf(d.history, r.id) }));
   const slim = (rows: typeof ranking.ranked) => rows.slice(0, 20).map(({ rules: _rules, ...r }) => ({ ...r, result: { ...r.result, recent: r.kind === "template" ? r.result.recent.slice(0, 3) : [] } }));
   return {
     brand: BRAND, network: v.network, venue: { id: v.id, name: v.name, network: v.network, unit: v.unit }, source: { id: src.id, name: src.name }, anchor: { id: anc.id, name: anc.name, network: anc.network },

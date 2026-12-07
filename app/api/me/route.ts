@@ -1,3 +1,4 @@
+import { forRecords } from "@/lib/archive";
 import { NET } from "@/lib/network";
 import { geoOf } from "@/lib/geo";
 import { PRO, feeConfig } from "@/lib/fees";
@@ -84,7 +85,7 @@ export async function GET(req: Request) {
     const marks = new Map(d.markets.flatMap((m) => { const p = lastSource(m.pda); return p == null ? [] : [[m.pda, p] as [string, number]]; }));
     const feeBps = feeConfig().bps;
     const practice = pr && member.practice ? { template: member.practice.template, name: pr.name, rule: pr.describe, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc,
-      result: runPractice(pr.rules, { receipts: d.receipts, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc, pSourceNow: marks, feeBps }) } : null;
+      result: runPractice(pr.rules, { receipts: forRecords(d), since: member.practice.since, stakeUsdc: member.practice.stakeUsdc, pSourceNow: marks, feeBps }) } : null;
     // The marketplace from this wallet's side: its profile, its strategies (published or not), and what it follows.
     const social = {
       profile: d.profiles[key] ?? null,

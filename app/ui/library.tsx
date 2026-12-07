@@ -21,6 +21,10 @@ const usd = (x: number) => `${x < 0 ? "−" : x > 0 ? "+" : ""}$${Math.abs(x).to
 const pct = (x: number | null) => (x == null ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}%`);
 const tone = (x: number | null) => (x == null || x === 0 ? "text-mute" : x > 0 ? "text-go" : "text-alert");
 const day = (ts: number) => new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const when = (ts: number) => new Date(ts).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric" });
+/** Hourly points needed before a curve is drawn: fewer is not a line, it is a dot. */
+const MIN_POINTS = 3;
+const hasCurve = (r: LibraryRow) => (r.curve?.length ?? 0) >= MIN_POINTS;
 
 export function StrategyLibrary({ s, onPractice }: { s: Any; onPractice?: () => void }) {
   const rows: LibraryRow[] = useMemo(() => s.library ?? [], [s.library]);
@@ -101,7 +105,7 @@ export function StrategyLibrary({ s, onPractice }: { s: Any; onPractice?: () => 
                 <tr className="border-b border-line text-[11.5px] text-dim">
                   <th className="px-3 py-2.5 font-normal">Strategy</th>
                   <th className="px-3 py-2.5 font-normal">Kind</th>
-                  <th className="px-3 py-2.5 font-normal">Each trade, today</th>
+                  <th className="px-3 py-2.5 font-normal">Record</th>
                   <th className={`px-3 py-2.5 font-normal ${sort === "result" ? "text-paper" : ""}`}>Result after costs{sort === "result" ? " ↓" : ""}</th>
                   <th className={`px-3 py-2.5 font-normal ${sort === "worst" ? "text-paper" : ""}`}>Worst trade{sort === "worst" ? " ↓" : ""}</th>
                   <th className={`px-3 py-2.5 font-normal ${sort === "trades" ? "text-paper" : ""}`}>Trades{sort === "trades" ? " ↓" : ""}</th>
@@ -117,7 +121,7 @@ export function StrategyLibrary({ s, onPractice }: { s: Any; onPractice?: () => 
                       <p className="truncate text-[11.5px] text-dim">{r.by ? `by ${r.by}` : r.rule}</p>
                     </td>
                     <td className="px-3 py-2.5 text-mute"><span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${KIND[r.kind].dot}`} />{KIND[r.kind].label}</td>
-                    <td className="px-3 py-2.5"><Bars strip={r.result.strip} w={96} h={24} /></td>
+                    <td className="px-3 py-2.5">{hasCurve(r) ? <Curve points={r.curve!} w={96} h={24} /> : <Bars strip={r.result.strip} w={96} h={24} />}</td>
                     <td className="num px-3 py-2.5">
                       {r.ranked ? <><span className={tone(r.result.returnPct)}>{pct(r.result.returnPct)}</span> <span className="text-dim">({usd(r.result.pnl)})</span></>
                         : <span className="rounded-full border border-line px-2 py-0.5 font-sans text-[11px] text-dim">Too few trades</span>}
@@ -143,7 +147,7 @@ export function StrategyLibrary({ s, onPractice }: { s: Any; onPractice?: () => 
       )}
 
       <p className="mt-3 text-[12px] leading-relaxed text-dim">
-        Pretend money on Miokuri&apos;s real {NET.label} decisions, counting only what came after each strategy started (the templates since {day(since)}). Markets haven&apos;t resolved, so results move with the price, and each bar is one trade marked at today&apos;s price, not a history. Past results don&apos;t predict future ones. Not financial advice.
+        Pretend money on Miokuri&apos;s real {NET.label} decisions, counting only what came after each strategy started (the templates since {day(since)}). Markets haven&apos;t resolved, so results move with the price. Curves are the result written down once an hour, never filled in; until a strategy has three of those, its trades show as bars, each marked at today&apos;s price. Past results don&apos;t predict future ones. Not financial advice.
       </p>
     </section>
   );
@@ -185,7 +189,9 @@ function Bars({ strip, w, h, hover, fluid }: { strip: { pnl: number; ts: number 
 
 function Card({ r, lead, onPractice, minTrades }: { r: LibraryRow; lead: boolean; onPractice?: () => void; minTrades: number }) {
   const [hi, setHi] = useState<number | null>(null);
+  const [hc, setHc] = useState<number | null>(null);
   const x = hi != null ? r.result.strip[hi] : null;
+  const c = hc != null && r.curve ? r.curve[hc] : null;
   const negative = r.ranked && (r.result.returnPct ?? 0) < 0;
   return (
     <article className={`flex flex-col rounded-2xl border p-4 ${lead ? "border-go/60" : negative ? "border-alert/30" : "border-line"} bg-ink-2/60`}>
@@ -198,12 +204,23 @@ function Card({ r, lead, onPractice, minTrades }: { r: LibraryRow; lead: boolean
         {lead && <span className="ml-auto rounded-full bg-go/15 px-2 py-0.5 text-go">#1 on result after costs</span>}
       </div>
 
-      {/* Its trades, one bar each, with the hovered one's numbers */}
+      {/* Its recorded hourly result once there are enough points; until then, its trades as bars */}
       <div className="relative mt-3 rounded-xl border border-line bg-ink/50 px-2 pb-1 pt-5">
-        <span className="absolute left-2 top-1 text-[10.5px] text-dim">{x ? `trade ${hi! + 1} · ${day(x.ts)} · ${usd(x.pnl)} today` : "each trade, marked at today's price"}</span>
-        <span className={`num absolute right-2 top-1 text-[11px] ${tone(r.result.returnPct)}`}>{r.ranked ? pct(r.result.returnPct) : ""}</span>
-        <Bars strip={r.result.strip} w={280} h={56} hover={setHi} fluid />
+        {hasCurve(r) ? (
+          <>
+            <span className="absolute left-2 top-1 text-[10.5px] text-dim">{c ? `${when(c.at)} · ${pct(c.pct)} · ${c.priced} trades` : `result after costs, recorded hourly since ${day(r.curve![0].at)}`}</span>
+            <span className={`num absolute right-2 top-1 text-[11px] ${tone(r.result.returnPct)}`}>{r.ranked ? pct(r.result.returnPct) : ""}</span>
+            <Curve points={r.curve!} w={280} h={56} hover={setHc} fluid />
+          </>
+        ) : (
+          <>
+            <span className="absolute left-2 top-1 text-[10.5px] text-dim">{x ? `trade ${hi! + 1} · ${day(x.ts)} · ${usd(x.pnl)} today` : "each trade, marked at today's price"}</span>
+            <span className={`num absolute right-2 top-1 text-[11px] ${tone(r.result.returnPct)}`}>{r.ranked ? pct(r.result.returnPct) : ""}</span>
+            <Bars strip={r.result.strip} w={280} h={56} hover={setHi} fluid />
+          </>
+        )}
       </div>
+      {!hasCurve(r) && r.kind !== "member" && <p className="mt-1 text-[10.5px] text-dim">History collecting: {r.curve?.length ?? 0} of {MIN_POINTS} hourly points so far.</p>}
 
       <h3 className="mt-3 text-[16px] leading-snug text-paper">{r.name}</h3>
       <p className="text-[12px] text-dim">{r.by ? `by ${r.by}` : r.kind === "template" ? "Miokuri template" : ""}{r.followers > 0 ? ` · ${r.followers} following` : ""}</p>
@@ -220,5 +237,32 @@ function Card({ r, lead, onPractice, minTrades }: { r: LibraryRow; lead: boolean
         <Action r={r} onPractice={onPractice} />
       </div>
     </article>
+  );
+}
+
+/**
+ * The recorded curve: result after costs at each hour it was written down, oldest left. Only recorded points: no
+ * smoothing, no filling. A gap in the record shows as a longer straight segment, with the times on hover.
+ */
+function Curve({ points, w, h, hover, fluid }: { points: { at: number; pct: number }[]; w: number; h: number; hover?: (i: number | null) => void; fluid?: boolean }) {
+  const t0 = points[0].at, t1 = points[points.length - 1].at;
+  const lo = Math.min(0, ...points.map((p) => p.pct)), hi = Math.max(0, ...points.map((p) => p.pct));
+  const span = hi - lo || 1, pad = 3;
+  const X = (t: number) => (t1 === t0 ? w / 2 : ((t - t0) / (t1 - t0)) * (w - 2 * pad) + pad);
+  const Y = (v: number) => pad + (1 - (v - lo) / span) * (h - 2 * pad);
+  const last = points[points.length - 1];
+  const col = last.pct > 0 ? "var(--go)" : last.pct < 0 ? "var(--alert)" : "var(--mute)";
+  const d = points.map((p, i) => `${i ? "L" : "M"}${X(p.at).toFixed(1)},${Y(p.pct).toFixed(1)}`).join(" ");
+  return (
+    <svg width={fluid ? "100%" : w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio={fluid ? "none" : undefined} role="img"
+      aria-label={`Recorded hourly from ${when(t0)} to ${when(t1)}: ${last.pct > 0 ? "+" : ""}${last.pct.toFixed(1)}% now`}>
+      <line x1={0} x2={w} y1={Y(0)} y2={Y(0)} stroke="var(--line)" strokeDasharray="2 3" />
+      <path d={`${d} L${X(t1).toFixed(1)},${Y(0).toFixed(1)} L${X(t0).toFixed(1)},${Y(0).toFixed(1)} Z`} fill={col} opacity={0.08} />
+      <path d={d} fill="none" stroke={col} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      {hover && points.map((p, i) => (
+        <rect key={i} x={X(p.at) - (w / points.length) / 2} y={0} width={w / points.length} height={h} fill="transparent"
+          onMouseEnter={() => hover(i)} onMouseLeave={() => hover(null)} />
+      ))}
+    </svg>
   );
 }

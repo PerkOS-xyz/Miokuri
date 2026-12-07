@@ -1,3 +1,4 @@
+import { forRecords } from "./archive";
 import { runPractice, templateById, type Rules } from "./practice";
 import { activeFollow, describeRules, type Strategy } from "./social";
 import type { DeskData } from "./types";
@@ -30,7 +31,7 @@ export function rulesFor(d: DeskData, choice: string, viewer: string, now = Date
 export function strategyCard(d: DeskData, s: Strategy, a: { marks: Map<string, number>; feeBps: number; viewer?: string; now?: number }) {
   const now = a.now ?? Date.now();
   const visible = canSee(d, s, a.viewer, now);
-  const record = runPractice(s.rules, { receipts: d.receipts, since: s.createdAt, stakeUsdc: RECORD_STAKE, pSourceNow: a.marks, feeBps: a.feeBps, now });
+  const record = runPractice(s.rules, { receipts: forRecords(d), since: s.createdAt, stakeUsdc: RECORD_STAKE, pSourceNow: a.marks, feeBps: a.feeBps, now });
   const p = d.profiles[s.owner];
   return {
     id: s.id, owner: s.owner, name: s.name, description: s.description, priceUsdc: s.priceUsdc, base: templateById(s.base)?.name ?? s.base,

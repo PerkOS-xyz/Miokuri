@@ -1,4 +1,4 @@
-import { runTurn } from "@/lib/desk";
+import { recordHistory, runTurn } from "@/lib/desk";
 import { handle } from "@/lib/http";
 
 export const maxDuration = 60;
@@ -12,5 +12,10 @@ export async function GET(req: Request) {
   const auth = req.headers.get("authorization") || "";
   const secret = process.env.CRON_SECRET || "";
   if (!secret || auth !== `Bearer ${secret}`) return Response.json({ error: "not authorised" }, { status: 401 });
-  return handle(runTurn, { write: true });
+  return handle(async () => {
+    // The hourly history point is independent of the turn: a turn that fails (or has nothing to do) must not skip it.
+    const turn = await runTurn().catch((e: Error) => ({ error: e.message.split("\n")[0].slice(0, 160) }));
+    const history = await recordHistory().catch((e: Error) => ({ recorded: false, error: e.message.split("\n")[0].slice(0, 160) }));
+    return { turn, history };
+  }, { write: true });
 }

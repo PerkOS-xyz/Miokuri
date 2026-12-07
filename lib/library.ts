@@ -28,6 +28,8 @@ export interface LibraryRow {
   /** Enough priced trades to be compared on result. */
   ranked: boolean;
   result: BoardRow["result"];
+  /** Recorded hourly results (lib/archive.ts curveOf), oldest first. Empty for visitors' own practices. */
+  curve?: { at: number; pct: number; pnl: number; priced: number }[];
 }
 
 export interface CardInfo { id: string; owner: string; priceUsdc: number; followers: number; creator: { name: string } | null; visible: boolean }

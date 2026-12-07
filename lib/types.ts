@@ -244,6 +244,10 @@ export interface DeskData {
   autoSpend: Record<string, AutoSpend>;
   /** Subscription payments already used once. Never trimmed: a payment buys one subscription, once. */
   usedPayments: string[];
+  /** Receipts that left the 150-receipt window, in compact form, so practice records keep every trade (lib/archive.ts). */
+  archive: import("./archive").Archived[];
+  /** Each public strategy's forward result, recorded once an hour: the library's curves. Never back-filled. */
+  history: import("./archive").HistoryPoint[];
   /** Capped noes that repeated a receipt (same market and side, caps full, no buy since): counted here instead of re-written. */
   capRepeats: Record<string, { skipped: number; lastAt: number }>;
   /** Wallets waiting for the Pro plan (address and time only). */
