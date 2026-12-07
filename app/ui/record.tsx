@@ -96,7 +96,7 @@ export function TrackRecord({ s }: { s: Any }) {
                     <p className="truncate text-paper/90">{nameOf(r.marketPda)} · <span className="uppercase">{r.side}</span></p>
                     <p className="num mt-0.5 text-[12px] text-mute">
                       {r.kind === "let-go" ? "would have cost" : "paid"} {cents(r.then)} a share · now {r.now == null ? "no price" : cents(r.now)}
-                      {r.perShare != null && <> · <span className={good ? "text-go" : "text-hold"}>{r.perShare > 0 ? "+" : ""}{cents(r.perShare)}{r.kind === "let-go" ? (good ? " avoided" : " missed") : ""}</span></>}
+                      {r.perShare != null && <> · <span className={good ? "text-go" : "text-hold"}>{Math.abs(r.perShare) < 0.005 ? "under 1¢" : `${r.perShare > 0 ? "+" : "−"}${cents(Math.abs(r.perShare))}`}{r.kind === "let-go" ? (good ? " avoided" : " missed") : ""}</span></>}
                       {" · "}{ago(r.ts)}
                     </p>
                   </div>
