@@ -10,7 +10,7 @@ import { type History, LiveChart, type Tick } from "./ui/LiveChart";
 import { Pass } from "./ui/Pass";
 import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
 import { DeskFull, TrackRecord } from "./ui/record";
-import { PracticeBoard } from "./ui/practice";
+import { StrategyLibrary } from "./ui/library";
 import { Marketplace } from "./ui/market";
 import { PerpsPaper } from "./ui/perps";
 import { Landing } from "./ui/landing";
@@ -330,7 +330,7 @@ export default function Page() {
         </section>
         )}
         {connected && <TrackRecord s={s} />}
-        {connected && <PracticeBoard s={s} />}
+        {connected && <StrategyLibrary s={s} onPractice={() => { setView("me"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
         {connected && <Marketplace s={s} wallet={wallet} me={me} reloadMe={reloadMe} />}
 
         {(err || s.warnings.length > 0 || noSol || !s.llmLive || s.readOnly) && (

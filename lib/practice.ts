@@ -62,6 +62,12 @@ export interface PracticeResult {
   best: number | null;
   worst: number | null;
   recent: PracticeTrade[];
+  /** Each priced trade's result at today's price, in the order it was taken (the last 40). Not a curve over time:
+   *  no past prices are stored, so this is one bar per trade, all marked now. */
+  strip: { pnl: number; ts: number }[];
+  /** When the first and the last trade were taken, or null before the first. */
+  firstTs: number | null;
+  lastTs: number | null;
 }
 
 /** Would this template take this decision? Uses only what the receipt itself recorded at the time. */
@@ -110,6 +116,8 @@ export function runPractice(t: Rules, a: { receipts: Receipt[]; since: number; s
     returnPct: invested > 0 ? Number((((value - invested) / invested) * 100).toFixed(1)) : null,
     best: per.length ? r2(Math.max(...per)) : null, worst: per.length ? r2(Math.min(...per)) : null,
     recent: trades.slice(-5).reverse(),
+    strip: priced.slice(-40).map((x) => ({ pnl: r2(x.shares * (x.now as number) - x.usdc), ts: x.ts })),
+    firstTs: trades[0]?.ts ?? null, lastTs: trades[trades.length - 1]?.ts ?? null,
   };
 }
 

@@ -6,7 +6,7 @@ import { NET } from "@/lib/network";
 import { useState } from "react";
 import { crewForReceipt } from "@/lib/explain";
 import { AgentGraph } from "./agent-graph";
-import { PracticeBoard } from "./practice";
+import { StrategyLibrary } from "./library";
 import { Marketplace } from "./market";
 import { TrackRecord } from "./record";
 import { type Any, Counter, ago } from "./kit";
@@ -99,7 +99,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
 
       <DecisionGraph s={s} />
       <TrackRecord s={s} />
-      <PracticeBoard s={s} />
+      <StrategyLibrary s={s} onPractice={onTry} />
       <Marketplace s={s} onConnect={onTry} />
 
       {/* Why not just copy */}

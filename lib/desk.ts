@@ -7,6 +7,7 @@ import { dailyReset, repeatOf } from "./caps";
 import { feeConfig, feeSensitivity } from "./fees";
 import { PRACTICE, TEMPLATES, TEMPLATES_SINCE, board } from "./practice";
 import { marketplace, rulesFor } from "./social-view";
+import { libraryRows } from "./library";
 import { anchor, execRef, judge, source, sourceById, stateStore, venue } from "./wiring";
 import { applyLesson, effective, learningOn, proposeLessons } from "./learning";
 import { perpsOn, readPerps } from "./perps";
@@ -514,6 +515,10 @@ export async function snapshot() {
       name: `${s.name} by ${d.profiles[s.owner]?.name ?? s.owner.slice(0, 4)}`, since: s.createdAt, stakeUsdc: 5, rules: s.rules })),
   ];
   const ranking = board(practiceRows, { receipts: d.receipts, pSourceNow: marks, feeBps: fee.bps });
+  const market = marketplace(d, { marks, feeBps: fee.bps });
+  // The strategy library: the same rows, with public rules only (a paid strategy's rules and recent picks stay hidden).
+  const library = libraryRows([...ranking.ranked, ...ranking.early], market).slice(0, 60)
+    .map((r) => ({ ...r, result: { ...r.result, recent: r.kind === "template" ? r.result.recent.slice(0, 3) : [] } }));
   const slim = (rows: typeof ranking.ranked) => rows.slice(0, 20).map(({ rules: _rules, ...r }) => ({ ...r, result: { ...r.result, recent: r.kind === "template" ? r.result.recent.slice(0, 3) : [] } }));
   return {
     brand: BRAND, network: v.network, venue: { id: v.id, name: v.name, network: v.network, unit: v.unit }, source: { id: src.id, name: src.name }, anchor: { id: anc.id, name: anc.name, network: anc.network },
@@ -545,7 +550,8 @@ export async function snapshot() {
       aiPerDecision: decided ? Number((d.receipts.reduce((a, r) => a + r.inferenceUsd, 0) / decided).toFixed(5)) : 0,
       sensitivity: feeSensitivity(d.receipts),
     },
-    market: { strategies: marketplace(d, { marks, feeBps: fee.bps }), creators: Object.keys(d.profiles).length, follows: d.follows.length },
+    library,
+    market: { strategies: market, creators: Object.keys(d.profiles).length, follows: d.follows.length },
     practice: { templates: TEMPLATES, since: TEMPLATES_SINCE, minTrades: PRACTICE.minTrades, stakes: PRACTICE.stakes, ranked: slim(ranking.ranked), early: slim(ranking.early), members: practiceRows.filter((r) => r.kind === "member").length },
     caps: { dailyCap: RAILS.maxDailySpendUsdc, spentToday: day.spent, full: day.full, resetsAt: day.resetsAt,
       repeats: repeats.reduce((a, [, x]) => a + x.skipped, 0), repeatsOf: Object.fromEntries(repeats.map(([id, x]) => [id, x.skipped])) },
