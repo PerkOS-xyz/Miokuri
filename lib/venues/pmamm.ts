@@ -1,6 +1,6 @@
 import { PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient, type MarketAccount, type SwapDirection } from "@pm-amm/sdk";
 import { SOLANA } from "../config";
 import type { BuyQuote, Venue, VenueMarket } from "../ports";
@@ -103,6 +103,18 @@ export const pmAmmVenue: Venue = {
     if ((await conn.getBalance(dest)) >= 0.003 * LAMPORTS_PER_SOL) throw new Error("wallet already has fee money");
     const ix = SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: dest, lamports: Math.round(amount * LAMPORTS_PER_SOL) });
     return sendAndConfirmTransaction(conn, new Transaction().add(ix), [kp], { commitment: "confirmed" });
+  },
+
+  async fundVisitorQuote(address, amount) {
+    await assertDevnet();
+    const { conn, kp } = solWallet();
+    const mint = new PublicKey(SOLANA.usdcMint), dest = new PublicKey(address);
+    const from = getAssociatedTokenAddressSync(mint, kp.publicKey), to = getAssociatedTokenAddressSync(mint, dest);
+    const tx = new Transaction().add(
+      createAssociatedTokenAccountIdempotentInstruction(kp.publicKey, to, dest, mint),
+      createTransferInstruction(from, to, kp.publicKey, Math.round(amount * UNITS)),
+    );
+    return sendAndConfirmTransaction(conn, tx, [kp], { commitment: "confirmed" });
   },
 
   normalizeAddress: (address) => new PublicKey(String(address)).toBase58(),

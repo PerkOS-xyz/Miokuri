@@ -6,8 +6,10 @@ import { type Any, Counter, OUTCOME, Tape, ago, kindOf, pct, pts, short } from "
 import { type History, LiveChart, type Tick } from "./ui/LiveChart";
 import { Pass } from "./ui/Pass";
 import { Funnel, Learned, Verify, hindsight } from "./ui/extras";
+import type { CopyRequest } from "./visitor";
 
 const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => <p className="text-sm text-mute">Loading the wallet…</p> });
+const WALLET_CONNECT = Boolean(process.env.NEXT_PUBLIC_DYNAMIC_ENV_ID);
 
 const AUTO_MIN = process.env.NEXT_PUBLIC_AUTO_TURN_MIN || "";
 const RECEIPTS_PAGE = 8;
@@ -36,6 +38,8 @@ export default function Page() {
   // Receipts shown at once; the rest stay one click away so the page does not run for metres.
   const [shown, setShown] = useState(RECEIPTS_PAGE);
   const [allSources, setAllSources] = useState(false);
+  const [copyReq, setCopyReq] = useState<CopyRequest | null>(null);
+  const visitorRef = useRef<HTMLElement>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [call, setCall] = useState({ url: "", text: "", marketPda: "" });
   const [visitor, setVisitor] = useState(false);
@@ -84,6 +88,18 @@ export default function Page() {
     setPlay({ id, live: false, key: playKey.current });
     passRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []);
+  const openVisitor = useCallback(() => {
+    try { localStorage.setItem("perkos-agent-visitor-on", "1"); } catch { /* private mode */ }
+    setVisitor(true);
+  }, []);
+
+  /** "Copy this decision": open the visitor's wallet with this receipt's market, side and price limit ready to sign. */
+  const copyDecision = useCallback((r: Any) => {
+    setCopyReq({ receiptId: r.id, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate.maxAvgPrice, headline: r.headline });
+    openVisitor();
+    setTimeout(() => visitorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }, [openVisitor]);
+
   const pick = useCallback((id: string) => {
     // A receipt picked from the tape may be further down than the list shows: show enough to include it.
     const at = sRef.current?.receipts.findIndex((r: Any) => r.id === id) ?? -1;
@@ -324,12 +340,14 @@ export default function Page() {
         <div className="mt-8 grid gap-6 lg:grid-cols-[0.95fr_1.25fr]">
           <div className="min-w-0 space-y-5">
             {hasMarkets && (
-              <section className="panel px-4 py-4 sm:px-5">
+              <section ref={visitorRef} className="panel scroll-mt-6 px-4 py-4 sm:px-5">
                 <h2 className="font-display text-lg">Trade next to the agent</h2>
-                <p className="mt-1 text-[13px] text-mute">One tap creates a devnet wallet in your browser, funded with test mUSDC. Before you buy, you see whether the trade still clears its costs.</p>
+                <p className="mt-1 text-[13px] text-mute">{WALLET_CONNECT
+                  ? "Connect your Solana wallet (devnet) and copy any decision the agent made, at the same price limit it gave itself, or trade the mirrors yourself. Test funds come from the faucet."
+                  : "One tap creates a devnet wallet in your browser, funded with test mUSDC. Before you buy, you see whether the trade still clears its costs."}</p>
                 <div className="mt-3">
-                  {visitor ? <Visitor markets={s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }))} onTrade={refresh} />
-                    : <button onClick={() => { try { localStorage.setItem("perkos-agent-visitor-on", "1"); } catch { /* private mode */ } setVisitor(true); }} className="rounded-lg border border-paper/60 px-3 py-2 text-sm hover:bg-paper hover:text-ink">Create my devnet wallet</button>}
+                  {visitor ? <Visitor markets={s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }))} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={refresh} />
+                    : <button onClick={openVisitor} className="rounded-lg border border-paper/60 px-3 py-2 text-sm hover:bg-paper hover:text-ink">{WALLET_CONNECT ? "Connect a wallet" : "Create my devnet wallet"}</button>}
                 </div>
               </section>
             )}
@@ -468,6 +486,9 @@ export default function Page() {
                           {r.anchorUrl ? <a className="link" href={r.anchorUrl} target="_blank" rel="noreferrer">on-chain anchor</a> : <span>not anchored{r.anchor?.error ? `: ${r.anchor.error}` : ""}</span>}
                           <a className="link" href={r.signal.evidenceUrl || undefined} target="_blank" rel="noreferrer">source evidence</a>
                           <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} />
+                          {(r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && s.markets.some((x: Any) => x.pda === r.signal.marketPda) && (
+                            <button onClick={() => copyDecision(r)} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">Copy this decision{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>
+                          )}
                           <a className="link" href={`/api/receipt/${r.id}`} target="_blank" rel="noreferrer">raw bytes</a>
                           <span>inference ${r.inferenceUsd.toFixed(5)}</span>
                         </div>

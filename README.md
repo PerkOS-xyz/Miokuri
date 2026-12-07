@@ -65,6 +65,23 @@ Money and state rules the core keeps, whatever the adapters are:
 - **Visitor trades are verified.** `/api/visit` records a trade only after the venue confirms the transaction,
   its signer and its market on-chain.
 
+## Visitors: connect a wallet, copy a decision
+
+A visitor connects a Solana wallet through **Dynamic** (Phantom, Solflare, Backpack, or an email wallet) or uses a
+throwaway wallet kept in the browser. Both are adapters behind one browser-side port (`lib/wallets/types.ts`), so the
+panel does not know which one it is using. Every signature is checked against the devnet genesis hash first.
+
+**Copy this decision** is a button on every copied receipt. It buys the same market and side with the visitor's own
+wallet, and never at a worse price per share than the agent allowed itself: if the price has moved past that limit,
+nothing is sent. The server records the trade only after it checks on-chain that the transaction is confirmed, signed
+by that wallet and touched that market, and the receipt shows how many visitors copied it.
+
+Test funds come from the pm-AMM faucet. When the faucet hits its shared daily cap, the desk sends 25 test mUSDC once
+per wallet (`/api/stake`, capped per day and in total, keeping a reserve for the agent), and covers fee SOL the same way.
+
+Set `NEXT_PUBLIC_DYNAMIC_ENV_ID` to turn wallet connect on (enable SVM with Solana Devnet in that Dynamic environment).
+Without it, visitors get the browser wallet.
+
 ## Autolearning (on by default)
 
 After every turn the desk marks its own receipts at the source's current price, per source:

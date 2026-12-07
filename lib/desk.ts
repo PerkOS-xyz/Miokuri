@@ -443,7 +443,7 @@ export async function snapshot() {
     judge: { id: j.id, name: j.name, live: j.live() },
     learning: { on: learningOn(), total: d.lessons.length,
       lessons: d.lessons.slice(-20).reverse().map((l) => ({ ...l, sourceLabel: d.sources.find((x) => x.id === l.sourceId)?.label ?? l.sourceId, anchorUrl: l.anchor?.tx ? anc.url(l.anchor.tx) : null })) },
-    receipts: d.receipts.slice(-60).reverse().map((r) => ({ ...r, txUrl: r.execution?.tx ? v.txUrl(r.execution.tx) : null, anchorUrl: r.anchor?.tx ? anc.url(r.anchor.tx) : null })),
+    receipts: d.receipts.slice(-60).reverse().map((r) => ({ ...r, copiedBy: d.visitorTrades.filter((t) => t.copyOf === r.id).length, txUrl: r.execution?.tx ? v.txUrl(r.execution.tx) : null, anchorUrl: r.anchor?.tx ? anc.url(r.anchor.tx) : null })),
     totals: { receipts: d.receipts.length, copied: d.receipts.filter((r) => r.outcome === "COPIED").length, paper: d.receipts.filter((r) => r.outcome === "PAPER").length,
       refused: d.receipts.filter((r) => r.outcome === "NOT_COPIED").length, visitorTrades: d.visitorTrades.length, visitors: new Set(d.visitorTrades.map((v) => v.wallet)).size, spentUsdc: Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2)), ledgerEntries: d.ledger.length, inferenceUsd: Number(d.inferenceUsdTotal.toFixed(5)) },
     // Confirmed buys, newest first: the record the spending caps are computed from.

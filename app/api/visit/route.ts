@@ -9,7 +9,7 @@ export const maxDuration = 60;
  * the venue is asked whether that transaction is confirmed, was signed by that wallet and traded that market.
  */
 export async function POST(req: Request) {
-  const b = (await req.json().catch(() => ({}))) as { wallet?: string; tx?: string; side?: string; usdc?: number; marketPda?: string };
+  const b = (await req.json().catch(() => ({}))) as { wallet?: string; tx?: string; side?: string; usdc?: number; marketPda?: string; copyOf?: string };
   return handle(async () => {
     const v = venue();
     const wallet = v.normalizeAddress(String(b.wallet));
@@ -32,9 +32,13 @@ export async function POST(req: Request) {
       if (!d.markets.some((m) => m.pda === marketPda)) throw new Error("unknown market");
       // The amount the chain shows the wallet paid, when it can be read; otherwise the visitor's figure. Capped either way.
       const usdc = Math.min(checked.quoteSpent ?? claimed, 1000);
-      d.visitorTrades.push({ wallet, tx, side: b.side === "no" ? "no" : "yes", usdc, marketPda, ts: Date.now() });
+      const side = b.side === "no" ? "no" : "yes";
+      // A copy of a decision counts only when that receipt exists and is the same market and side.
+      const of = typeof b.copyOf === "string" ? d.receipts.find((r) => r.id === b.copyOf) : undefined;
+      const copyOf = of && of.signal.marketPda === marketPda && of.signal.side === side ? of.id : undefined;
+      d.visitorTrades.push({ wallet, tx, side, usdc, marketPda, ts: Date.now(), ...(copyOf ? { copyOf } : {}) });
       if (d.visitorTrades.length > 1000) d.visitorTrades = d.visitorTrades.slice(-1000);
-      log("desk", `Visitor ${wallet.slice(0, 4)}…${wallet.slice(-4)} traded ${b.side === "no" ? "NO" : "YES"} from its own wallet`); save();
+      log("desk", `Visitor ${wallet.slice(0, 4)}…${wallet.slice(-4)} ${copyOf ? `copied ${copyOf}` : "traded"} ${side.toUpperCase()} from its own wallet`); save();
     }, 25_000);
   }, { write: true });
 }

@@ -221,7 +221,10 @@ export interface DeskData {
   callsToday: { day: string; n: number };
   gasSent: string[];
   gasToday: { day: string; n: number };
-  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number }[];
+  /** Visitor wallets that got test quote currency from the desk (the faucet was out), and today's count. */
+  stakeSent: string[];
+  stakeToday: { day: string; n: number };
+  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string }[];
   /** Everything the desk learned from its own receipts, oldest first. */
   lessons: Lesson[];
   lessonSeq: number;

@@ -26,7 +26,8 @@ import { PmAmmClient } from "@pm-amm/sdk";
 import bs58 from "bs58";
 
 export const DEVNET = {
-  rpc: "https://api.devnet.solana.com",
+  // Browser RPC. Public on purpose (it ships in the page): use a key restricted to this site's domains.
+  rpc: process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com",
   genesisHash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
   programId: new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"),
   usdcMint: new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ"), // mUSDC, 6 dp

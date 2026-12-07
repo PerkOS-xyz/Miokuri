@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",
+    "@dynamic-labs/sdk-react-core": "^5.23.1",
+    "@dynamic-labs/solana": "^5.23.1",
     "@neondatabase/serverless": "^1.2.2",
     "@pm-amm/sdk": "^0.2.0",
     "@solana/spl-token": "^0.4.15",
@@ -29,5 +31,8 @@
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@solana/web3.js": "$@solana/web3.js"
   }
 }
