@@ -70,6 +70,7 @@ export default function SimpleDesk(p: Props) {
   const [amt, setAmt] = useState(me?.member.strategy?.stakeUsdc ?? 5);
   const [ask, setAsk] = useState<"why" | "lose" | "wait" | null>(null);
   const [passed, setPassed] = useState(false);
+  const [showReceipt, setShowReceipt] = useState(false);
 
   if (!m) return <p className="p-8 text-mute">No market yet.</p>;
   const a = t.accts[m.pda];
@@ -129,17 +130,20 @@ export default function SimpleDesk(p: Props) {
           <p className="mt-2 text-[13px] text-mute">Closes in {daysLeft(m.endTs)} · test money on Solana devnet</p>
 
           {crowdYes != null && priceYes != null && (
-            <section className="mt-7" aria-label="What the crowd thinks">
-              <div className="flex items-baseline justify-between text-[13px]">
-                <span className="text-mute">The crowd on {sourceName} says</span>
+            <section className="mt-8" aria-label="What the crowd thinks">
+              <h2 className="font-display text-[22px]">What the crowd thinks</h2>
+              <div className="mt-3 flex items-baseline justify-between text-[13px]">
+                <span className="text-mute">On {sourceName}</span>
                 <span><b className="font-display text-2xl font-normal text-src">{pc(crowdYes)}</b> <span className="text-mute">chance of YES</span></span>
               </div>
               <div className="relative mt-3 h-3 rounded-full bg-ink-3">
                 <div className="absolute inset-y-0 left-0 rounded-full bg-src/70" style={{ width: pc(crowdYes) }} />
                 <div className="absolute -top-1.5 h-6 w-0.5 bg-paper" style={{ left: pc(priceYes) }} title={`YES costs ${cents(priceYes)} here`} />
               </div>
-              <div className="relative mt-1.5 h-5 text-[11.5px]">
-                <span className="absolute -translate-x-1/2 whitespace-nowrap text-paper" style={{ left: pc(priceYes) }}>here YES costs {cents(priceYes)}</span>
+              <div className="num relative mt-1.5 h-5 text-[11px] text-dim">
+                <span className="absolute left-0">0%</span>
+                <span className="absolute -translate-x-1/2 whitespace-nowrap font-sans text-[11.5px] text-paper" style={{ left: pc(priceYes) }}>here YES costs {cents(priceYes)}</span>
+                <span className="absolute right-0">100%</span>
               </div>
               <p className="mt-3 text-[14px] leading-relaxed text-paper/90">
                 {Math.abs(crowdYes - priceYes) < 0.015
@@ -149,16 +153,27 @@ export default function SimpleDesk(p: Props) {
             </section>
           )}
 
-          <section className="mt-8 border-t border-line pt-6" aria-label="What Miokuri did">
+          <section className="mt-10" aria-label="What Miokuri did">
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/miokuri-avatar-256.webp" alt="" width={36} height={36} className="h-9 w-9 rounded-full" />
-              <div>
-                <p className="text-[13px] text-mute">Miokuri&apos;s last decision here {last ? <span className="text-dim">· {ago(last.ts)}</span> : null}</p>
-                {story && <p className={`text-[12px] font-medium uppercase tracking-wider ${story.verdict === "bought" ? "text-go" : story.verdict === "paper" ? "text-hold" : "text-wash"}`}>{story.verdict === "bought" ? "Bought" : story.verdict === "paper" ? "Practice copy" : "Let it go"}</p>}
-              </div>
+              <h2 className="font-display text-[22px]">What Miokuri did</h2>
             </div>
-            <p className="mt-3 text-[16px] leading-relaxed">{story?.line ?? "Miokuri hasn't decided anything on this market yet."}</p>
+            <div className="mt-3 flex items-center gap-3 text-[12px]">
+              {story && <span className={`rounded border px-1.5 py-0.5 font-medium uppercase tracking-wider ${story.verdict === "bought" ? "border-go/50 text-go" : story.verdict === "paper" ? "border-hold/50 text-hold" : "border-wash/50 text-wash"}`}>{story.verdict === "bought" ? "✓ Bought" : story.verdict === "paper" ? "Practice copy" : "Let it go"}</span>}
+              {last && <span className="text-dim">{ago(last.ts)}</span>}
+              {last && <button onClick={() => setShowReceipt(!showReceipt)} className="ml-auto text-mute hover:text-paper">Receipt {showReceipt ? "▴" : "▾"}</button>}
+            </div>
+            <p className="mt-2 text-[16px] leading-relaxed">{story ? <>&ldquo;{story.line}&rdquo;</> : "Miokuri hasn't decided anything on this market yet."}</p>
+            {last && showReceipt && (
+              <div className="num mt-3 space-y-0.5 border-l border-line pl-3 text-[12px] text-mute">
+                <p>Receipt {last.id} · {new Date(last.ts).toLocaleString()}</p>
+                <p>At decision: YES {cents(last.risk.pAmm)} here · crowd YES {pc(last.signal.pSource)}</p>
+                <p>Gap {(last.risk.costs.gapGross * 100).toFixed(1)} pts · cost {(last.risk.costs.totalCost * 100).toFixed(1)} pts · net {(last.risk.costs.edgeNet * 100).toFixed(1)} pts</p>
+                <p className="break-all">root {last.root}</p>
+                {last.anchorUrl && <a className="link" href={last.anchorUrl} target="_blank" rel="noreferrer">Anchored on Solana devnet ↗</a>}
+              </div>
+            )}
             {last && stale && <p className="mt-2 text-[12.5px] text-mute">That was {ago(last.ts)}. Prices have moved since; the deal on the right uses today&apos;s price.</p>}
             {last && (
               <ul className="mt-4 flex flex-wrap gap-2" aria-label="Safety checks">
@@ -197,8 +212,12 @@ export default function SimpleDesk(p: Props) {
         {/* Right: the deal, in dollars */}
         <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start">
           <section className="rounded-2xl border border-line bg-ink-2 p-5" aria-label="Your move">
-            <h2 className="font-display text-xl">Your move</h2>
-            <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label="Side">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-[22px]">Your move</h2>
+              <span className="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-dim">Test money</span>
+            </div>
+            <p className="mt-4 text-[13px] text-mute">Choose a side</p>
+            <div className="mt-1.5 grid grid-cols-2 gap-2" role="group" aria-label="Side">
               {(["yes", "no"] as const).map((k) => (
                 <button key={k} onClick={() => setSide(k)} aria-pressed={pick === k}
                   className={`rounded-lg border py-2 text-[14px] ${pick === k ? "border-paper bg-paper font-medium text-ink" : "border-line text-mute hover:text-paper"}`}>
@@ -206,16 +225,20 @@ export default function SimpleDesk(p: Props) {
                 </button>
               ))}
             </div>
-            <div className="mt-3 flex gap-2" role="group" aria-label="Amount">
+            <p className="mt-4 text-[13px] text-mute">Your amount</p>
+            <div className="mt-1.5 flex gap-2" role="group" aria-label="Amount">
               {AMOUNTS.map((v) => (
                 <button key={v} onClick={() => setAmt(v)} aria-pressed={amt === v}
                   className={`num flex-1 rounded-lg border py-1.5 text-[13px] ${amt === v ? "border-paper text-paper" : "border-line text-mute hover:text-paper"}`}>${v}</button>
               ))}
             </div>
 
-            <div className="mt-5 space-y-2 text-[15px]">
-              <p className="flex justify-between gap-3"><span>If <b className="font-medium">{S}</b> happens</span><span className="num text-go">{deal ? `${usd(deal.back)} back (+${usd(deal.profit)})` : "…"}</span></p>
-              <p className="flex justify-between gap-3"><span>If <b className="font-medium">{O}</b> happens</span><span className="num text-wash">$0 back (−{usd(amt)})</span></p>
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="text-[10.5px] uppercase tracking-wider text-dim">Possible outcomes</p>
+              <div className="mt-2 space-y-2 text-[15px]">
+                <p className="flex justify-between gap-3 text-go"><span><span aria-hidden>↗ </span>If {S} happens</span><span className="num">{deal ? `${usd(deal.back)} back (+${usd(deal.profit)})` : "…"}</span></p>
+                <p className="flex justify-between gap-3 text-wash"><span><span aria-hidden>↘ </span>If {O} happens</span><span className="num">$0 back (−{usd(amt)})</span></p>
+              </div>
             </div>
             <p className="mt-3 text-[12.5px] leading-relaxed text-mute">
               {deal && crowd != null ? <>It&apos;s worth it if {S} happens more than {pc(deal.breakEven)} of the time. The crowd says {pc(crowd)}. {worth ? <span className="text-go">That&apos;s a good deal.</span> : <span className="text-wash">That&apos;s not enough.</span>} </> : null}
@@ -239,7 +262,7 @@ export default function SimpleDesk(p: Props) {
           </section>
 
           <section className="mt-6" aria-label="Your money">
-            <h2 className="text-[13px] text-mute">Your money</h2>
+            <h2 className="font-display text-[22px]">Your money</h2>
             {!conn ? <p className="mt-2 text-[14px] text-mute">Connect a wallet and get free test money to try it.</p> : (
               <>
                 <p className="num mt-1 text-2xl">{usd(wallet.balances?.usdc ?? 0)} <span className="text-[13px] text-mute">test money</span></p>
