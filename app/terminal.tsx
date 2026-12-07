@@ -247,7 +247,9 @@ function OrderForm({ m, t, conn, wallet, book, me, connect, className }: Props &
           <div className="rounded-lg border border-go/30 bg-go/5 px-3 py-2">
             <p className="text-[10.5px] uppercase tracking-wider text-go">Agent&apos;s last decision here · {last.id}</p>
             <p className="mt-0.5 text-[12px] text-paper">{last.headline}</p>
-            {conn && lastOpen ? (
+            {conn && me?.copies.some((x) => x.receiptId === last.id) ? (
+              <p className="num mt-1 text-[11.5px] text-go">You copied this decision ✓ · see My copies below</p>
+            ) : conn && lastOpen ? (
               <button disabled={!!t.busy || t.low(amt)} onClick={() => t.buy(m.pda, last.signal.side, amt, { receiptId: last.id, marketPda: m.pda, side: last.signal.side, maxAvgPrice: last.risk.mandate.maxAvgPrice, headline: last.headline } as CopyRequest)}
                 className="num mt-1.5 rounded-md bg-go px-2.5 py-1 text-[11.5px] font-medium text-ink disabled:opacity-50">
                 {t.busy === "copy:" + last.id ? "Signing…" : `Copy ${last.signal.side.toUpperCase()} · ${amt} mUSDC ≤ ${c(last.risk.mandate.maxAvgPrice)}`}
