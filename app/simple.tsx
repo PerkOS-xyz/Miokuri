@@ -1,0 +1,262 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { quoteSwap } from "@/lib/solana/pm-amm-helpers";
+import { GATE_WORDS, narrate, payout } from "@/lib/explain";
+import { type Any, ago } from "./ui/kit";
+import { WalletMenu } from "./ui/wallet-menu";
+import { ready, useTrader, type CopyRequest, type Me } from "./visitor";
+import type { PageWallet } from "./wallet-root";
+
+interface Props {
+  s: Any;
+  wallet: PageWallet | null;
+  me: Me | null;
+  reloadMe: () => void;
+  refresh: () => void;
+  marketIdx: number;
+  setMarketIdx: (i: number) => void;
+  connect: (then: "stay" | "me") => void;
+  goDesk: () => void;
+  setMode: (m: "simple" | "pro") => void;
+}
+
+const AMOUNTS = [1, 5, 10, 25];
+const usd = (x: number) => `$${x.toFixed(2)}`;
+const pc = (p: number) => `${Math.round(p * 100)}%`;
+const cents = (p: number) => `${Math.round(p * 100)}¢`;
+const daysLeft = (endTs: number) => {
+  const s = endTs - Math.floor(Date.now() / 1000);
+  if (s <= 0) return "closed";
+  const d = Math.floor(s / 86400);
+  return d >= 1 ? `${d} day${d === 1 ? "" : "s"}` : `${Math.max(Math.floor(s / 3600), 1)} h`;
+};
+
+export function ModeSwitch({ mode, setMode }: { mode: "simple" | "pro"; setMode: (m: "simple" | "pro") => void }) {
+  return (
+    <div className="flex rounded-lg border border-line p-0.5 text-xs" role="group" aria-label="View">
+      {(["simple", "pro"] as const).map((m) => (
+        <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
+          className={`rounded-md px-3 py-1 ${mode === m ? "bg-paper font-medium text-ink" : "text-mute hover:text-paper"}`}
+          title={m === "pro" ? "Pro shows the chart, the agent book, fees and every number. Nothing is lost when you switch." : "The deal in plain words."}>
+          {m === "simple" ? "Simple" : "Pro"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** My desk for people who have never traded: one market, what the crowd thinks, what Miokuri did and why, and the deal in dollars. */
+export default function SimpleDesk(p: Props) {
+  const { s, wallet, me, marketIdx, setMarketIdx } = p;
+  const markets: Any[] = s.markets;
+  const m: Any = markets[Math.min(marketIdx, markets.length - 1)];
+  const sourceName: string = m?.sourceName ?? s.source?.name ?? "Polymarket";
+  const conn = ready(wallet);
+  const vm = useMemo(() => markets.map((x) => ({ pda: x.pda, name: x.name, pSource: x.pSource })), [markets]);
+  const t = useTrader(wallet, vm, () => { p.refresh(); p.reloadMe(); });
+  const last: Any = useMemo(() => s.receipts.find((r: Any) => r.signal.marketPda === m?.pda), [s.receipts, m?.pda]);
+  const story = last ? narrate(last, sourceName) : null;
+  const [loadedAt] = useState(() => Date.now());
+  const stale = last ? loadedAt - last.ts > 3600_000 : false;
+
+  // The cheap side: where the crowd's chance is higher than the price here.
+  const crowdYes: number | null = m?.pSource ?? null, priceYes: number | null = m?.pAmm ?? null;
+  const cheap: "yes" | "no" = crowdYes != null && priceYes != null && crowdYes - priceYes > 0 ? "yes" : "no";
+  const [side, setSide] = useState<"yes" | "no" | null>(null);
+  const pick = side ?? cheap;
+  const [amt, setAmt] = useState(me?.member.strategy?.stakeUsdc ?? 5);
+  const [ask, setAsk] = useState<"why" | "lose" | "wait" | null>(null);
+  const [passed, setPassed] = useState(false);
+
+  if (!m) return <p className="p-8 text-mute">No market yet.</p>;
+  const a = t.accts[m.pda];
+  const q = a ? quoteSwap(a, pick === "yes" ? "usdcToYes" : "usdcToNo", Math.round(amt * 1e6)) : null;
+  const shares = q ? q.out / 1e6 : null;
+  const fee = q ? q.fee / 1e6 : null;
+  const deal = shares ? payout(amt, shares) : null;
+  const crowd = crowdYes == null ? null : pick === "yes" ? crowdYes : 1 - crowdYes;
+  const S = pick.toUpperCase(), O = pick === "yes" ? "NO" : "YES";
+  const worth = deal && crowd != null ? crowd > deal.breakEven + 0.015 : false;
+  // Copy Miokuri's own decision when it was a buy on this side and the price is still inside its limit.
+  const copyable = last && (last.outcome === "COPIED" || last.outcome === "PAPER") && last.risk.mandate && last.signal.side === pick
+    && deal && deal.breakEven <= last.risk.mandate.maxAvgPrice && !me?.copies.some((c) => c.receiptId === last.id);
+  const held = me?.positions.filter((x) => x.yes + x.no > 0) ?? [];
+
+  const buy = async () => {
+    setPassed(false);
+    if (copyable) await t.buy(m.pda, pick, amt, { receiptId: last.id, marketPda: m.pda, side: pick, maxAvgPrice: last.risk.mandate.maxAvgPrice, headline: last.headline } as CopyRequest);
+    else await t.buy(m.pda, pick, amt);
+  };
+
+  return (
+    <div className="mx-auto flex min-h-[100dvh] max-w-[1120px] flex-col px-4 pb-10 pt-4 sm:px-6">
+      <header className="flex flex-wrap items-center gap-3">
+        <button onClick={p.goDesk} className="flex items-center gap-2" title="Miokuri's public desk">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/miokuri-avatar-256.webp" alt="Miokuri" width={32} height={32} className="h-8 w-8 rounded-lg" />
+          <span className="font-display text-lg">Miokuri</span>
+        </button>
+        <span className="text-[13px] text-mute">Your desk</span>
+        <div className="ml-auto flex items-center gap-2">
+          <ModeSwitch mode="simple" setMode={p.setMode} />
+          <WalletMenu wallet={wallet} active onConnect={() => p.connect("stay")} onOpenDesk={undefined} />
+        </div>
+      </header>
+
+      {markets.length > 1 && (
+        <nav className="mt-5 flex gap-2 overflow-x-auto text-[13px]" aria-label="Markets">
+          {markets.map((x: Any, i: number) => (
+            <button key={x.pda} onClick={() => { setMarketIdx(i); setSide(null); setAsk(null); }}
+              className={`shrink-0 rounded-full border px-3 py-1 ${i === marketIdx ? "border-paper text-paper" : "border-line text-mute hover:text-paper"}`}>
+              {x.name.replace(/^Will /, "").replace(/\?$/, "")}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <div className="mt-6 grid gap-8 lg:grid-cols-[1.35fr_1fr]">
+        {/* Left: the question, what the crowd thinks, what Miokuri did */}
+        <div className="min-w-0">
+          <h1 className="font-display text-[28px] leading-tight sm:text-[34px]">{m.name}</h1>
+          <p className="mt-2 text-[13px] text-mute">Closes in {daysLeft(m.endTs)} · test money on Solana devnet</p>
+
+          {crowdYes != null && priceYes != null && (
+            <section className="mt-7" aria-label="What the crowd thinks">
+              <div className="flex items-baseline justify-between text-[13px]">
+                <span className="text-mute">The crowd on {sourceName} says</span>
+                <span><b className="font-display text-2xl font-normal text-src">{pc(crowdYes)}</b> <span className="text-mute">chance of YES</span></span>
+              </div>
+              <div className="relative mt-3 h-3 rounded-full bg-ink-3">
+                <div className="absolute inset-y-0 left-0 rounded-full bg-src/70" style={{ width: pc(crowdYes) }} />
+                <div className="absolute -top-1.5 h-6 w-0.5 bg-paper" style={{ left: pc(priceYes) }} title={`YES costs ${cents(priceYes)} here`} />
+              </div>
+              <div className="relative mt-1.5 h-5 text-[11.5px]">
+                <span className="absolute -translate-x-1/2 whitespace-nowrap text-paper" style={{ left: pc(priceYes) }}>here YES costs {cents(priceYes)}</span>
+              </div>
+              <p className="mt-3 text-[14px] leading-relaxed text-paper/90">
+                {Math.abs(crowdYes - priceYes) < 0.015
+                  ? <>Here the price matches what the crowd thinks. No side is cheap right now.</>
+                  : <>Here {cheap === "no" ? "YES is priced higher" : "YES is priced lower"} than the crowd thinks, so <b className="font-medium text-go">{cheap.toUpperCase()} is the cheap side</b>: {cents(cheap === "no" ? 1 - priceYes : priceYes)} for something the crowd gives {pc(cheap === "no" ? 1 - crowdYes : crowdYes)}.</>}
+              </p>
+            </section>
+          )}
+
+          <section className="mt-8 border-t border-line pt-6" aria-label="What Miokuri did">
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/miokuri-avatar-256.webp" alt="" width={36} height={36} className="h-9 w-9 rounded-full" />
+              <div>
+                <p className="text-[13px] text-mute">Miokuri&apos;s last decision here {last ? <span className="text-dim">· {ago(last.ts)}</span> : null}</p>
+                {story && <p className={`text-[12px] font-medium uppercase tracking-wider ${story.verdict === "bought" ? "text-go" : story.verdict === "paper" ? "text-hold" : "text-wash"}`}>{story.verdict === "bought" ? "Bought" : story.verdict === "paper" ? "Practice copy" : "Let it go"}</p>}
+              </div>
+            </div>
+            <p className="mt-3 text-[16px] leading-relaxed">{story?.line ?? "Miokuri hasn't decided anything on this market yet."}</p>
+            {last && stale && <p className="mt-2 text-[12.5px] text-mute">That was {ago(last.ts)}. Prices have moved since; the deal on the right uses today&apos;s price.</p>}
+            {last && (
+              <ul className="mt-4 flex flex-wrap gap-2" aria-label="Safety checks">
+                {last.risk.gates.map((g: Any, i: number) => {
+                  const w = GATE_WORDS[g.id];
+                  // Risk stops at the first check that says no; the ones after it were never looked at.
+                  const first = last.risk.gates.findIndex((x: Any) => !x.pass);
+                  const skipped = first >= 0 && i > first;
+                  const state = skipped ? "skip" : g.pass ? "pass" : "fail";
+                  return (
+                    <li key={g.id} title={skipped ? "Not checked: an earlier check already said no" : w ? (g.pass ? w.pass : w.fail) : g.label}
+                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] ${state === "pass" ? "border-go/40 text-go" : state === "fail" ? "border-wash/50 text-wash" : "border-line text-dim"}`}>
+                      <span aria-hidden>{state === "pass" ? "✓" : state === "fail" ? "✕" : "–"}</span>{w?.name ?? g.id}<span className="sr-only">{state === "skip" ? "not checked" : state === "pass" ? "passed" : "failed"}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="mt-5 flex flex-wrap gap-2 text-[13px]">
+              {([["why", "Why?"], ["lose", "What can I lose?"], ["wait", "What if I wait?"]] as const).map(([k, label]) => (
+                <button key={k} onClick={() => setAsk(ask === k ? null : k)} className={`rounded-lg border px-3 py-1.5 ${ask === k ? "border-paper text-paper" : "border-line text-mute hover:text-paper"}`}>{label}</button>
+              ))}
+            </div>
+            {ask && (
+              <p className="mt-3 rounded-lg bg-ink-2 px-4 py-3 text-[14px] leading-relaxed text-paper/90">
+                {ask === "why" && (last
+                  ? <>Miokuri only buys when the crowd&apos;s chance is clearly higher than the price, after the fee and the price moving against it. Each check above has to pass. {story?.verdict === "let go" ? "One didn't, so it waited. Letting a trade go is the most common right answer." : "They all did."}</>
+                  : <>It hasn&apos;t looked at this market yet.</>)}
+                {ask === "lose" && (deal ? <>Only what you put in. With {usd(amt)} on {S}, the worst case is {O} happens and you get $0 back: you lose {usd(amt)}, nothing more. No borrowing, no extra charges.</> : <>Only what you put in, never more.</>)}
+                {ask === "wait" && <>Nothing is lost by waiting. Prices here move when people trade and when the crowd changes its mind. Miokuri checks again every few minutes; if the deal gets better it shows up here.</>}
+              </p>
+            )}
+          </section>
+        </div>
+
+        {/* Right: the deal, in dollars */}
+        <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+          <section className="rounded-2xl border border-line bg-ink-2 p-5" aria-label="Your move">
+            <h2 className="font-display text-xl">Your move</h2>
+            <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label="Side">
+              {(["yes", "no"] as const).map((k) => (
+                <button key={k} onClick={() => setSide(k)} aria-pressed={pick === k}
+                  className={`rounded-lg border py-2 text-[14px] ${pick === k ? "border-paper bg-paper font-medium text-ink" : "border-line text-mute hover:text-paper"}`}>
+                  {k.toUpperCase()}{k === cheap ? <span className={`ml-1.5 text-[11px] ${pick === k ? "text-ink/60" : "text-go"}`}>cheap side</span> : null}
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 flex gap-2" role="group" aria-label="Amount">
+              {AMOUNTS.map((v) => (
+                <button key={v} onClick={() => setAmt(v)} aria-pressed={amt === v}
+                  className={`num flex-1 rounded-lg border py-1.5 text-[13px] ${amt === v ? "border-paper text-paper" : "border-line text-mute hover:text-paper"}`}>${v}</button>
+              ))}
+            </div>
+
+            <div className="mt-5 space-y-2 text-[15px]">
+              <p className="flex justify-between gap-3"><span>If <b className="font-medium">{S}</b> happens</span><span className="num text-go">{deal ? `${usd(deal.back)} back (+${usd(deal.profit)})` : "…"}</span></p>
+              <p className="flex justify-between gap-3"><span>If <b className="font-medium">{O}</b> happens</span><span className="num text-wash">$0 back (−{usd(amt)})</span></p>
+            </div>
+            <p className="mt-3 text-[12.5px] leading-relaxed text-mute">
+              {deal && crowd != null ? <>It&apos;s worth it if {S} happens more than {pc(deal.breakEven)} of the time. The crowd says {pc(crowd)}. {worth ? <span className="text-go">That&apos;s a good deal.</span> : <span className="text-wash">That&apos;s not enough.</span>} </> : null}
+              Fee included{fee != null ? ` (${usd(fee)})` : ""}. Numbers can move before you sign.
+            </p>
+
+            <div className="mt-5">
+              {!conn ? (
+                <button disabled={!wallet} onClick={() => p.connect("stay")} className="w-full rounded-xl bg-paper py-3 text-[15px] font-medium text-ink disabled:opacity-60">Connect a wallet to play</button>
+              ) : t.low(amt) ? (
+                <button disabled={!!t.busy} onClick={t.getFunds} className="w-full rounded-xl bg-paper py-3 text-[15px] font-medium text-ink disabled:opacity-60">{t.busy === "funds" ? "Getting test money…" : "Get free test money"}</button>
+              ) : (
+                <button disabled={!!t.busy || !deal} onClick={buy} className="w-full rounded-xl bg-go py-3 text-[15px] font-medium text-ink disabled:opacity-50">
+                  {t.busy ? "Sign in your wallet…" : copyable ? `Copy Miokuri: ${S} for ${usd(amt)}` : `Buy ${S} for ${usd(amt)}`}
+                </button>
+              )}
+              <button onClick={() => setPassed(true)} className="mt-2 w-full py-1.5 text-[13px] text-mute hover:text-paper">Let it go</button>
+              {passed && <p className="text-center text-[12.5px] text-mute">Good. Passing is often the right call, and it costs nothing.</p>}
+              {t.msg && <p className="mt-2 text-[12.5px] text-mute">{t.msg.text} {t.msg.url && <a className="link" href={t.msg.url} target="_blank" rel="noreferrer">See it on Solana ↗</a>}</p>}
+            </div>
+          </section>
+
+          <section className="mt-6" aria-label="Your money">
+            <h2 className="text-[13px] text-mute">Your money</h2>
+            {!conn ? <p className="mt-2 text-[14px] text-mute">Connect a wallet and get free test money to try it.</p> : (
+              <>
+                <p className="num mt-1 text-2xl">{usd(wallet.balances?.usdc ?? 0)} <span className="text-[13px] text-mute">test money</span></p>
+                {held.length === 0 ? <p className="mt-2 text-[14px] text-mute">You don&apos;t hold anything yet.</p> : (
+                  <ul className="mt-3 space-y-3">
+                    {held.map((x) => {
+                      const sideHeld = x.no > x.yes ? "NO" : "YES", n = Math.max(x.no, x.yes);
+                      const now = x.valueAtSource ?? x.valueAtAmm ?? 0, diff = now - x.spentHere;
+                      return (
+                        <li key={x.pda} className="border-t border-line pt-3 text-[14px] leading-relaxed">
+                          <p className="text-paper">{x.name.replace(/\?$/, "")}: <b className="font-medium">{sideHeld}</b></p>
+                          <p className="text-mute">If {sideHeld} happens you get <span className="num text-paper">{usd(n)}</span>. You put in <span className="num">{usd(x.spentHere)}</span>; it&apos;s worth <span className="num">{usd(now)}</span> today <span className={`num ${diff >= 0 ? "text-go" : "text-wash"}`}>({diff >= 0 ? "+" : "−"}{usd(Math.abs(diff))})</span>.</p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
+        </aside>
+      </div>
+
+      <footer className="mt-auto pt-10 text-[12px] text-dim">Test money on Solana devnet. Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number.</footer>
+    </div>
+  );
+}

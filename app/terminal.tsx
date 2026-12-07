@@ -9,6 +9,7 @@ import { type History, LiveChart, type Tick } from "./ui/LiveChart";
 import { DEFAULT_STAKE, DEFAULT_STRATEGY, ready, useTrader, type CopyRequest, type Me } from "./visitor";
 import type { PageWallet } from "./wallet-root";
 import { WalletMenu } from "./ui/wallet-menu";
+import { ModeSwitch } from "./simple";
 
 interface Props {
   s: Any;
@@ -23,6 +24,7 @@ interface Props {
   connect: (then: "stay" | "me") => void;
   goDesk: () => void;
   onPick: (id: string) => void;
+  setMode: (m: "simple" | "pro") => void;
 }
 
 const c = (p: number | null | undefined, d = 1) => (p == null ? "—" : `${(p * 100).toFixed(d)}c`);
@@ -88,6 +90,7 @@ export default function Terminal(p: Props) {
           <Stat k="Agent decisions" v={book.length} />
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <ModeSwitch mode="pro" setMode={p.setMode} />
           <button onClick={p.goDesk} className="rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper">Public desk</button>
           <WalletMenu wallet={wallet} active onConnect={() => p.connect("stay")} />
         </div>

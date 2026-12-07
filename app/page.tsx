@@ -14,6 +14,7 @@ const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => 
 // One wallet connection for the whole page, loaded in the browser only.
 const WalletRoot = dynamic(() => import("./wallet-root"), { ssr: false });
 const Terminal = dynamic(() => import("./terminal"), { ssr: false, loading: () => <p className="p-8 text-sm text-mute">Opening your desk…</p> });
+const SimpleDesk = dynamic(() => import("./simple"), { ssr: false, loading: () => <p className="p-8 text-sm text-mute">Opening your desk…</p> });
 
 const AUTO_MIN = process.env.NEXT_PUBLIC_AUTO_TURN_MIN || "";
 const RECEIPTS_PAGE = 8;
@@ -48,6 +49,10 @@ export default function Page() {
   // Which page: the agent's public desk, or the visitor's own (?view=me). The URL keeps it across refresh and back.
   const [view, setViewState] = useState<"desk" | "me">("desk");
   const afterConnect = useRef<"stay" | "me" | null>(null);
+  // My desk opens in Simple (the deal in plain words); Pro is the full terminal. The choice is remembered here.
+  const [mode, setModeState] = useState<"simple" | "pro">("simple");
+  const setMode = useCallback((m: "simple" | "pro") => { setModeState(m); try { localStorage.setItem("perkos-agent-mode", m); } catch { /* private mode */ } }, []);
+  useEffect(() => { const t = setTimeout(() => { try { if (localStorage.getItem("perkos-agent-mode") === "pro") setModeState("pro"); } catch { /* */ } }, 0); return () => clearTimeout(t); }, []);
   const visitorRef = useRef<HTMLElement>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [call, setCall] = useState({ url: "", text: "", marketPda: "" });
@@ -241,8 +246,11 @@ export default function Page() {
   return (
     <>
       <WalletRoot onWallet={setWallet} />
-      {view === "me" && hasMarkets ? (
-        <Terminal s={s} wallet={wallet} me={me} reloadMe={reloadMe} refresh={refresh} marketIdx={marketIdx} setMarketIdx={setMarketIdx}
+      {view === "me" && hasMarkets && mode === "simple" ? (
+        <SimpleDesk s={s} wallet={wallet} me={me} reloadMe={reloadMe} refresh={refresh} marketIdx={marketIdx} setMarketIdx={setMarketIdx}
+          connect={connect} goDesk={() => setView("desk")} setMode={setMode} />
+      ) : view === "me" && hasMarkets ? (
+        <Terminal setMode={setMode} s={s} wallet={wallet} me={me} reloadMe={reloadMe} refresh={refresh} marketIdx={marketIdx} setMarketIdx={setMarketIdx}
           history={history} ticks={ticks} connect={connect} goDesk={() => setView("desk")} onPick={(id) => { setView("desk"); setTimeout(() => pick(id), 300); }} />
       ) : (<>
       <Tape receipts={s.receipts} onPick={pick} />

@@ -31,10 +31,10 @@ export function WalletMenu({ wallet, active, onOpenDesk, onConnect }: { wallet: 
   return (
     <div ref={box} className="relative">
       <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}
-        className={`num flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs ${active ? "border-go ring-2 ring-go/25" : "border-line hover:border-paper/50"}`}>
+        className={`num flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs ${active ? "border-go ring-2 ring-go/25" : "border-line hover:border-paper/50"}`}>
         <span className="grid h-5 w-5 place-items-center rounded-full bg-go/20 text-[10px] text-go">{addr.slice(0, 1)}</span>
         <span className="text-paper">{short(addr)}</span>
-        <span className="text-mute">{(wallet.balances?.usdc ?? 0).toFixed(2)} mUSDC</span>
+        <span className="hidden text-mute sm:inline">{(wallet.balances?.usdc ?? 0).toFixed(2)} mUSDC</span>
         <span className="text-dim">▾</span>
       </button>
       {open && (
