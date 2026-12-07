@@ -15,7 +15,8 @@ export function headlineOf(outcome: Receipt["outcome"], s: Signal, risk: RiskVer
   if (outcome === "FAILED") return `Not executed: ${ex?.error ?? "execution failed"}`;
   if (risk.verdict === "GO" && order?.action === "pass") return `Not copied: the Trader passed inside its mandate`;
   const failed = (s.promo ? risk.gates.find((g) => g.id === "mandate" && !g.pass) : undefined) ?? risk.gates.find((g) => !g.pass);
-  return failed?.id === "edge" ? `Not copied: gap ${pts(risk.costs.gapGross)} < cost ${pts(risk.costs.totalCost)}` : `Not copied: ${failed?.detail ?? risk.reason}`;
+  // The edge gate's own words: "gap 3.6 pts − cost 1.0 pts = 2.6 pts net; needs 2.7 pts". Never "gap < cost" when the gap is bigger.
+  return `Not copied: ${failed?.detail ?? risk.reason}`;
 }
 
 /** Independent check: did what happened match what was authorised? Computed, not asked. */
