@@ -29,6 +29,15 @@ t("a take uses the quoted price plus the costs and the fee, and checks the edge 
   assert.equal(takes(copy, rec({ outcome: "COPIED" }), 50).ok, true);
   assert.equal(takes(careful, rec({ signal: { promo: true } }), 50).ok, false, "never promo");
 });
+t("when the desk bought the decision itself, a follower starts from the price after the desk's buy", () => {
+  // YES quoted at 0.40, the desk's buy moved it to 0.43: then = 0.43 + 0.01, edge = 0.05 - 0.03 = 0.02
+  const bought = rec({ outcome: "COPIED", execution: { mode: "onchain", pAfter: 0.43, amountInUsdc: 5, sharesOut: 12, avgPrice: 0.41 } });
+  const r = takes(templateById("bold"), bought, 0);
+  assert.equal(r.ok, true); assert.equal(Number(r.then.toFixed(4)), 0.44);
+  assert.equal(takes(careful, bought, 0).ok, false, "careful needs 4 pts: only 2 are left after the desk's move");
+  // paper fills move nothing
+  assert.equal(Number(takes(templateById("bold"), rec({ outcome: "PAPER", execution: { mode: "paper", pAfter: 0.43 } }), 0).then.toFixed(4)), 0.41);
+});
 t("forward only, one per market and side a day, and the daily cap", () => {
   const rs = [
     rec({ ts: now - 30 * H }),                                  // before since: ignored

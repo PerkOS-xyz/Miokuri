@@ -8,8 +8,8 @@ import type { Receipt } from "./types";
  * Honest by construction:
  *  - Forward only. A practice counts the desk's decisions made AFTER it started, never earlier ones. Templates have a
  *    fixed public start (TEMPLATES_SINCE). Nothing here is a backtest presented as a result.
- *  - Real costs. A practice "buys" at the price the desk was quoted, plus the costs Risk estimated for that trade, plus
- *    Miokuri's copy fee. It is marked at the source's price now. Markets have not resolved: every number is unrealised.
+ *  - Real costs. A practice "buys" at the price the desk was quoted (or, when the desk bought that decision itself, the
+ *    price after the desk's own buy), plus the costs Risk estimated for that trade, plus Miokuri's copy fee. It is marked at the source's price now. Markets have not resolved: every number is unrealised.
  *  - One position per market and side per day, so a market that moves every few minutes is not bought twelve times.
  *  - Ranked only with at least MIN_TRADES priced trades; the rest are listed as "too early".
  *
@@ -70,9 +70,14 @@ export function takes(t: Rules, r: Receipt, feeBps: number): { ok: boolean; then
   if (r.signal.promo || r.risk.pAmm == null || !r.risk.costs) return no;
   if (t.onlyDeskYes && r.outcome !== "COPIED") return no;
   if (t.sources !== "any" && !(t.sources as string[]).includes(r.signal.sourceType)) return no;
-  const quote = tok(r.signal.side, r.risk.pAmm);
+  // When Miokuri bought this decision on-chain, its own buy moved the price: anyone following starts from the price
+  // AFTER that buy, not the quote Miokuri saw. The move comes off the edge too.
+  const before = tok(r.signal.side, r.risk.pAmm);
+  const ex = r.execution;
+  const after = r.outcome === "COPIED" && ex && !ex.error && ex.mode === "onchain" && Number.isFinite(ex.pAfter) ? tok(r.signal.side, ex.pAfter) : before;
+  const quote = Math.max(before, after);
   const then = quote + r.risk.costs.totalCost + feePoints(feeBps, quote);
-  const edge = r.risk.costs.edgeNet - feePoints(feeBps, quote);
+  const edge = r.risk.costs.edgeNet - (quote - before) - feePoints(feeBps, quote);
   if (!(then > 0 && then < 1)) return no;
   if (quote < t.minPrice || quote > t.maxPrice) return no;
   if (!t.onlyDeskYes && edge < t.minEdge) return no;
