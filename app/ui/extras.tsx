@@ -67,8 +67,11 @@ const FIELD: Record<string, (v: Any) => string> = {
 const NAME: Record<string, string> = { minEdgeBps: "edge bar", weight: "size", mode: "mode" };
 
 /** Autolearning: every change the desk made to itself, with its evidence, hashed and anchored like a receipt. */
+const LESSONS_PAGE = 2;
+
 export function Learned({ learning }: { learning: Any }) {
   const lessons: Any[] = learning?.lessons ?? [];
+  const [all, setAll] = useState(false);
   return (
     <section className="panel px-4 py-4 sm:px-5">
       <div className="flex items-center justify-between gap-3">
@@ -80,7 +83,7 @@ export function Learned({ learning }: { learning: Any }) {
       </p>
       {lessons.length === 0 ? (
         <p className="mt-3 text-[12.5px] text-dim">No lesson yet: no source has a clear enough record. A move needs at least three decisions, each ten minutes old, pointing the same way.</p>
-      ) : lessons.slice(0, 6).map((l) => (
+      ) : lessons.slice(0, all ? lessons.length : LESSONS_PAGE).map((l) => (
         <div key={l.id} className="mt-3 border-t border-line pt-3">
           <div className="flex items-center gap-2 text-[11px]">
             <span className={`rounded border px-1.5 py-0.5 uppercase tracking-wider ${KIND[l.kind] ?? "border-line text-mute"}`}>{l.kind}</span>
@@ -97,6 +100,11 @@ export function Learned({ learning }: { learning: Any }) {
           </div>
         </div>
       ))}
+      {lessons.length > LESSONS_PAGE && (
+        <button onClick={() => setAll(!all)} className="mt-3 w-full rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper">
+          {all ? "Show the latest only" : `Show ${lessons.length - LESSONS_PAGE} earlier lesson${lessons.length - LESSONS_PAGE === 1 ? "" : "s"}`}
+        </button>
+      )}
     </section>
   );
 }

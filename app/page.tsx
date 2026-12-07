@@ -11,6 +11,10 @@ const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => 
 
 const AUTO_MIN = process.env.NEXT_PUBLIC_AUTO_TURN_MIN || "";
 const RECEIPTS_PAGE = 8;
+const SOURCES_PAGE = 4;
+const MODE_RANK: Record<string, number> = { execute: 0, paper: 1, pending: 2, ignore: 3 };
+/** Busiest first: sources the desk acts on, then by how many signals they sent. */
+const bySignal = (a: Any, b: Any) => (MODE_RANK[a.mode] ?? 2) - (MODE_RANK[b.mode] ?? 2) || b.score.signals - a.score.signals;
 const EVIDENCE = ["", "claim, no record", "backtest", "paper", "real money, per platform", "real money, on-chain"];
 const SLIP: Record<string, string> = { go: "var(--go)", hold: "var(--hold)", wash: "var(--wash)", dim: "var(--line)" };
 
@@ -31,6 +35,7 @@ export default function Page() {
   const [open, setOpen] = useState<string | null>(null);
   // Receipts shown at once; the rest stay one click away so the page does not run for metres.
   const [shown, setShown] = useState(RECEIPTS_PAGE);
+  const [allSources, setAllSources] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const [call, setCall] = useState({ url: "", text: "", marketPda: "" });
   const [visitor, setVisitor] = useState(false);
@@ -369,7 +374,7 @@ export default function Page() {
               <p className="mt-1 text-[13px] text-mute">Scored only on signals captured after the agent started following them.</p>
               <div className="mt-3 space-y-2">
                 {s.sources.length === 0 && <div className="panel px-4 py-4 text-sm text-mute">Sources appear when a mirror market opens.</div>}
-                {s.sources.map((x: Any) => (
+                {[...s.sources].sort(bySignal).slice(0, allSources ? s.sources.length : SOURCES_PAGE).map((x: Any) => (
                   <div key={x.id} className="panel px-4 py-3">
                     <div className="flex items-start justify-between gap-3">
                       <a className="link text-sm" href={x.url || undefined} target="_blank" rel="noreferrer">{x.label}</a>
@@ -394,6 +399,11 @@ export default function Page() {
                   </div>
                 ))}
               </div>
+              {s.sources.length > SOURCES_PAGE && (
+                <button onClick={() => setAllSources(!allSources)} className="mt-2 w-full rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper">
+                  {allSources ? "Show the busiest only" : `Show ${s.sources.length - SOURCES_PAGE} more source${s.sources.length - SOURCES_PAGE === 1 ? "" : "s"}`}
+                </button>
+              )}
               {s.sources.length > 0 && <p className="mt-2 text-[11px] leading-relaxed text-dim">PnL in mUSDC, marked at the current source price, unrealised. “Source” is the same stake at the source’s own price; “Copied” is what the agent actually got. The difference is the cost of copying.</p>}
             </section>
           </div>
