@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { DEVNET } from "@/lib/burner/burner";
 import { memberMessage, type MemberPayload } from "@/lib/member";
@@ -14,6 +14,10 @@ const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}$${Math.abs(x)
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const nowMs = () => Date.now();
 const LINK_LABEL: Record<string, string> = { x: "X", telegram: "Telegram", farcaster: "Farcaster", website: "Website" };
+/** A creator's shareable page, and an X post that links to it. */
+const pageOf = (wallet: string) => `${typeof window !== "undefined" ? window.location.origin : ""}/c/${wallet}`;
+const shareOnX = (wallet: string, own: boolean) =>
+  `https://x.com/intent/tweet?text=${encodeURIComponent(own ? "My strategies on Miokuri: every yes and every no on Solana." : "Strategies worth a look on Miokuri:")}&url=${encodeURIComponent(pageOf(wallet))}`;
 
 /** One signed marketplace action (cannot move funds). */
 async function act(wallet: PageWallet, action: string, payload: Record<string, unknown>) {
@@ -73,7 +77,13 @@ function Record({ r }: { r: Any }) {
  */
 export function Marketplace({ s, wallet, me, reloadMe, onConnect }: { s: Any; wallet?: PageWallet | null; me?: Me | null; reloadMe?: () => void; onConnect?: () => void }) {
   const m = s.market;
-  const [creator, setCreator] = useState<string | null>(null);
+  // A shared link (/c/<wallet> → "Follow") lands here with ?creator=<wallet>: open that profile.
+  const [creator, setCreator] = useState<string | null>(() => (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("creator") : null));
+  useEffect(() => {
+    if (creator && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("creator") === creator) {
+      document.getElementById("strategies")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [creator]);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<{ id: string; text: string } | null>(null);
   if (!m) return null;
@@ -157,6 +167,10 @@ export function Marketplace({ s, wallet, me, reloadMe, onConnect }: { s: Any; wa
             </div>
             {prof?.bio && <p className="mt-3 text-[13.5px] leading-relaxed text-mute">{prof.bio}</p>}
             <div className="mt-3"><Links links={prof?.links} /></div>
+            <p className="mt-3 flex gap-4 text-[12.5px]">
+              <a className="link text-mute" href={`/c/${creator}`}>Their page ↗</a>
+              <a className="link text-mute" href={shareOnX(creator, creator === wallet?.publicKey?.toBase58())} target="_blank" rel="noreferrer">Share on X ↗</a>
+            </p>
             <p className="mt-4 text-[12.5px] text-dim">{list.filter((c) => c.owner === creator).reduce((a, c) => a + c.followers, 0)} followers across their strategies</p>
             <ul className="mt-3 space-y-2">
               {list.filter((c) => c.owner === creator).map((c) => (
@@ -228,6 +242,10 @@ export function CreatorStudio({ s, me, wallet, reloadMe }: { s: Any; me: Me; wal
               <p className="text-[14px] text-paper">{prof.name}</p>
               {prof.bio && <p className="mt-0.5 text-[12.5px] text-mute">{prof.bio}</p>}
               <div className="mt-1.5"><Links links={prof.links} /></div>
+              <p className="mt-2 flex gap-4 text-[12.5px]">
+                <a className="link text-paper" href={`/c/${wallet.publicKey!.toBase58()}`} target="_blank" rel="noreferrer">Your public page ↗</a>
+                <a className="link text-paper" href={shareOnX(wallet.publicKey!.toBase58(), true)} target="_blank" rel="noreferrer">Share on X ↗</a>
+              </p>
             </div>
             <button onClick={() => setEditProfile(true)} className="shrink-0 text-[12.5px] text-mute hover:text-paper">Edit</button>
           </div>
