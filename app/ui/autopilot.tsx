@@ -110,10 +110,15 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
           <button onClick={turnOn} disabled={!!busy} className="mt-4 w-full rounded-xl bg-paper py-2.5 text-[14px] font-medium text-ink disabled:opacity-60">{busy || "Turn on autopilot"}</button>
           <p className="mt-2 text-[12px] leading-relaxed text-dim">You sign three times: your limits, then two Solana transactions that create your autopilot wallet (you own it) and give Miokuri a limited role inside it. Limits are enforced by code and by Solana, not by the AI. Revoke any time.</p>
           {ap.exists && (
-            <p className="mt-3 border-t border-line pt-3 text-[12.5px] text-mute">
-              Your {ap.account && <a className="link" href={solscan("account", ap.account)} target="_blank" rel="noreferrer">autopilot wallet ↗</a>} still exists and holds {usd(ap.balance)} plus any shares it bought. The autopilot can&apos;t use it.{" "}
-              <button onClick={withdraw} disabled={!!busy} className="text-paper underline underline-offset-2 hover:opacity-80">{busy === "Withdraw" ? "Approve in your wallet…" : "Withdraw all to my wallet"}</button>
-            </p>
+            <div className="mt-4 border-t border-line pt-4">
+              <p className="text-[12.5px] leading-relaxed text-mute">
+                Your {ap.account && <a className="link" href={solscan("account", ap.account)} target="_blank" rel="noreferrer">autopilot wallet ↗</a>} is still yours, and the autopilot can&apos;t use it.
+                {ap.balance > 0 ? ` It holds ${usd(ap.balance)}.` : ""} If anything is left in it, take it back:
+              </p>
+              <div className="mt-2 sm:w-1/2">
+                <Action title="Withdraw all" hint="Money and shares go back to your wallet." busy={busy === "Withdraw"} disabled={!!busy} onClick={withdraw} />
+              </div>
+            </div>
           )}
         </>
       ) : (
@@ -134,10 +139,13 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             <button onClick={fund} disabled={!!busy} className="flex-1 rounded-lg bg-paper py-1.5 text-[13px] font-medium text-ink disabled:opacity-60">{busy === "Add money" ? "Approve in your wallet…" : "Add test money"}</button>
             <button onClick={checkNow} disabled={!!busy || !on} className="rounded-lg border border-line px-3 py-1.5 text-[13px] text-mute hover:text-paper disabled:opacity-50">{busy === "Check now" ? "Checking…" : "Check now"}</button>
           </div>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-            {on ? <button onClick={pause} disabled={!!busy} className="text-mute hover:text-paper">Pause</button> : <button onClick={resume} disabled={!!busy} className="text-mute hover:text-paper">Resume</button>}
-            <button onClick={withdraw} disabled={!!busy} className="text-mute hover:text-paper">Withdraw all to my wallet</button>
-            <button onClick={revoke} disabled={!!busy} className="text-wash hover:opacity-80">Revoke on Solana</button>
+          <p className="mt-5 text-[12.5px] text-mute">You&apos;re in control</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {on
+              ? <Action title="Pause" hint="Stop new buys. Resume any time." busy={busy === "Pause"} disabled={!!busy} onClick={pause} />
+              : <Action title="Resume" hint="Start copying Miokuri's buys again." busy={busy === "Resume"} disabled={!!busy} onClick={resume} />}
+            <Action title="Withdraw all" hint="Money and shares go back to your wallet." busy={busy === "Withdraw"} disabled={!!busy} onClick={withdraw} />
+            <Action title="Revoke on Solana" hint="Take away the autopilot's access for good." busy={busy === "Revoke"} disabled={!!busy} onClick={revoke} danger />
           </div>
           {ap.log.length > 0 && (
             <ol className="mt-4 space-y-2 border-t border-line pt-3" aria-label="What the autopilot did">
@@ -168,6 +176,17 @@ function Pick({ label, values, value, set }: { label: string; values: number[]; 
         ))}
       </div>
     </div>
+  );
+}
+
+/** A control the visitor can't miss: a bordered button with a plain-language line saying what it does. */
+function Action({ title, hint, onClick, disabled, busy, danger }: { title: string; hint: string; onClick: () => void; disabled?: boolean; busy?: boolean; danger?: boolean }) {
+  return (
+    <button onClick={onClick} disabled={disabled}
+      className={`w-full rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-50 ${danger ? "border-wash/50 hover:bg-wash/10" : "border-line hover:border-paper/60 hover:bg-ink-2"}`}>
+      <span className={`block text-[13.5px] font-medium ${danger ? "text-wash" : "text-paper"}`}>{busy ? "Approve in your wallet…" : title}</span>
+      <span className="mt-0.5 block text-[11.5px] leading-snug text-dim">{hint}</span>
+    </button>
   );
 }
 
