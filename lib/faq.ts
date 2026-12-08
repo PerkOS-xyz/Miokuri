@@ -26,6 +26,6 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What does it cost?",
-    a: "Your own trades are free, and practicing a strategy with pretend money is free. Copying a Miokuri decision costs 0.5% of the trade, paid in the same transaction. Not financial advice; no promise of returns.",
+    a: "Your own trades are free, and practicing a strategy with pretend money is free. Copying a Miokuri decision costs 1% of the trade, paid in the same transaction: half goes to Miokuri and half goes back into that market's pool as liquidity. Not financial advice; no promise of returns.",
   },
 ];

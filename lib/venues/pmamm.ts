@@ -113,7 +113,9 @@ export const pmAmmVenue: Venue = {
     // The account's outcome-token accounts are opened outside the role (by the payer), so the role only ever calls pm-AMM.
     const setup = [raw.yesMint, raw.noMint].map((mint) => toPlain(createAssociatedTokenAccountIdempotentInstruction(payer, ata(mint, owner), owner, mint)));
     const swap = await swapIxFor(owner, new PublicKey(market.ref), raw, dir, amountRaw, Math.max(minOutput(q, slippageBps), floorRaw));
-    return acct.run([toPlain(swap)], setup, fee && fee.amount > 0 ? { mint: SOLANA.usdcMint, amountRaw: Math.floor(fee.amount * UNITS + 1e-6), to: fee.to } : undefined);
+    return acct.run([toPlain(swap)], setup, fee && (fee.amount > 0 || (fee.pool?.amount ?? 0) > 0)
+      ? { mint: SOLANA.usdcMint, amountRaw: Math.floor(fee.amount * UNITS + 1e-6), to: fee.to, ...(fee.pool && fee.pool.amount > 0 ? { pool: { amountRaw: Math.floor(fee.pool.amount * UNITS + 1e-6), to: fee.pool.to } } : {}) }
+      : undefined);
   },
 
   agentScope: () => ({ programs: [SOLANA.programId], quoteMint: SOLANA.usdcMint }),
@@ -203,7 +205,7 @@ export const pmAmmVenue: Venue = {
   normalizeAddress: (address) => new PublicKey(String(address)).toBase58(),
   isTxId: (text) => /^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(text),
 
-  async verifyTrade({ tx, wallet, marketRef, feeTo }) {
+  async verifyTrade({ tx, wallet, marketRef, feeTo, poolTo }) {
     await assertNetwork(); // also throws when the RPC does not answer
     const { conn } = solWallet();
     let found: Awaited<ReturnType<typeof conn.getTransaction>> = null;
@@ -226,6 +228,9 @@ export const pmAmmVenue: Venue = {
     // What the fee account received in it, when a fee account is named: Miokuri's fee, read from the chain.
     const feeHeld = (rows: typeof found.meta.preTokenBalances) => (rows ?? []).filter((b) => b.owner === feeTo && b.mint === SOLANA.usdcMint).reduce((a, b) => a + Number(b.uiTokenAmount.amount), 0);
     const fee = feeTo ? (feeHeld(found.meta.postTokenBalances) - feeHeld(found.meta.preTokenBalances)) / UNITS : 0;
+    // The liquidity fund's part, read from the transfer instructions themselves: the fund is the desk, which as the
+    // market's creator also receives part of pm-AMM's own swap fee, so its balance change would count that too.
+    const pool = poolTo ? tokenTransfersTo(found, getAssociatedTokenAddressSync(new PublicKey(SOLANA.usdcMint), new PublicKey(poolTo), true).toBase58(), wallet) / UNITS : 0;
     // Which side it bought: the wallet's YES or NO share balance in this market that went up. Read from the chain,
     // never taken from the visitor's report.
     const [acct] = await this.readMarkets([marketRef]).catch(() => [null]);
@@ -238,7 +243,7 @@ export const pmAmmVenue: Venue = {
     };
     const yes = gained(raw?.yesMint), no = gained(raw?.noMint);
     const side = yes > 0 && yes >= no ? "yes" as const : no > 0 ? "no" as const : undefined;
-    return { ok: true, quoteSpent: spent > 0 ? spent : undefined, ...(side ? { side } : {}), ...(fee > 0 ? { feePaid: Number(fee.toFixed(6)) } : {}) };
+    return { ok: true, quoteSpent: spent > 0 ? spent : undefined, ...(side ? { side } : {}), ...(fee > 0 ? { feePaid: Number(fee.toFixed(6)) } : {}), ...(pool > 0 ? { poolPaid: Number(pool.toFixed(6)) } : {}) };
   },
 
   async verifyPayment({ tx, payer, to }) {
@@ -262,3 +267,28 @@ export const pmAmmVenue: Venue = {
   accountUrl: SOLANA.explorerAccount,
   marketUrl: (m) => (SOLANA.referenceApp ? `${SOLANA.referenceApp}/market/${m.marketId}` : NET.account(m.ref)),
 };
+
+const TOKEN_PROGRAMS = new Set(["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PazSL9JCqk2EkrS"]);
+type FoundTx = { transaction: { message: { staticAccountKeys: PublicKey[]; compiledInstructions: { programIdIndex: number; accountKeyIndexes: number[]; data: Uint8Array }[] } };
+  meta: { loadedAddresses?: { writable: PublicKey[]; readonly: PublicKey[] } | null } | null };
+
+/**
+ * Raw token units moved INTO `dest` by top-level SPL token transfers (Transfer or TransferChecked) that `authority`
+ * signed. Read from the instructions, so other credits to the same account don't count: in particular pm-AMM's own
+ * swap moves the creator's share of its fee from the same visitor to the same desk account, as an INNER transfer.
+ */
+export function tokenTransfersTo(found: FoundTx, dest: string, authority: string): number {
+  const msg = found.transaction.message, loaded = found.meta?.loadedAddresses;
+  const keys = [...msg.staticAccountKeys, ...(loaded?.writable ?? []), ...(loaded?.readonly ?? [])].map((k) => k.toBase58());
+  const all = msg.compiledInstructions.map((ix) => ({ program: ix.programIdIndex, accounts: ix.accountKeyIndexes, data: Buffer.from(ix.data) }));
+  let sum = 0;
+  for (const ix of all) {
+    if (!TOKEN_PROGRAMS.has(keys[ix.program] ?? "") || ix.data.length < 9) continue;
+    // Transfer: [source, destination, authority]. TransferChecked: [source, mint, destination, authority].
+    const kind = ix.data[0];
+    const at = kind === 3 ? { to: 1, by: 2 } : kind === 12 ? { to: 2, by: 3 } : null;
+    if (!at || keys[ix.accounts[at.to]] !== dest || keys[ix.accounts[at.by]] !== authority) continue;
+    sum += Number(ix.data.readBigUInt64LE(1));
+  }
+  return sum;
+}

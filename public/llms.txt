@@ -13,7 +13,7 @@ Site: https://www.miokuri.xyz · X: https://x.com/MiokuriMarket
 
 ## Facts
 - Network today: Solana devnet (test money); mainnet behind one setting.
-- Fees: own trades free; copying a Miokuri decision costs 0.5%, paid in the same transaction.
+- Fees: own trades free; copying a Miokuri decision costs 1%, paid in the same transaction; half goes back into the market's pool as liquidity.
 - Not financial advice; no promise of returns.
 
 ## Pages

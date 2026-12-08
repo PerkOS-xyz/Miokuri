@@ -1,4 +1,5 @@
-import { feeConfig, splitFee } from "./fees";
+import { feeConfig, feeParts, splitFee } from "./fees";
+import { creditPool } from "./liquidity";
 import { rulesFor } from "./social-view";
 import type { Followed } from "./autopilot";
 import { load, log, save, withLock } from "./store";
@@ -128,9 +129,14 @@ export async function runAutopilot(opts: { only?: string } = {}) {
         reservedId = r.id;
 
         // 3. Send.
-        const tx = await v.buyFrom!(acct, market, quote, 150, pick.amount / maxAvg, fee > 0 ? { amount: fee, to: fees.wallet } : undefined);
+        // The fee's pool part goes to the liquidity fund where this wallet granted the pool role; otherwise all of it
+        // goes to the treasury, as before the fund existed.
+        const parts = acct.poolRole && fees.poolWallet ? feeParts(fee, fees.poolShare) : { treasury: fee, pool: 0 };
+        const tx = await v.buyFrom!(acct, market, quote, 150, pick.amount / maxAvg,
+          fee > 0 ? { amount: parts.treasury, to: fees.wallet, ...(parts.pool > 0 ? { pool: { amount: parts.pool, to: fees.poolWallet } } : {}) } : undefined);
         settle.push({ wallet, id: r.id, tx });
-        trades.push({ wallet, tx, side: r.signal.side, usdc: pick.amount, marketPda: r.signal.marketPda, ts: Date.now(), copyOf: r.id, auto: true, via: pick.via, ...(fee > 0 ? { fee } : {}) });
+        trades.push({ wallet, tx, side: r.signal.side, usdc: pick.amount, marketPda: r.signal.marketPda, ts: Date.now(), copyOf: r.id, auto: true, via: pick.via,
+          ...(parts.treasury > 0 ? { fee: parts.treasury } : {}), ...(parts.pool > 0 ? { pool: parts.pool } : {}) });
         note("bought", `Copied ${r.id}: bought ${quote.sharesOut.toFixed(2)} ${r.signal.side.toUpperCase()} for $${pick.amount.toFixed(2)}${fee > 0 ? ` (Miokuri fee $${fee.toFixed(3)} included)` : ""}. ${pick.why}`, { receiptId: r.id, tx });
       } catch (e) {
         const msg = (e as Error).message.split("\n")[0];
@@ -156,7 +162,12 @@ export async function runAutopilot(opts: { only?: string } = {}) {
         if (x.tx) e.tx = x.tx;
         else if (x.release) { s.recent = s.recent.filter((y) => y !== e); s.total = Math.max(0, Number((s.total - e.usdc).toFixed(6))); }
       }
-      for (const t of trades) if (!d.visitorTrades.some((x) => x.tx === t.tx)) d.visitorTrades.push(t);
+      for (const t of trades) {
+        if (d.visitorTrades.some((x) => x.tx === t.tx)) continue;
+        d.visitorTrades.push(t);
+        // The fee's pool part, now in the liquidity fund, is owed to that market's pool.
+        if (t.pool) creditPool(d.liquidityFund, t.marketPda, t.pool);
+      }
       if (d.visitorTrades.length > 1000) d.visitorTrades = d.visitorTrades.slice(-1000);
       for (const n of notes) {
         // A repeated "no" for the same reason is noise: keep the first one, refresh its time.

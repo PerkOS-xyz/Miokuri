@@ -77,12 +77,12 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
     let last = "";
     const own = await autopilotAddresses(addr, ap.slot ?? 0);
     if (ap.account && ap.account !== own.wallet) throw new Error("the desk named an autopilot wallet that is not yours. Nothing was sent");
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < 5; round++) {
       const { txs } = await api<{ txs: PlainIx[][] }>("/api/autopilot/prepare", { wallet: addr, action, ...extra });
       if (!txs.length) break;
       for (const t of txs) checkPrepared(t, { action, owner: addr, config: own.config, wallet: own.wallet, quoteMint: NET.quoteMint, agent: ap.agentKey ?? undefined, fundRaw: extra.amount != null ? BigInt(Math.round(extra.amount * 1e6)) : undefined });
       for (const t of txs) last = await wallet.sendInstructions(t.map(real));
-      if (action !== "grant" && action !== "withdraw") break; // grant is two steps (create, then role); withdraw goes a few tokens at a time
+      if (action !== "grant" && action !== "withdraw") break; // grant is up to four steps (create, buy role, fee role, pool role); withdraw goes a few tokens at a time
     }
     return last;
   };

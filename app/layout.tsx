@@ -34,7 +34,7 @@ const JSON_LD = {
     {
       "@type": "WebApplication", "@id": `${SITE}/#app`, name: BRAND.name, url: SITE, description: BRAND.tagline,
       applicationCategory: "FinanceApplication", operatingSystem: "Web", publisher: { "@id": `${SITE}/#org` },
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free to use; copying a Miokuri decision costs 0.5% of the trade." },
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free to use; copying a Miokuri decision costs 1% of the trade, half of which goes back into the market's pool." },
     },
   ],
 };

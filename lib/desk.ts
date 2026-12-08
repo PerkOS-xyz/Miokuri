@@ -5,6 +5,7 @@ import { receiptRoot } from "./receipt";
 import { trackRecord } from "./record";
 import { dailyReset, repeatOf } from "./caps";
 import { feeConfig, feeSensitivity } from "./fees";
+import { owedTotal, reassignClosed, recordDeposit, reinvestPlan, REINVEST_MIN_USDC } from "./liquidity";
 import { PRACTICE, TEMPLATES, TEMPLATES_SINCE, board } from "./practice";
 import { marketplace, rulesFor } from "./social-view";
 import { libraryRows } from "./library";
@@ -395,12 +396,36 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
     for (const q of queue) {
       try { await decide(q.sig, q.cost, q.model); } catch (e) { log("desk", `Decision failed: ${(e as Error).message.slice(0, 160)}`); }
     }
+    try { await reinvestFees(accts); } catch (e) { log("desk", `Copy fees not put back into the pools this turn: ${short(e, 120)}`); }
     if (learningOn()) await learn(pNow);
     if (perpsOn()) { try { await perpsTurn(); } catch (e) { log("risk", `Perps (paper) skipped: ${short(e, 100)}`); } }
     log("desk", `Turn ${d.turn} finished: ${d.receipts.length - before} receipt(s)`);
     save();
     return { turn: d.turn, receipts: d.receipts.length - before };
   });
+}
+
+/**
+ * The liquidity fund at work: the part of the copy fees owed to each live mirror market goes back into that market's
+ * pool as liquidity, once it reaches REINVEST_MIN_USDC. What is owed to a closed market moves to the newest live one.
+ * Never more than the desk's wallet holds; never while the kill switch is on. Each deposit is logged with its tx.
+ */
+async function reinvestFees(accts: (VenueMarket | null)[]) {
+  const d = load();
+  if (d.killSwitch) return;
+  const f = d.liquidityFund;
+  const live = d.markets.filter((_, i) => accts[i] && !accts[i]!.resolved && !accts[i]!.expired).map((m) => m.pda);
+  reassignClosed(f, live);
+  if (owedTotal(f) < REINVEST_MIN_USDC) return;
+  const v = venue();
+  const { quote } = await v.balances();
+  for (const p of reinvestPlan(f, new Set(live), quote)) {
+    const name = d.markets.find((m) => m.pda === p.marketPda)?.name ?? p.marketPda.slice(0, 6);
+    const tx = await v.addLiquidity(p.marketPda, p.usdc);
+    recordDeposit(f, p.marketPda, p.usdc, tx);
+    bust("bal");
+    log("desk", `Put ${p.usdc.toFixed(2)} ${v.unit} of copy fees back into the pool of "${name.slice(0, 48)}" (liquidity fund, tx ${tx.slice(0, 8)}…)`);
+  }
 }
 
 /**
@@ -574,6 +599,12 @@ export async function snapshot() {
       feeBps: fee.bps, feeWallet: fee.wallet, feeAccountUrl: v.accountUrl(fee.wallet),
       feesCollected: Number(paid.reduce((a, t) => a + (t.fee ?? 0), 0).toFixed(6)), feeCopies: paid.length,
       copies: d.visitorTrades.filter((t) => t.copyOf).length,
+      // The fee's pool part: what came in, what is still owed to the pools, and the latest deposits (with their tx).
+      liquidityFund: {
+        poolShare: fee.poolShare, wallet: fee.poolWallet || null, received: d.liquidityFund.received, deposited: d.liquidityFund.deposited,
+        owed: owedTotal(d.liquidityFund),
+        deposits: d.liquidityFund.deposits.slice(-5).reverse().map((x) => ({ ...x, market: d.markets.find((m) => m.pda === x.marketPda)?.name ?? null, url: v.txUrl(x.tx) })),
+      },
       aiPerDecision: decided ? Number((d.receipts.reduce((a, r) => a + r.inferenceUsd, 0) / decided).toFixed(5)) : 0,
       sensitivity: feeSensitivity(d.receipts),
     },

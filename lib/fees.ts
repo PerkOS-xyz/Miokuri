@@ -6,9 +6,15 @@ import type { Receipt } from "./types";
  * visitor's own wallet in the same transaction as the buy. The visitor's own moves are free. On devnet it is charged
  * in test money only, to measure how many copies still clear the bar once the fee is part of the cost.
  *
- *   NEXT_PUBLIC_MIOKURI_FEE_BPS     basis points per copied trade (default 50 = 0.5%; 0 turns the fee off)
- *   NEXT_PUBLIC_MIOKURI_FEE_WALLET  owner of the account the fee lands in (default: the devnet fee treasury)
+ *   NEXT_PUBLIC_MIOKURI_FEE_BPS          basis points per copied trade (default 100 = 1%; 0 turns the fee off; at most 200)
+ *   NEXT_PUBLIC_MIOKURI_FEE_WALLET       owner of the treasury account (default: the devnet fee treasury)
+ *   NEXT_PUBLIC_MIOKURI_FEE_POOL_SHARE   percent of the fee that goes to the liquidity fund instead (default 50; 0 to 100)
+ *   NEXT_PUBLIC_MIOKURI_LIQUIDITY_WALLET owner of the liquidity fund: the desk, which puts it back into the pools
+ *                                        (default: the devnet desk; on mainnet it must be set, or all of the fee goes to the treasury)
  * Public on purpose: the browser builds the visitor's copy transaction and must charge exactly what the server expects.
+ *
+ * The liquidity fund: the desk deposits what it receives into the mirror market the copy was made on, so the pools
+ * that people trade grow with their use (see reinvestFees in desk.ts). Every deposit is logged on the desk.
  *
  * The fee is part of the copy's cost: a copy is only offered when the desk's net edge still clears it, and the price
  * limit is all-in (what the visitor pays per share, fee included, never above the price the desk allowed itself).
@@ -17,13 +23,36 @@ import type { Receipt } from "./types";
 export const PRO = { usdPerMonth: 19, cap: 10_000 };
 
 export const FEE_TREASURY_DEVNET = "A9fiHJrijcoYmUdjsoPAKHZZcpSnkbmTv42xNaAuYVBV";
+/** The devnet desk: on devnet the liquidity fund is the desk's own wallet, which deposits it into the pools. */
+export const LIQUIDITY_FUND_DEVNET = "3Lbb3Npfs1VXD1QoFdjXr9FQVJiSnsu56TbSy3MjdH2K";
 
-export function feeConfig(env: { bps?: string; wallet?: string } = { bps: process.env.NEXT_PUBLIC_MIOKURI_FEE_BPS, wallet: process.env.NEXT_PUBLIC_MIOKURI_FEE_WALLET }) {
-  const raw = Number(env.bps ?? 50);
-  const bps = Number.isFinite(raw) ? Math.min(Math.max(Math.round(raw), 0), 200) : 50;
+export interface FeeConfig { bps: number; wallet: string; poolShare: number; poolWallet: string }
+
+export function feeConfig(env: { bps?: string; wallet?: string; poolShare?: string; poolWallet?: string } = {
+  bps: process.env.NEXT_PUBLIC_MIOKURI_FEE_BPS, wallet: process.env.NEXT_PUBLIC_MIOKURI_FEE_WALLET,
+  poolShare: process.env.NEXT_PUBLIC_MIOKURI_FEE_POOL_SHARE, poolWallet: process.env.NEXT_PUBLIC_MIOKURI_LIQUIDITY_WALLET,
+}): FeeConfig {
+  const raw = Number(env.bps ?? 100);
+  const bps = Number.isFinite(raw) ? Math.min(Math.max(Math.round(raw), 0), 200) : 100;
   // On mainnet there is no default treasury: without NEXT_PUBLIC_MIOKURI_FEE_WALLET the fee is off, never sent to a test key.
-  if (!env.wallet && NET.isMainnet) return { bps: 0, wallet: "" };
-  return { bps, wallet: env.wallet || FEE_TREASURY_DEVNET };
+  if (!env.wallet && NET.isMainnet) return { bps: 0, wallet: "", poolShare: 0, poolWallet: "" };
+  const wallet = env.wallet || FEE_TREASURY_DEVNET;
+  const poolWallet = env.poolWallet || (NET.isMainnet ? "" : LIQUIDITY_FUND_DEVNET);
+  const share = Number(env.poolShare ?? 50);
+  // No liquidity fund named (mainnet without the variable), or the same account as the treasury: all of it to the treasury.
+  const poolShare = !poolWallet || poolWallet === wallet ? 0 : Number.isFinite(share) ? Math.min(Math.max(Math.round(share), 0), 100) : 50;
+  return { bps, wallet, poolShare, poolWallet: poolShare > 0 ? poolWallet : "" };
+}
+
+/**
+ * The fee in two parts: what goes to the treasury and what goes to the liquidity fund. The pool part is rounded down
+ * to the token's precision and the treasury takes the rest, so the two always add up to the fee exactly.
+ */
+export function feeParts(fee: number, poolShare: number, decimals = 6): { treasury: number; pool: number } {
+  const unit = 10 ** decimals;
+  const totalRaw = Math.round(fee * unit);
+  const poolRaw = Math.floor(totalRaw * Math.min(Math.max(poolShare, 0), 100) / 100);
+  return { treasury: (totalRaw - poolRaw) / unit, pool: poolRaw / unit };
 }
 
 /** Split what the visitor wants to put in: the fee (in quote units, rounded down to the token's precision) and what buys shares. */

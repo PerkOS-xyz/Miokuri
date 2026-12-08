@@ -159,8 +159,18 @@ function Earns({ e }: { e: Any }) {
       </div>
       <div className="mt-3 grid gap-5 text-[13px] leading-relaxed text-mute lg:grid-cols-3">
         <p>
-          <span className="text-paper">{pct(e.feeBps)} of each trade you copy</span>, taken from your own wallet in the same transaction as the buy and sent only to Miokuri&apos;s fee account. Your own moves are free, and Miokuri never holds your money.
+          <span className="text-paper">{pct(e.feeBps)} of each trade you copy</span>, taken from your own wallet in the same transaction as the buy.
+          {e.liquidityFund?.poolShare > 0
+            ? <> {100 - e.liquidityFund.poolShare}% goes to Miokuri&apos;s fee account and <span className="text-paper">{e.liquidityFund.poolShare}% goes back into the market&apos;s pool</span>, so the markets you trade get deeper as they&apos;re used.</>
+            : <> It goes only to Miokuri&apos;s fee account.</>}
+          {" "}Your own moves are free, and Miokuri never holds your money.
           <span className="num mt-2 block text-dim">So far: {usd(e.feesCollected)} from {e.feeCopies} copied trade{e.feeCopies === 1 ? "" : "s"}{NET.isMainnet ? "" : " (test money)"}</span>
+          {e.liquidityFund?.poolShare > 0 && (
+            <span className="num mt-1 block text-dim">
+              Back into the pools: {usd(e.liquidityFund.deposited)} deposited{e.liquidityFund.owed > 0 ? `, ${usd(e.liquidityFund.owed)} waiting for the next deposit` : ""}
+              {e.liquidityFund.deposits?.[0]?.url && <> · <a className="link" href={e.liquidityFund.deposits[0].url} target="_blank" rel="noreferrer">latest deposit ↗</a></>}
+            </span>
+          )}
         </p>
         <p>
           <span className="text-paper">The fee is a cost like any other.</span> A copy only goes through when the edge still clears the bar after the fee, and the price limit counts the fee too.

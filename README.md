@@ -30,10 +30,12 @@ limits you sign; its daily cap is enforced on-chain and one signature revokes it
 
 - **Receipts cost a fraction of a cent**, so the desk can anchor every decision, including the thousands of noes.
 - **Swig smart-wallet roles** give Autopilot a narrow, revocable permission: one program (pm-AMM), a daily cap the
-  chain enforces, and a separate fee role that can only pay Miokuri's fee account. The user is the root and can
-  revoke or withdraw at any time.
+  chain enforces, and separate fee roles that can only pay Miokuri's fee account and the liquidity fund. The user is
+  the root and can revoke or withdraw at any time.
 - **pm-AMM** makes a prediction market an on-chain AMM anyone can price against, and the copy fee settles in the
-  same transaction as the trade.
+  same transaction as the trade. Half of the 1% copy fee goes back into the market's pool as liquidity (the desk
+  deposits it with `deposit_liquidity`, logged with its tx), so the pools people trade get deeper with use. The fee
+  and the split are configurable (`NEXT_PUBLIC_MIOKURI_FEE_BPS`, `NEXT_PUBLIC_MIOKURI_FEE_POOL_SHARE`).
 - Perp venues with on-chain settlement (Pacifica, Bullet) are where the next step, live perp copies, goes.
 
 ## Verify it yourself

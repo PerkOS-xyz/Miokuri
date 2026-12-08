@@ -57,7 +57,7 @@ export interface Venue {
    */
   buy(market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number): Promise<string>;
   /** The same buy, made from a visitor's agent account by the autopilot's limited role. Optional. */
-  buyFrom?(acct: ActingAccount, market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number, fee?: { amount: number; to: string }): Promise<string>;
+  buyFrom?(acct: ActingAccount, market: VenueMarket, quote: BuyQuote, slippageBps: number, minSharesOut?: number, fee?: { amount: number; to: string; pool?: { amount: number; to: string } }): Promise<string>;
   /** Native and quote-token balance of any address (agent accounts included). Optional. */
   balancesOf?(address: string): Promise<{ native: number; quote: number }>;
   /** What an agent role needs on this venue: the programs it calls and the token it spends. Optional. */
@@ -88,7 +88,7 @@ export interface Venue {
    * network cannot be asked, so the caller never records what it could not check.
    */
   /** A confirmed trade by `wallet` on `marketRef`, read entirely from the chain: what it spent, which side it bought, and Miokuri's fee in it. */
-  verifyTrade(a: { tx: string; wallet: string; marketRef: string; feeTo?: string }): Promise<{ ok: boolean; reason?: string; quoteSpent?: number; side?: "yes" | "no"; feePaid?: number }>;
+  verifyTrade(a: { tx: string; wallet: string; marketRef: string; feeTo?: string; poolTo?: string }): Promise<{ ok: boolean; reason?: string; quoteSpent?: number; side?: "yes" | "no"; feePaid?: number; poolPaid?: number }>;
   /** Optional: a confirmed payment signed by `payer`, and how much of the quote token each of `to` received in it. */
   verifyPayment?(a: { tx: string; payer: string; to: string[] }): Promise<{ ok: boolean; reason?: string; received: Record<string, number> }>;
 
@@ -237,12 +237,14 @@ export interface ActingAccount {
   payer: string;
   /** Whether the owner granted the fee role: only then can `run` pay Miokuri's fee (and only to the fee account). */
   feeRole: boolean;
+  /** Whether the owner also granted the pool role: only then can `run` pay the fee's pool part to the liquidity fund. */
+  poolRole?: boolean;
   /**
    * Runs `ixs` as `address` under the agent's role; `setup` runs first, outside the role, paid by the agent. With
-   * `fee`, the same transaction also moves that much of the quote token to the fee account, under the fee role.
-   * Returns the tx id.
+   * `fee`, the same transaction also moves that much of the quote token to the fee account, under the fee role,
+   * and `fee.pool` to the liquidity fund under the pool role. Returns the tx id.
    */
-  run(ixs: PlainIx[], setup: PlainIx[], fee?: { mint: string; amountRaw: number; to: string }): Promise<string>;
+  run(ixs: PlainIx[], setup: PlainIx[], fee?: { mint: string; amountRaw: number; to: string; pool?: { amountRaw: number; to: string } }): Promise<string>;
 }
 
 /**
@@ -259,9 +261,9 @@ export interface AgentWallets {
   live(): boolean;
   /** The owner's agent account, whether it exists yet, and whether the autopilot's role is active on it. */
   /** `slot`: which of the owner's derivable addresses is theirs (0 unless someone squatted the first); `taken`: how many were created by someone else. */
-  status(owner: string): Promise<{ account: string; exists: boolean; active: boolean; feeRole: boolean; slot?: number; taken?: number }>;
+  status(owner: string): Promise<{ account: string; exists: boolean; active: boolean; feeRole: boolean; poolRole?: boolean; slot?: number; taken?: number }>;
   /** Transactions (each a list of instructions) the OWNER signs, in order: create the account if needed, then grant the role. */
-  grant(owner: string, a: { perDay: number; programs: string[]; quoteMint: string; fee?: { to: string; perDay: number } }): Promise<PlainIx[][]>;
+  grant(owner: string, a: { perDay: number; programs: string[]; quoteMint: string; fee?: { to: string; perDay: number }; pool?: { to: string; perDay: number } }): Promise<PlainIx[][]>;
   /** One transaction the owner signs to remove the autopilot's role. */
   revoke(owner: string): Promise<PlainIx[]>;
   /** One transaction the owner signs to move these tokens' balances from the agent account to their own wallet. */

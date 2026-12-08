@@ -202,6 +202,16 @@ export interface FleetStatus {
   spendsFunds: boolean;
 }
 
+export interface LiquidityFund {
+  /** USDC received for each mirror market and not yet deposited into its pool. */
+  owed: Record<string, number>;
+  /** Deposits into the pools, newest last (the last 200). */
+  deposits: { ts: number; marketPda: string; usdc: number; tx: string }[];
+  /** Totals since the fund began. */
+  received: number;
+  deposited: number;
+}
+
 export interface DeskEvent { ts: number; role: Role | "desk"; text: string }
 
 export interface DeskData {
@@ -236,7 +246,7 @@ export interface DeskData {
   perpReceipts: PerpReceipt[];
   perpSeq: number;
   stakeToday: { day: string; n: number };
-  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string; /** Placed by the autopilot with the visitor's delegated permission. */ auto?: boolean; /** Miokuri's fee paid in the same transaction, read from the chain. */ fee?: number; /** What the autopilot was following: "desk" or "strategy:<id>". */ via?: string }[];
+  visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string; /** Placed by the autopilot with the visitor's delegated permission. */ auto?: boolean; /** Miokuri's fee paid in the same transaction, read from the chain (treasury part). */ fee?: number; /** The fee's liquidity-fund part, read from the chain. */ pool?: number; /** What the autopilot was following: "desk" or "strategy:<id>". */ via?: string }[];
   /** What the autopilot did or declined for each visitor, newest last. Public facts only. */
   autopilotLog: AutopilotNote[];
   /** What each wallet's autopilot spent and copied, never trimmed by other wallets' activity. A buy is written here
@@ -244,6 +254,8 @@ export interface DeskData {
   autoSpend: Record<string, AutoSpend>;
   /** Subscription payments already used once. Never trimmed: a payment buys one subscription, once. */
   usedPayments: string[];
+  /** The fee's pool part: owed to each mirror market until the desk deposits it there, and every deposit made. */
+  liquidityFund: LiquidityFund;
   /** Receipts that left the 150-receipt window, in compact form, so practice records keep every trade (lib/archive.ts). */
   archive: import("./archive").Archived[];
   /** Each public strategy's forward result, recorded once an hour: the library's curves. Never back-filled. */

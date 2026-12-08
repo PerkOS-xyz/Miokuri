@@ -42,9 +42,13 @@ export async function POST(req: Request) {
       const rules = d.members[owner]?.autopilot;
       if (!rules?.on) throw new Error("save your autopilot limits first (signed), then grant");
       // The fee role may send at most the day's fee on the daily limit (rounded up a cent), and only to the fee account.
+      // It allows the WHOLE fee, so a wallet without the pool role can still pay all of it to the treasury.
+      // The pool role may send at most the pool part of it, and only to the liquidity fund.
       const fee = feeConfig();
       const feeDay = fee.bps > 0 ? Math.ceil(rules.perDayUsdc * fee.bps / 100) / 100 + 0.01 : 0;
-      return { txs: await ag.grant(owner, { perDay: rules.perDayUsdc, programs: scope.programs, quoteMint: scope.quoteMint, ...(feeDay > 0 ? { fee: { to: fee.wallet, perDay: feeDay } } : {}) }) };
+      const poolDay = feeDay > 0 && fee.poolShare > 0 && fee.poolWallet ? Math.ceil(feeDay * fee.poolShare) / 100 + 0.01 : 0;
+      return { txs: await ag.grant(owner, { perDay: rules.perDayUsdc, programs: scope.programs, quoteMint: scope.quoteMint,
+        ...(feeDay > 0 ? { fee: { to: fee.wallet, perDay: feeDay } } : {}), ...(poolDay > 0 ? { pool: { to: fee.poolWallet, perDay: poolDay } } : {}) }) };
     }
     if (b.action === "revoke") return { txs: [await ag.revoke(owner)].filter((t) => t.length) };
     if (b.action === "withdraw") {

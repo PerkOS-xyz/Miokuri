@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-const { splitFee, feePoints, barOf, feeSensitivity, feeConfig, FEE_TREASURY_DEVNET } = await import("../lib/fees.ts");
+const { splitFee, feePoints, barOf, feeSensitivity, feeConfig, feeParts, FEE_TREASURY_DEVNET, LIQUIDITY_FUND_DEVNET } = await import("../lib/fees.ts");
 const { pickTrade } = await import("../lib/autopilot.ts");
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok", name); };
@@ -11,11 +11,29 @@ const yes = (o = {}) => ({
   execution: { mode: "onchain", tx: "T1", avgPrice: 0.5, amountInUsdc: 2, sharesOut: 4 }, ...o,
 });
 
-t("config: 0.5% to the devnet treasury by default, clamped to 0..2%", () => {
-  assert.deepEqual(feeConfig({}), { bps: 50, wallet: FEE_TREASURY_DEVNET });
+t("config: 1% by default, half to the devnet treasury and half to the liquidity fund, clamped to 0..2%", () => {
+  assert.deepEqual(feeConfig({}), { bps: 100, wallet: FEE_TREASURY_DEVNET, poolShare: 50, poolWallet: LIQUIDITY_FUND_DEVNET });
   assert.equal(feeConfig({ bps: "500" }).bps, 200);
   assert.equal(feeConfig({ bps: "-3" }).bps, 0);
-  assert.equal(feeConfig({ bps: "x" }).bps, 50);
+  assert.equal(feeConfig({ bps: "x" }).bps, 100);
+});
+t("config: the pool share is adjustable 0..100, and off when the fund is the treasury itself", () => {
+  assert.equal(feeConfig({ poolShare: "30" }).poolShare, 30);
+  assert.equal(feeConfig({ poolShare: "150" }).poolShare, 100);
+  assert.equal(feeConfig({ poolShare: "-1" }).poolShare, 0);
+  assert.deepEqual(feeConfig({ poolShare: "0" }), { bps: 100, wallet: FEE_TREASURY_DEVNET, poolShare: 0, poolWallet: "" });
+  assert.equal(feeConfig({ wallet: "W", poolWallet: "W" }).poolShare, 0);
+  assert.equal(feeConfig({ wallet: "W", poolWallet: "P", poolShare: "25" }).poolWallet, "P");
+});
+t("the fee splits into treasury and pool parts that always add up to the fee", () => {
+  assert.deepEqual(feeParts(0.02, 50), { treasury: 0.01, pool: 0.01 });
+  assert.deepEqual(feeParts(0.000003, 50), { treasury: 0.000002, pool: 0.000001 });
+  assert.deepEqual(feeParts(0.05, 0), { treasury: 0.05, pool: 0 });
+  assert.deepEqual(feeParts(0.05, 100), { treasury: 0, pool: 0.05 });
+  for (const f of [0.012345, 0.1, 0.987654]) for (const s of [0, 13, 50, 99, 100]) {
+    const p = feeParts(f, s);
+    assert.equal(Math.round((p.treasury + p.pool) * 1e6), Math.round(f * 1e6));
+  }
 });
 t("the fee comes out of the amount, rounded down to the token's precision", () => {
   assert.deepEqual(splitFee(2, 50), { fee: 0.01, trade: 1.99 });

@@ -87,7 +87,8 @@ async function load(owner: string) {
     // Someone else created this address with themselves as root: never grant into it, fund it or trade from it.
     if (swig && !ownedBy(swig, owner)) { taken++; continue; }
     const roles = swig && key ? [...swig.findRolesByEd25519SignerPk(key.publicKey)].filter((r) => r.id !== 0).sort((x, y) => x.id - y.id) : [];
-    return { ...a, swig, role: roles[0] ?? null, feeRole: roles[1] ?? null, roles, taken };
+    // Granted in this order: the buy role, the fee role (treasury), then the pool role (liquidity fund).
+    return { ...a, swig, role: roles[0] ?? null, feeRole: roles[1] ?? null, poolRole: roles[2] ?? null, roles, taken };
   }
   throw new Error("every autopilot wallet address for this wallet was created by someone else: nothing will be sent there. Contact Miokuri.");
 }
@@ -100,7 +101,7 @@ export const swigAgentWallets: AgentWallets = {
 
   async status(owner) {
     const s = await load(owner);
-    return { account: s.wallet.toBase58(), exists: !!s.swig, active: !!s.role, feeRole: !!s.feeRole, slot: s.slot, taken: s.taken };
+    return { account: s.wallet.toBase58(), exists: !!s.swig, active: !!s.role, feeRole: !!s.feeRole, poolRole: !!s.poolRole, slot: s.slot, taken: s.taken };
   },
 
   async grant(owner, a) {
@@ -119,7 +120,14 @@ export const swigAgentWallets: AgentWallets = {
       ? (await getAddAuthorityInstructions(s.swig!, 0, createEd25519AuthorityInfo(key.publicKey),
         Actions.set().tokenRecurringDestinationLimit({ mint, recurringAmount: BigInt(Math.ceil(a.fee.perDay * UNITS)), window: DAY_SLOTS, destination: ata(mint, new PublicKey(a.fee.to)) }).get(), { payer: who })).map(plain)
       : [];
-    if (s.role) return s.feeRole || !a.fee ? [] : [await feeAdd()].filter((t) => t.length);
+    // The pool role: only to the liquidity fund's token account, at most `pool.perDay` per ~day. Granted after the fee
+    // role, as its own role, so wallets granted before it existed keep working (their whole fee goes to the treasury).
+    const poolAdd = async () => a.pool && a.pool.perDay > 0
+      ? (await getAddAuthorityInstructions(s.swig!, 0, createEd25519AuthorityInfo(key.publicKey),
+        Actions.set().tokenRecurringDestinationLimit({ mint, recurringAmount: BigInt(Math.ceil(a.pool.perDay * UNITS)), window: DAY_SLOTS, destination: ata(mint, new PublicKey(a.pool.to)) }).get(), { payer: who })).map(plain)
+      : [];
+    if (s.role && !s.feeRole) return a.fee ? [await feeAdd()].filter((t) => t.length) : [];
+    if (s.role) return s.poolRole || !a.pool ? [] : [await poolAdd()].filter((t) => t.length);
     // Step 2: the autopilot's buy role. Only the venue's programs; at most `perDay` of the quote token per ~day.
     let actions = Actions.set();
     for (const p of a.programs) actions = actions.programLimit({ programId: new PublicKey(p) });
@@ -163,19 +171,28 @@ export const swigAgentWallets: AgentWallets = {
     const key = agentKey();
     const s = await load(owner);
     if (!key || !s.swig || !s.role) return null;
-    const swig = s.swig, roleId = s.role.id, feeRoleId = s.feeRole?.id ?? null, wallet = s.wallet;
+    const swig = s.swig, roleId = s.role.id, feeRoleId = s.feeRole?.id ?? null, poolRoleId = s.poolRole?.id ?? null, wallet = s.wallet;
     return {
       address: s.wallet.toBase58(),
       payer: key.publicKey.toBase58(),
       feeRole: feeRoleId != null,
+      poolRole: poolRoleId != null,
       async run(ixs, setup, fee) {
         await assertNetwork();
         const { conn } = solWallet();
         const inner = await getSignInstructions(swig, roleId, ixs.map(real), false, { payer: key.publicKey });
-        if (fee && fee.amountRaw > 0 && feeRoleId != null) {
+        if (fee && feeRoleId != null) {
           const mint = new PublicKey(fee.mint), to = new PublicKey(fee.to);
-          setup = [...setup, plain(createAssociatedTokenAccountIdempotentInstruction(key.publicKey, ata(mint, to), to, mint))];
-          inner.push(...await getSignInstructions(swig, feeRoleId, [createTransferInstruction(ata(mint, wallet), ata(mint, to), wallet, BigInt(fee.amountRaw))], false, { payer: key.publicKey }));
+          if (fee.amountRaw > 0) {
+            setup = [...setup, plain(createAssociatedTokenAccountIdempotentInstruction(key.publicKey, ata(mint, to), to, mint))];
+            inner.push(...await getSignInstructions(swig, feeRoleId, [createTransferInstruction(ata(mint, wallet), ata(mint, to), wallet, BigInt(fee.amountRaw))], false, { payer: key.publicKey }));
+          }
+          if (fee.pool && fee.pool.amountRaw > 0) {
+            if (poolRoleId == null) throw new Error("no pool role on this autopilot wallet: the pool part was not sent");
+            const pto = new PublicKey(fee.pool.to);
+            setup = [...setup, plain(createAssociatedTokenAccountIdempotentInstruction(key.publicKey, ata(mint, pto), pto, mint))];
+            inner.push(...await getSignInstructions(swig, poolRoleId, [createTransferInstruction(ata(mint, wallet), ata(mint, pto), wallet, BigInt(fee.pool.amountRaw))], false, { payer: key.publicKey }));
+          }
         }
         const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
         const tx = new Transaction({ feePayer: key.publicKey, blockhash, lastValidBlockHeight })
