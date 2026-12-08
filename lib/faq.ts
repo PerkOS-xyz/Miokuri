@@ -6,7 +6,7 @@
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "What is Miokuri?",
-    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. Five AI agents read signals (Polymarket prices, top wallets, posts from X), check each one against its full cost, and copy a trade only when the edge survives fees and funding. Every decision, including every no, gets a receipt anchored on Solana.",
+    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. A crew of five reads signals (Polymarket prices, top wallets, posts from X) and checks each one against its full cost: AI agents read, plan, trade and audit, and Risk is fixed rules no model can bend. It copies a trade only when the edge survives fees and funding. Every decision, including every no, gets a receipt anchored on Solana.",
   },
   {
     q: "How is it different from copying top traders or a Polymarket copy trading bot?",

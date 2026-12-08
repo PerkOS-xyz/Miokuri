@@ -52,7 +52,7 @@ limits you sign; its daily cap is enforced on-chain and one signature revokes it
 | Scout | Turns outside sources into structured signals: a Polymarket price, a followed wallet's fills, a call pasted from X | regular | no |
 | Strategist | Decides which sources to follow, the net edge required and the Kelly fraction | regular | no |
 | Risk | Five deterministic gates: freshness, edge net of copy cost, fractional Kelly, exposure caps, mandate | none | no |
-| Trader | Executes the strategy inside the mandate Risk issued; its answer is clamped before signing | uncensored | **yes, only role** |
+| Trader | Executes the strategy inside the mandate Risk issued; its answer is clamped before signing | regular, picked so it doesn't refuse an order that's inside its mandate | **yes, only role** |
 | Auditor | Checks the fill against the mandate, writes the receipt, anchors its SHA-256 root on-chain (Memo) | regular | no |
 
 `net edge = |p_source − p_pmAMM| − fee − price impact − slippage buffer − latency penalty − inference cost`

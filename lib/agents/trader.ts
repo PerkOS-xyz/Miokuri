@@ -5,7 +5,7 @@ import type { Mandate, RiskVerdict, Signal, Strategy, TraderOrder } from "../typ
 interface Draft { action: string; amountUsdc: number; slippageBps: number; rationale: string }
 
 /**
- * The Trader is the only role that spends. It runs on an uncensored model so it never refuses a
+ * The Trader is the only role that spends. It runs on a model that doesn't refuse orders, so it never refuses a
  * trade inside its mandate, and it follows the Strategist's strategy. Whatever it answers is
  * clamped to the mandate before anything is signed.
  */

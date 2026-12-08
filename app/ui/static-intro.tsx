@@ -29,7 +29,7 @@ export function StaticIntro({ err }: { err?: string }) {
         <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets &amp; perps</p>
         <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
         <p className="mt-5 text-[16px] leading-relaxed text-mute">
-          Miokuri is an AI copy-trading desk on Solana. Five AI agents watch Polymarket and leveraged perp markets and copy a trade
+          Miokuri is an AI copy-trading desk on Solana. A crew of five (AI agents, plus a Risk seat that is fixed rules no model can bend) watches Polymarket and leveraged perp markets and copies a trade
           only when the edge still clears its bar after fees and funding. Copy any decision yourself, or turn on Autopilot and it
           copies for you from a wallet you own, inside limits you set. Every yes and every no is written on Solana, so you can check the record yourself.
         </p>

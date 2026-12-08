@@ -11,7 +11,7 @@ export function outcomeOf(risk: RiskVerdict, order: TraderOrder | null, ex: Exec
 }
 
 export function headlineOf(outcome: Receipt["outcome"], s: Signal, risk: RiskVerdict, order: TraderOrder | null, ex: Execution | null, unit: string): string {
-  if (outcome === "COPIED" || outcome === "PAPER") return `${outcome === "PAPER" ? "Paper-copied" : "Copied"}: ${ex!.amountInUsdc.toFixed(2)} ${unit} on ${s.side.toUpperCase()} at ${(ex!.avgPrice * 100).toFixed(1)}c — edge ${pts(risk.costs.edgeNet)} after ${pts(risk.costs.totalCost)} of cost`;
+  if (outcome === "COPIED" || outcome === "PAPER") return `${outcome === "PAPER" ? "Paper-copied" : "Copied"}: ${ex!.amountInUsdc.toFixed(2)} ${unit} on ${s.side.toUpperCase()} at ${(ex!.avgPrice * 100).toFixed(1)}c — net edge ${pts(risk.costs.edgeNet)}, after ${pts(risk.costs.totalCost)} of cost`;
   if (outcome === "FAILED") return `Not executed: ${ex?.error ?? "execution failed"}`;
   if (risk.verdict === "GO" && order?.action === "pass") return `Not copied: the Trader passed inside its mandate`;
   const failed = (s.promo ? risk.gates.find((g) => g.id === "mandate" && !g.pass) : undefined) ?? risk.gates.find((g) => !g.pass);

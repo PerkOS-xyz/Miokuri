@@ -1,4 +1,4 @@
-import { BRAND, MODELS, RAILS } from "./config";
+import { BRAND, MODELS, RAILS, SOLANA } from "./config";
 import { llmLive } from "./llm";
 import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOnly, writerOk } from "./store";
 import { receiptRoot } from "./receipt";
@@ -609,6 +609,26 @@ export async function snapshot() {
       sensitivity: feeSensitivity(d.receipts),
     },
     library,
+    // Everything a judge or a visitor can check on Solana right now, with the explorer links.
+    proof: (() => {
+      const volume = Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2));
+      const copies = d.visitorTrades.filter((t) => t.copyOf);
+      const fee = feeConfig();
+      return {
+        deskTrades: d.ledger.length, deskVolume: volume,
+        // pm-AMM's own swap fee on that volume; half of it goes to the market's creator, which is the desk.
+        venueFees: Number((volume * v.feeBps / 10_000).toFixed(4)), venueFeeBps: v.feeBps,
+        anchored: d.receipts.filter((r) => r.anchor?.tx).length,
+        copies: copies.length, copyWallets: new Set(copies.map((t) => t.wallet)).size, copyVolume: Number(copies.reduce((a, t) => a + t.usdc, 0).toFixed(2)),
+        links: {
+          desk: bal.address ? v.accountUrl(bal.address) : null,
+          markets: d.markets.slice(-3).reverse().map((m) => ({ name: m.name, url: v.accountUrl(m.pda) })),
+          fee: fee.wallet ? v.accountUrl(fee.wallet) : null,
+          fund: fee.poolWallet ? v.accountUrl(fee.poolWallet) : null,
+          program: v.accountUrl(SOLANA.programId),
+        },
+      };
+    })(),
     market: { strategies: market, creators: Object.keys(d.profiles).length, follows: d.follows.length },
     practice: { templates: TEMPLATES, since: TEMPLATES_SINCE, minTrades: PRACTICE.minTrades, stakes: PRACTICE.stakes, ranked: slim(ranking.ranked), early: slim(ranking.early), members: practiceRows.filter((r) => r.kind === "member").length },
     caps: { dailyCap: RAILS.maxDailySpendUsdc, spentToday: day.spent, full: day.full, resetsAt: day.resetsAt,

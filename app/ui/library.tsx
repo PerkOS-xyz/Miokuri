@@ -71,7 +71,7 @@ export function StrategyLibrary({ s, onPractice }: { s: Any; onPractice?: () => 
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, creator or rule" aria-label="Search strategies"
           className="min-w-[200px] flex-1 rounded-lg border border-line bg-ink-3 px-3 py-1.5 text-[13px] placeholder:text-dim sm:max-w-[280px]" />
         <div className="inline-flex rounded-lg border border-line p-0.5" role="group" aria-label="Kind">
-          {([["all", "All"], ["template", "Templates"], ["strategy", "Creators"], ["member", "Visitors"]] as const).map(([k, l]) => (
+          {([["all", "All"], ["template", "Templates"], ["strategy", "Creators"], ["member", "Visitors"]] as const).filter(([k]) => k === "all" || counts[k] > 0).map(([k, l]) => (
             <button key={k} onClick={() => setKind(k)} aria-pressed={kind === k} disabled={k !== "all" && counts[k] === 0}
               className={`rounded-md px-2.5 py-1 disabled:opacity-40 ${kind === k ? "bg-ink-3 text-paper" : "text-mute hover:text-paper"}`}>
               {l} <span className="num text-dim">{counts[k]}</span>

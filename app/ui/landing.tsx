@@ -52,7 +52,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
           <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets &amp; perps</p>
           <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-mute">
-            Miokuri&apos;s five AI agents watch {sourceName} and leveraged perp markets, and copy a trade only when the edge still clears its bar after fees and funding, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
+            Miokuri&apos;s crew of five (AI agents, plus a Risk seat that is fixed rules no model can bend) watches {sourceName} and leveraged perp markets, and copies a trade only when the edge still clears its bar after fees and funding, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
           </p>
           {/* The two markets, and exactly what is live in each */}
           <div className="mt-5 flex flex-wrap gap-2 text-[12.5px]">
@@ -104,9 +104,10 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
         <Stat v={<><Counter value={s.totals.refused} /> <span className="text-[13px] text-mute">of {s.totals.receipts}</span></>} k="Trades it said no to" />
         <Stat v={<Counter value={s.totals.copied} />} k="Trades it made on-chain" />
         <Stat v={watching} k="Markets it watches" />
-        <Stat v={<Counter value={s.totals.receipts + (s.perps?.receipts?.length ?? 0)} />} k="Receipts anyone can check" />
+        <Stat v={<Counter value={s.totals.receipts + (s.perps?.receipts?.length ?? 0)} />} k={s.perps?.receipts?.length ? `Receipts anyone can check (${s.totals.receipts} trades, ${s.perps.receipts.length} perp checks)` : "Receipts anyone can check"} />
       </section>
 
+      <ProofOnSolana s={s} />
       <TwoMarkets s={s} />
       <DecisionGraph s={s} />
       <TrackRecord s={s} />
@@ -349,4 +350,36 @@ function TwoMarkets({ s }: { s: Any }) {
 const sourceShort = (m: Any) => (m.sourceName ?? "Polymarket").split(" ")[0];
 function Mini({ v, k, tone = "text-paper" }: { v: number; k: string; tone?: string }) {
   return <div className="rounded-xl border border-line bg-ink/40 px-2 py-2"><p className={`text-[20px] leading-none ${tone}`}>{v}</p><p className="mt-1 font-sans text-[11px] text-dim">{k}</p></div>;
+}
+
+const ProofLink = ({ href, children }: { href?: string | null; children: React.ReactNode }) =>
+  href ? <a className="rounded-full border border-line px-3 py-1 text-mute hover:border-paper/40 hover:text-paper" href={href} target="_blank" rel="noreferrer">{children} ↗</a> : null;
+
+/** What anyone can check on Solana right now: the numbers, each next to the account or transaction that proves it. */
+function ProofOnSolana({ s }: { s: Any }) {
+  const p = s.proof;
+  if (!p) return null;
+  const unit = s.venue?.unit ?? NET.unit;
+  const latest = (s.receipts ?? []).find((r: Any) => r.anchorUrl)?.anchorUrl as string | undefined;
+  return (
+    <section className="mt-8 rounded-2xl border border-line bg-ink-2/40 p-5" aria-label="Check it on Solana">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-[16px] text-paper">Check it on Solana</h2>
+        <span className="text-[12px] text-dim">{NET.testMoney ? "Solana devnet, test money" : "Solana mainnet"}</span>
+      </div>
+      <p className="num mt-2 text-[13px] leading-relaxed text-mute">
+        {p.anchored} decisions anchored as Memo receipts · {p.deskTrades} buys by the desk on pm-AMM, {p.deskVolume.toFixed(2)} {unit} in volume ·{" "}
+        {p.venueFees.toFixed(2)} {unit} in pm-AMM swap fees generated ({(p.venueFeeBps / 100).toFixed(0)}%, half to the market&apos;s creator)
+        {p.copies > 0 ? <> · {p.copies} cop{p.copies === 1 ? "y" : "ies"} by {p.copyWallets} wallet{p.copyWallets === 1 ? "" : "s"}, {p.copyVolume.toFixed(2)} {unit}</> : null}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2 text-[12.5px]">
+        <ProofLink href={latest}>Latest receipt (Memo)</ProofLink>
+        <ProofLink href={p.links?.desk}>{p.links?.fund && p.links.fund === p.links.desk ? "Desk wallet, also the liquidity fund" : "Desk wallet"}</ProofLink>
+        {(p.links?.markets ?? []).map((m: Any) => <ProofLink key={m.url} href={m.url}>Market: {String(m.name).replace(/^Will /, "").replace(/\?$/, "").slice(0, 32)}</ProofLink>)}
+        <ProofLink href={p.links?.fee}>Fee account</ProofLink>
+        {p.links?.fund !== p.links?.desk && <ProofLink href={p.links?.fund}>Liquidity fund</ProofLink>}
+        <ProofLink href={p.links?.program}>pm-AMM program</ProofLink>
+      </div>
+    </section>
+  );
 }

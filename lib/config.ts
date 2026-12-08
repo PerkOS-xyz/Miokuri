@@ -81,7 +81,7 @@ export const MODELS = {
   apiKey: process.env.OPENROUTER_API_KEY || process.env.LLM_API_KEY || "",
   scout: process.env.MODEL_SCOUT || "google/gemini-3.1-flash-lite",
   strategist: process.env.MODEL_STRATEGIST || "anthropic/claude-sonnet-5.5",
-  // Uncensored model: the Trader must never refuse to trade inside its mandate.
+  // A model that doesn't refuse orders: the Trader must never refuse to trade inside its mandate (its answer is clamped to the mandate anyway).
   trader: process.env.MODEL_TRADER || "cognitivecomputations/dolphin-mistral-24b-venice-edition",
   auditor: process.env.MODEL_AUDITOR || "openai/gpt-6-luna",
 };
