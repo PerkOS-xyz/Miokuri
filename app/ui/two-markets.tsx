@@ -3,8 +3,8 @@ import type { TwoMarkets } from "@/lib/implied";
 const pc = (x: number) => (x < 0.01 && x > 0 ? "<1%" : x > 0.99 && x < 1 ? ">99%" : `${Math.round(x * 100)}%`);
 const usd = (x: number) => `$${x.toLocaleString("en-US", { maximumFractionDigits: x < 100 ? 2 : 0 })}`;
 const KIND: Record<TwoMarkets["kind"], string> = { "touch-down": "dip to", "touch-up": "reach", above: "close above", below: "close below" };
-/** Within this many points the two markets "roughly agree". */
-const AGREE = 0.05;
+/** Under this many points (as shown, rounded) the two markets "roughly agree". */
+const AGREE = 5;
 
 /**
  * "Two markets, one question": the prediction market's chance and the chance the perp market implies for the same
@@ -14,7 +14,8 @@ export function TwoMarketsBlock({ t, side = "yes", crowdName = "Polymarket" }: {
   const S = side.toUpperCase();
   const perp = side === "yes" ? t.perpYes : 1 - t.perpYes;
   const crowd = t.crowdYes == null ? null : side === "yes" ? t.crowdYes : 1 - t.crowdYes;
-  const gap = crowd == null ? null : crowd - perp;
+  // The sentence uses the same rounded numbers the bars show, so the two always add up.
+  const gap = crowd == null ? null : Math.round(crowd * 100) - Math.round(perp * 100);
   const bar = (p: number, tone: string) => (
     <span className="relative block h-2 flex-1 overflow-hidden rounded-full bg-ink-3"><span className={`absolute inset-y-0 left-0 rounded-full ${tone}`} style={{ width: `${Math.max(1, Math.round(p * 100))}%` }} /></span>
   );
@@ -30,9 +31,11 @@ export function TwoMarketsBlock({ t, side = "yes", crowdName = "Polymarket" }: {
       </ul>
       {gap != null && (
         <p className="mt-3 text-[14px] leading-relaxed text-paper">
-          {Math.abs(gap) < AGREE
-            ? <>The two markets roughly agree (within {Math.round(AGREE * 100)} points).</>
-            : <>The prediction market prices {S} <b>{Math.round(Math.abs(gap) * 100)} points {gap > 0 ? "higher" : "lower"}</b> than the perp implies.</>}
+          {gap === 0
+            ? <>The two markets agree.</>
+            : Math.abs(gap) < AGREE
+              ? <>The two markets roughly agree: {Math.abs(gap)} point{Math.abs(gap) === 1 ? "" : "s"} apart.</>
+              : <>The prediction market prices {S} <b>{Math.abs(gap)} points {gap > 0 ? "higher" : "lower"}</b> than the perp implies.</>}
         </p>
       )}
       <p className="mt-2 text-[12px] leading-relaxed text-dim">

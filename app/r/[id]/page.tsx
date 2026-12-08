@@ -21,7 +21,10 @@ const cents = (x: number) => `${Math.round(x * 100)}¢`;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
   const p = await receiptPage((await params).id);
-  if (!p) return { title: `${BRAND.name} · decision not found` };
+  if (!p) {
+    const a = await archivedPage((await params).id);
+    return a ? { title: `${BRAND.name} · ${a.word} · ${shortQ(a.question)}`, robots: { index: false } } : { title: `${BRAND.name} · decision not found` };
+  }
   const title = `${BRAND.name} · ${p.word} · ${shortQ(p.question)}`;
   const description = receiptSummary(p);
   // Its own canonical: without it the decision would inherit the home page's and read as a duplicate of it.

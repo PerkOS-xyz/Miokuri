@@ -108,7 +108,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
 
       {/* Real numbers */}
       <section className="num mt-12 grid grid-cols-2 gap-x-8 gap-y-5 border-y border-line py-6 sm:grid-cols-4" aria-label="Live numbers">
-        <Stat v={<><Counter value={s.totals.cases?.letGo ?? s.totals.refused} /> <span className="text-[13px] text-mute">of {s.totals.cases?.all ?? s.totals.receipts}</span></>} k="Distinct trades it let go" />
+        <Stat v={<><Counter value={s.totals.cases?.letGo ?? s.totals.refused} /> <span className="text-[13px] text-mute">of {s.totals.cases?.all ?? s.totals.receipts}</span></>} k="Distinct trades it let go, all time" />
         <Stat v={<Counter value={s.totals.copied} />} k="Buys it made on-chain, all time" />
         <Stat v={watching} k="Markets it watches" />
         <Stat v={<Counter value={s.totals.receipts + (s.perps?.receipts?.length ?? 0)} />} k={s.perps?.receipts?.length ? `Receipts anyone can check (${s.totals.receipts} trades, ${s.perps.receipts.length} perp checks)` : "Receipts anyone can check"} />

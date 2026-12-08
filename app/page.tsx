@@ -390,7 +390,7 @@ export default function Page() {
           </div>
           <div className="lg:justify-self-end">
             <p className="font-display text-[22px] leading-none text-mute">
-              <span className="text-sol text-[64px] leading-none"><Counter value={s.totals.cases?.letGo ?? s.totals.refused} /></span> of <span className="text-paper"><Counter value={s.totals.cases?.all ?? s.totals.receipts} /></span> distinct trades let go
+              <span className="text-sol text-[64px] leading-none"><Counter value={s.totals.cases?.letGo ?? s.totals.refused} /></span> of <span className="text-paper"><Counter value={s.totals.cases?.all ?? s.totals.receipts} /></span> distinct trades let go, all time
             </p>
             <div className="mt-4 grid grid-cols-2 gap-x-7 gap-y-3 sm:grid-cols-4">
               <Stat k="Copied on-chain" v={<Counter value={s.totals.copied} />} />

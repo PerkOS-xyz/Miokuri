@@ -21,7 +21,7 @@ export function PerpsPaper({ perps }: { perps: Any }) {
         <span className="rounded border border-hold/50 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-hold">paper only · never traded</span>
       </div>
       <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-mute">
-        The same question, on leveraged markets: if you copied the crowd&apos;s side for a day, would the move it expects pay for getting in, getting out and the funding? The gate assumes half of yesterday&apos;s move repeats; that is a guess, written into each receipt. Prices and funding are read from public APIs.
+        On paper only, no money moves. The question: if a day&apos;s move kept going, would it pay for getting in, getting out and the funding? The rule assumes half of yesterday&apos;s move repeats, and <span className="text-paper">it isn&apos;t validated yet</span>: daily moves rarely carry over. Each row says how big a move it would take just to cover the costs. Prices and funding are read from public APIs.
       </p>
       <div className="mt-3 overflow-x-auto">
         <table className="num w-full min-w-[520px] text-[12.5px]">
@@ -57,6 +57,8 @@ export function PerpsPaper({ perps }: { perps: Any }) {
       {sel && (
         <div className="mt-3 rounded-lg bg-ink-2 px-4 py-3 text-[13px] leading-relaxed">
           <p className="text-paper">{sel.verdict.line}</p>
+          {/* The move that only covers costs, from the verdict's own numbers (the rule expects half the move to repeat). */}
+          <p className="mt-1 text-[12.5px] text-mute">Unvalidated rule. Just covering the costs would take a {(((sel.verdict.feesBps + Math.max(sel.verdict.fundingBps, 0) + 10) / 0.5) / 100).toFixed(1)}% move.</p>
           <p className="num mt-1.5 text-[11.5px] text-mute">
             {sel.quote.venue} {sel.quote.symbol}: mark {sel.quote.mark} · expected {sel.verdict.expectedBps} bps · fees {sel.verdict.feesBps} · funding {sel.verdict.fundingBps} · left {sel.verdict.edgeBps} bps
             {rec && <> · receipt {rec.id} ({ago(rec.ts)}){rec.anchorUrl && <> · <a className="link" href={rec.anchorUrl} target="_blank" rel="noreferrer">anchored ↗</a></>}</>}
