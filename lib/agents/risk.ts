@@ -112,6 +112,8 @@ export function assess(s: Signal, m: MarketView, strat: Strategy, book: Book): R
     verdict: go ? "GO" : "BLOCK", gates, costs, pAmm, sizeUsdc: go ? size : 0,
     mandate: go ? { side: s.side, maxAmountUsdc: size, maxAvgPrice: Math.min(pWin - minEdge - lat, 0.99), expiresAt: Math.floor(Date.now() / 1000) + RAILS.mandateTtlSec, paperOnly } : null,
     reason: go ? `Edge ${pts(costs.edgeNet)} after ${pts(costs.totalCost)} of copy cost. Up to ${size.toFixed(2)} ${m.unit} on ${s.side.toUpperCase()}.`
-      : failed!.id === "edge" ? `Gap ${pts(costs.gapGross)} does not cover ${pts(costs.totalCost)} of copy cost (needs ${pts(minEdge)} net).` : `Blocked at the ${failed!.id} gate: ${failed!.detail}.`,
+      : failed!.id === "edge" ? (costs.edgeNet > 0
+        ? `Gap ${pts(costs.gapGross)} covers ${pts(costs.totalCost)} of copy cost, but the ${pts(costs.edgeNet)} left is under the ${pts(minEdge)} bar.`
+        : `Gap ${pts(costs.gapGross)} does not cover ${pts(costs.totalCost)} of copy cost (needs ${pts(minEdge)} net).`) : `Blocked at the ${failed!.id} gate: ${failed!.detail}.`,
   };
 }
