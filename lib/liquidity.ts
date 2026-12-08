@@ -1,3 +1,4 @@
+import { NET } from "./network";
 import type { LiquidityFund } from "./types";
 
 /**
@@ -6,7 +7,8 @@ import type { LiquidityFund } from "./types";
  * up to at least REINVEST_MIN_USDC, so the pools people trade get deeper with their use. Every deposit is logged.
  * Pure bookkeeping here; the deposits themselves are made by the desk's turn (desk.ts).
  */
-export const REINVEST_MIN_USDC = 1;
+/** $1 with real money; 10 cents on devnet, so the first deposits show up at test-money volume. */
+export const REINVEST_MIN_USDC = NET.isMainnet ? 1 : 0.1;
 /** At most this many deposits a turn: each is a transaction, and the turn has a time budget. */
 export const REINVEST_PER_TURN = 3;
 

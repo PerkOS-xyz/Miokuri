@@ -30,10 +30,11 @@ await t("deposits: live markets owed at least the minimum, largest first, capped
   const f = emptyFund();
   for (const [m, x] of [["A", 3], ["B", 0.4], ["C", 1.2], ["D", 5], ["E", 2]]) creditPool(f, m, x);
   const live = new Set(["A", "B", "C", "D"]);
-  assert.deepEqual(reinvestPlan(f, live, 100), [{ marketPda: "D", usdc: 5 }, { marketPda: "A", usdc: 3 }, { marketPda: "C", usdc: 1.2 }]);
-  assert.deepEqual(reinvestPlan(f, live, 6.5), [{ marketPda: "D", usdc: 5 }, { marketPda: "A", usdc: 1.5 }], "never more than the wallet holds");
-  assert.deepEqual(reinvestPlan(f, live, 0.5), [], "under the minimum: nothing");
-  assert.deepEqual(reinvestPlan(f, new Set(["B"]), 100), [], "B is owed less than the minimum");
+  assert.deepEqual(reinvestPlan(f, live, 100, 1), [{ marketPda: "D", usdc: 5 }, { marketPda: "A", usdc: 3 }, { marketPda: "C", usdc: 1.2 }]);
+  assert.deepEqual(reinvestPlan(f, live, 6.5, 1), [{ marketPda: "D", usdc: 5 }, { marketPda: "A", usdc: 1.5 }], "never more than the wallet holds");
+  assert.deepEqual(reinvestPlan(f, live, 0.5, 1), [], "under the minimum: nothing");
+  assert.deepEqual(reinvestPlan(f, new Set(["B"]), 100, 1), [], "B is owed less than the minimum");
+  assert.deepEqual(reinvestPlan(f, new Set(["B"]), 100, 0.1), [{ marketPda: "B", usdc: 0.4 }], "a lower minimum (devnet) deposits it");
 });
 
 await t("a deposit that landed is no longer owed, and is kept with its tx", () => {
