@@ -402,7 +402,7 @@ export default function Page() {
         )}
         {connected && <TrackRecord s={s} />}
         {connected && <StrategyLibrary s={s} onPractice={() => { setView("me"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
-        {connected && <Marketplace s={s} wallet={wallet} me={me} reloadMe={reloadMe} />}
+        {connected && (s.market?.strategies?.length ?? 0) > 0 && <Marketplace s={s} wallet={wallet} me={me} reloadMe={reloadMe} />}
 
         {(err || s.warnings.length > 0 || noSol || !s.llmLive || s.readOnly) && (
           <section className="mt-6 space-y-2 text-[13px]">
