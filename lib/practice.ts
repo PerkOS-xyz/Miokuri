@@ -98,7 +98,12 @@ export function takes(t: Rules, r: Receipt, feeBps: number): { ok: boolean; then
   return { ok: true, then };
 }
 
-export function runPractice(t: Rules, a: { receipts: Receipt[]; since: number; stakeUsdc: number; pSourceNow: Map<string, number>; feeBps: number; now?: number }): PracticeResult {
+/**
+ * `exitNow` (when given) values each trade at what selling its shares back into the pool would pay now, fees included,
+ * like the desk's own record; without it, at the crowd's price (`pSourceNow`), which flatters: the desk and its
+ * templates buy because the pool is under that price.
+ */
+export function runPractice(t: Rules, a: { receipts: Receipt[]; since: number; stakeUsdc: number; pSourceNow: Map<string, number>; feeBps: number; now?: number; exitNow?: (marketPda: string, side: "yes" | "no", shares: number) => number | null }): PracticeResult {
   const now = a.now ?? Date.now();
   const taken = new Set<string>();
   const perDay = new Map<string, number>();
@@ -110,9 +115,12 @@ export function runPractice(t: Rules, a: { receipts: Receipt[]; since: number; s
     const pick = takes(t, r, a.feeBps);
     if (!pick.ok) continue;
     taken.add(key); perDay.set(d, (perDay.get(d) ?? 0) + 1);
+    const shares = a.stakeUsdc / pick.then;
     const p = a.pSourceNow.get(r.signal.marketPda);
+    const exit = a.exitNow ? a.exitNow(r.signal.marketPda, r.signal.side, shares) : undefined;
+    const nowP = exit !== undefined ? (exit == null || shares <= 0 ? null : exit / shares) : p == null ? null : tok(r.signal.side, p);
     trades.push({ receiptId: r.id, ts: r.ts, marketPda: r.signal.marketPda, side: r.signal.side, then: Number(pick.then.toFixed(4)),
-      now: p == null ? null : Number(tok(r.signal.side, p).toFixed(4)), usdc: a.stakeUsdc, shares: Number((a.stakeUsdc / pick.then).toFixed(4)) });
+      now: nowP == null ? null : Number(nowP.toFixed(4)), usdc: a.stakeUsdc, shares: Number(shares.toFixed(4)) });
   }
   const priced = trades.filter((x) => x.now != null);
   const invested = priced.reduce((s, x) => s + x.usdc, 0);
@@ -132,10 +140,10 @@ export function runPractice(t: Rules, a: { receipts: Receipt[]; since: number; s
 export interface BoardRow { who: string; kind: "template" | "member" | "strategy"; template: string; name: string; since: number; stakeUsdc: number; rules?: Rules; result: PracticeResult }
 
 /** Templates and members' practices, ranked by return after costs; fewer than MIN_TRADES priced trades go last, unranked. */
-export function board(rows: Omit<BoardRow, "result">[], a: { receipts: Receipt[]; pSourceNow: Map<string, number>; feeBps: number; now?: number }): { ranked: BoardRow[]; early: BoardRow[] } {
+export function board(rows: Omit<BoardRow, "result">[], a: { receipts: Receipt[]; pSourceNow: Map<string, number>; feeBps: number; now?: number; exitNow?: (marketPda: string, side: "yes" | "no", shares: number) => number | null }): { ranked: BoardRow[]; early: BoardRow[] } {
   const all = rows.flatMap((row) => {
     const t = row.rules ?? templateById(row.template);
-    return t ? [{ ...row, result: runPractice(t, { receipts: a.receipts, since: row.since, stakeUsdc: row.stakeUsdc, pSourceNow: a.pSourceNow, feeBps: a.feeBps, now: a.now }) }] : [];
+    return t ? [{ ...row, result: runPractice(t, { receipts: a.receipts, since: row.since, stakeUsdc: row.stakeUsdc, pSourceNow: a.pSourceNow, feeBps: a.feeBps, now: a.now, exitNow: a.exitNow }) }] : [];
   });
   const ready = (x: BoardRow) => x.result.priced >= PRACTICE.minTrades && x.result.returnPct != null;
   return {

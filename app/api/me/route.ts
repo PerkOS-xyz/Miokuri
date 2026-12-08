@@ -1,4 +1,5 @@
 import { allow, allowShared, tooMany } from "@/lib/rate";
+import { exitFn } from "@/lib/exit";
 import { forRecords } from "@/lib/archive";
 import { NET } from "@/lib/network";
 import { geoOf } from "@/lib/geo";
@@ -94,16 +95,18 @@ export async function GET(req: Request) {
     const pr = signedIn && member.practice ? rulesFor(d, member.practice.template, key) : null;
     const marks = new Map(d.markets.flatMap((m) => { const p = lastSource(m.pda); return p == null ? [] : [[m.pda, p] as [string, number]]; }));
     const feeBps = feeConfig().bps;
+    // Valued like the desk's own record: what selling back into the pool would pay now.
+    const exitNow = await exitFn(d);
     const practice = pr && member.practice ? { template: member.practice.template, name: pr.name, rule: pr.describe, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc,
-      result: runPractice(pr.rules, { receipts: forRecords(d), since: member.practice.since, stakeUsdc: member.practice.stakeUsdc, pSourceNow: marks, feeBps }) } : null;
+      result: runPractice(pr.rules, { receipts: forRecords(d), since: member.practice.since, stakeUsdc: member.practice.stakeUsdc, pSourceNow: marks, feeBps, exitNow }) } : null;
     // The marketplace from this wallet's side: its profile, its strategies (published or not), and what it follows.
     const social = {
       profile: d.profiles[key] ?? null,
       // Signed in: all of its own strategies, as their owner. Otherwise: only the published ones, as anyone sees them.
-      strategies: Object.values(d.strategies).filter((s) => s.owner === key && (signedIn || s.publishedAt)).map((s) => strategyCard(d, s, { marks, feeBps, viewer: signedIn ? key : undefined })),
+      strategies: Object.values(d.strategies).filter((s) => s.owner === key && (signedIn || s.publishedAt)).map((s) => strategyCard(d, s, { marks, feeBps, exitNow, viewer: signedIn ? key : undefined })),
       following: !signedIn ? [] : d.follows.filter((f) => f.follower === key).flatMap((f) => {
         const s = d.strategies[f.strategyId];
-        return s ? [{ ...strategyCard(d, s, { marks, feeBps, viewer: key }), paidUntil: f.paidUntil ?? null, active: activeFollow(f) }] : [];
+        return s ? [{ ...strategyCard(d, s, { marks, feeBps, exitNow, viewer: key }), paidUntil: f.paidUntil ?? null, active: activeFollow(f) }] : [];
       }),
     };
     const pro = { usdPerMonth: PRO.usdPerMonth, joined: signedIn && d.waitlist.some((w) => w.wallet === key), count: d.waitlist.length };

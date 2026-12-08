@@ -28,10 +28,10 @@ export function rulesFor(d: DeskData, choice: string, viewer: string, now = Date
   return { rules: s.rules, name: s.name, describe: describeRules(s.rules) };
 }
 
-export function strategyCard(d: DeskData, s: Strategy, a: { marks: Map<string, number>; feeBps: number; viewer?: string; now?: number }) {
+export function strategyCard(d: DeskData, s: Strategy, a: { marks: Map<string, number>; feeBps: number; viewer?: string; now?: number; exitNow?: (marketPda: string, side: "yes" | "no", shares: number) => number | null }) {
   const now = a.now ?? Date.now();
   const visible = canSee(d, s, a.viewer, now);
-  const record = runPractice(s.rules, { receipts: forRecords(d), since: s.createdAt, stakeUsdc: RECORD_STAKE, pSourceNow: a.marks, feeBps: a.feeBps, now });
+  const record = runPractice(s.rules, { receipts: forRecords(d), since: s.createdAt, stakeUsdc: RECORD_STAKE, pSourceNow: a.marks, feeBps: a.feeBps, now, exitNow: a.exitNow });
   const p = d.profiles[s.owner];
   return {
     id: s.id, owner: s.owner, name: s.name, description: s.description, priceUsdc: s.priceUsdc, base: templateById(s.base)?.name ?? s.base,
@@ -43,7 +43,7 @@ export function strategyCard(d: DeskData, s: Strategy, a: { marks: Map<string, n
 }
 
 /** Published strategies, best forward record first (strategies with fewer than 3 priced trades after the rest). */
-export function marketplace(d: DeskData, a: { marks: Map<string, number>; feeBps: number; viewer?: string }) {
+export function marketplace(d: DeskData, a: { marks: Map<string, number>; feeBps: number; viewer?: string; exitNow?: (marketPda: string, side: "yes" | "no", shares: number) => number | null }) {
   const cards = Object.values(d.strategies).filter((s) => s.publishedAt).map((s) => strategyCard(d, s, a));
   const ready = (c: ReturnType<typeof strategyCard>) => c.record.priced >= 3 && c.record.returnPct != null;
   return [...cards.filter(ready).sort((x, y) => y.record.returnPct! - x.record.returnPct!), ...cards.filter((c) => !ready(c)).sort((x, y) => y.followers - x.followers || y.createdAt - x.createdAt)];

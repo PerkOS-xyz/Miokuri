@@ -4,6 +4,7 @@ import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOn
 import { receiptRoot } from "./receipt";
 import { trackRecord } from "./record";
 import { perpView } from "./two-markets";
+import { exitFn } from "./exit";
 import { parseQuestion } from "./implied";
 import { dailyReset, repeatOf, unchangedNo } from "./caps";
 import { feeConfig, feeSensitivity } from "./fees";
@@ -548,7 +549,7 @@ export async function recordHistory(): Promise<{ recorded: boolean; strategies?:
       ...TEMPLATES.map((t) => ({ who: `template:${t.id}`, kind: "template" as const, template: t.id, name: t.name, since: TEMPLATES_SINCE, stakeUsdc: 5 })),
       ...Object.values(d.strategies).filter((s) => s.publishedAt).map((s) => ({ who: `strategy:${s.id}`, kind: "strategy" as const, template: `strategy:${s.id}`, name: s.name, since: s.createdAt, stakeUsdc: 5, rules: s.rules })),
     ];
-    const b = board(rows, { receipts: forRecords(d), pSourceNow: marks, feeBps: feeConfig().bps, now });
+    const b = board(rows, { receipts: forRecords(d), pSourceNow: marks, feeBps: feeConfig().bps, now, exitNow: await exitFn(d) });
     const v: Record<string, [number, number, number]> = {};
     for (const r of [...b.ranked, ...b.early]) if (r.result.priced > 0) v[r.who] = [r.result.pnl, r.result.invested, r.result.priced];
     addPoint(d, { at: now, v });
@@ -612,8 +613,9 @@ export async function snapshot() {
     ...Object.values(d.strategies).filter((s) => s.publishedAt).map((s) => ({ who: `strategy:${s.id}`, kind: "strategy" as const, template: `strategy:${s.id}`,
       name: `${s.name} by ${d.profiles[s.owner]?.name ?? s.owner.slice(0, 4)}`, since: s.createdAt, stakeUsdc: 5, rules: s.rules })),
   ];
-  const ranking = board(practiceRows, { receipts: forRecords(d), pSourceNow: marks, feeBps: fee.bps });
-  const market = marketplace(d, { marks, feeBps: fee.bps });
+  // Practice and strategies are valued like the desk's record: at what selling back into the pool would pay now.
+  const ranking = board(practiceRows, { receipts: forRecords(d), pSourceNow: marks, feeBps: fee.bps, exitNow: exitUsdc });
+  const market = marketplace(d, { marks, feeBps: fee.bps, exitNow: exitUsdc });
   // The strategy library: the same rows, with public rules only (a paid strategy's rules and recent picks stay hidden).
   const library = libraryRows([...ranking.ranked, ...ranking.early], market).slice(0, 60)
     .map((r) => ({ ...r, result: { ...r.result, recent: r.kind === "template" ? r.result.recent.slice(0, 3) : [] }, curve: r.kind === "member" ? [] : curveOf(d.history, r.id) }));

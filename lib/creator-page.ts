@@ -1,3 +1,4 @@
+import { exitFn } from "./exit";
 import { hydrate, load } from "./store";
 import { feeConfig } from "./fees";
 import { strategyCard } from "./social-view";
@@ -21,8 +22,9 @@ export async function creatorPage(wallet: string) {
     const r = [...d.receipts].reverse().find((x) => x.signal.marketPda === m.pda && x.signal.sourceType === "market_prob");
     if (r) marks.set(m.pda, r.signal.pSource);
   }
+  const exitNow = await exitFn(d);
   const strategies = Object.values(d.strategies).filter((s) => s.owner === key && s.publishedAt)
-    .map((s) => strategyCard(d, s, { marks, feeBps: feeConfig().bps }));
+    .map((s) => strategyCard(d, s, { marks, feeBps: feeConfig().bps, exitNow }));
   return { wallet: key, profile, strategies, followers: strategies.reduce((a, c) => a + c.followers, 0) };
 }
 

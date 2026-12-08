@@ -138,7 +138,7 @@ export function PracticeBoard({ s }: { s: Any }) {
         <h2 className="font-display text-[28px]">Practice ranking</h2>
         <span className="text-[12.5px] text-dim">strategies run on Miokuri&apos;s real decisions with pretend money · forward only</span>
       </div>
-      <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-mute">Each strategy counts only the decisions made after it started, at the price Miokuri was quoted plus costs and its fee, marked at Polymarket&apos;s price now. It needs {p.minTrades} trades with a price to be ranked.</p>
+      <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-mute">Each strategy counts only the decisions made after it started, at the price Miokuri was quoted plus costs and its fee, valued at what selling back into the pool would pay now, fees included (not at Polymarket&apos;s price, which would count the buying discount as a win). It needs {p.minTrades} trades with a price to be ranked.</p>
       {rows.length > 0 ? (
         <div className="mt-5 overflow-x-auto rounded-2xl border border-line">
           <table className="w-full min-w-[560px] text-left text-[13px]">

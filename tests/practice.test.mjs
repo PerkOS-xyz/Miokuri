@@ -67,4 +67,13 @@ t("the board ranks only practices with enough priced trades", () => {
   assert.equal(b.early.length, 1); assert.equal(b.early[0].result.trades, 0, "started after those decisions: nothing counts");
 });
 
+t("with a selling quote, practice is valued at what selling would pay, not at the crowd's price", () => {
+  const rs = [rec({ id: "x1" })];
+  const atCrowd = runPractice(careful, { receipts: rs, since: 0, stakeUsdc: 5, pSourceNow: marks, feeBps: 50, now });
+  // Selling pays 0.40 a share: under the 0.412 paid, so a small loss instead of the crowd-marked gain.
+  const atExit = runPractice(careful, { receipts: rs, since: 0, stakeUsdc: 5, pSourceNow: marks, feeBps: 50, now, exitNow: (pda, side, shares) => shares * 0.4 });
+  assert.ok(atCrowd.pnl > 0); assert.ok(atExit.pnl < 0); assert.equal(atExit.recent[0].now, 0.4);
+  const unsellable = runPractice(careful, { receipts: rs, since: 0, stakeUsdc: 5, pSourceNow: marks, feeBps: 50, now, exitNow: () => null });
+  assert.equal(unsellable.priced, 0);
+});
 console.log(`${n} practice tests passed`);

@@ -91,7 +91,7 @@ export function StrategyLibrary({ s, onPractice }: { s: Any; onPractice?: () => 
         {anyPaid && <><Chip on={price === "free"} set={() => setPrice(price === "free" ? null : "free")}>Free</Chip><Chip on={price === "paid"} set={() => setPrice(price === "paid" ? null : "paid")}>Paid</Chip></>}
       </div>
       <p className="mt-2 text-[11.5px] text-dim">
-        Showing {shown.length} of {rows.length} · sorted by {SORTS.find(([k]) => k === sort)?.[1].toLowerCase()} · needs {minTrades} priced trades to be compared · marked at Polymarket&apos;s price now
+        Showing {shown.length} of {rows.length} · sorted by {SORTS.find(([k]) => k === sort)?.[1].toLowerCase()} · needs {minTrades} priced trades to be compared · valued at what selling would pay now
       </p>
 
       {shown.length === 0 ? (
@@ -147,7 +147,7 @@ export function StrategyLibrary({ s, onPractice }: { s: Any; onPractice?: () => 
       )}
 
       <p className="mt-3 text-[12px] leading-relaxed text-dim">
-        Pretend money on Miokuri&apos;s real {NET.label} decisions, counting only what came after each strategy started (the templates since {day(since)}). Markets haven&apos;t resolved, so results move with the price. Curves are the result written down once an hour, never filled in; until a strategy has three of those, its trades show as bars, each marked at today&apos;s price. Past results don&apos;t predict future ones. Not financial advice.
+        Pretend money on Miokuri&apos;s real {NET.label} decisions, counting only what came after each strategy started (the templates since {day(since)}). Markets haven&apos;t resolved, so results move with the price. Curves are the result written down once an hour, never filled in; until a strategy has three of those, its trades show as bars, each valued at what selling it would pay today. Past results don&apos;t predict future ones. Not financial advice.
       </p>
     </section>
   );
