@@ -58,6 +58,11 @@ export interface Signal {
   /** Typed judgment of a pasted call (only when a judge is configured): probabilities, not prose. */
   /** What the same question costs to trade elsewhere on Solana at capture time (evidence, not a gate). */
   solanaQuote?: import("./ports").ExecQuote;
+  /**
+   * For a price question: the YES chance the perp market implies (its price and 30-day volatility), the second
+   * opinion. Risk prices the trade against the lower of the crowd's and the perp's chance for the side it buys.
+   */
+  perp?: { perpYes: number; asset: string; venue: string; spot: number; vol: number };
   judged?: { by: string; side: "yes" | "no" | "unclear"; pSide: number; pOnTopic: number; pPromo: number;
     /** Which outcome a percentage in the post is the chance of, when the judge is sure of it. */
     statedFor?: "yes" | "no"; pStatedFor?: number };

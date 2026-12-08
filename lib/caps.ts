@@ -25,6 +25,27 @@ export function repeatOf(receipts: Receipt[], ledger: LedgerEntry[], sig: Signal
   return null;
 }
 
+/** How little the prices may move and still count as "nothing changed": a pool tick and half a point of the crowd. */
+export const SAME = { pool: 0.0005, crowd: 0.005 };
+
+/**
+ * The no this signal repeats when nothing changed: same market and side, stopped at the same gate, the pool at the
+ * same price and the crowd within half a point, no buy since, inside the window. A frozen pool otherwise produced the
+ * same no (and an anchor fee) every turn. Null when anything moved: that is a new decision and gets its own receipt.
+ */
+export function unchangedNo(receipts: Receipt[], ledger: LedgerEntry[], sig: Signal, risk: RiskVerdict, now = Date.now()): Receipt | null {
+  if (risk.verdict !== "BLOCK" || risk.pAmm == null) return null;
+  for (let i = receipts.length - 1; i >= 0; i--) {
+    const r = receipts[i];
+    if (now - r.ts > CAPS.repeatWindowMs) break;
+    if (r.signal.marketPda !== sig.marketPda || r.signal.side !== sig.side) continue;
+    if (r.outcome !== "NOT_COPIED" || firstFail(r.risk) !== firstFail(risk) || r.risk.pAmm == null) return null;
+    if (Math.abs(r.risk.pAmm - risk.pAmm) > SAME.pool || Math.abs(r.signal.pSource - sig.pSource) > SAME.crowd) return null;
+    return ledger.some((e) => e.ts > r.ts) ? null : r;
+  }
+  return null;
+}
+
 /** Spend in the rolling day, whether it leaves room for the smallest trade, and when it will again if not. */
 export function dailyReset(ledger: LedgerEntry[], capUsdc: number, now = Date.now()): { spent: number; full: boolean; resetsAt: number | null } {
   const today = ledger.filter((e) => now - e.ts < CAPS.dayMs).sort((a, b) => a.ts - b.ts);

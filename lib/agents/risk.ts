@@ -37,7 +37,11 @@ function costsAt(m: MarketView, s: Signal, usdc: number, pWin: number, pTok: num
 export function assess(s: Signal, m: MarketView, strat: Strategy, book: Book): RiskVerdict {
   const st = m;
   const pAmm = st.price;
-  const pWin = s.side === "yes" ? s.pSource : 1 - s.pSource;
+  // The fair price for the side bought: the crowd's, or the perp's when it is lower (a second opinion only ever makes
+  // Risk stricter: both markets must say the price is cheap after costs).
+  const crowdWin = s.side === "yes" ? s.pSource : 1 - s.pSource;
+  const perpWin = s.perp ? (s.side === "yes" ? s.perp.perpYes : 1 - s.perp.perpYes) : null;
+  const pWin = perpWin == null ? crowdWin : Math.min(crowdWin, perpWin);
   const pTok = s.side === "yes" ? pAmm : 1 - pAmm;
   const srcSet = strat.sources[s.sourceId];
   // A per-source bar (learned or set by the Strategist) is still clamped to the rails here: Risk trusts no number it did not bound.
@@ -64,7 +68,8 @@ export function assess(s: Signal, m: MarketView, strat: Strategy, book: Book): R
   }
   const edgeOk = size > 0;
   gates.push({ id: "edge", label: "Edge survives the cost of copying", pass: edgeOk,
-    detail: c ? `gap ${pts(c.gapGross)} − cost ${pts(c.totalCost)} = ${pts(c.edgeNet)} net; needs ${pts(minEdge)}` : "no quote" });
+    detail: (c ? `gap ${pts(c.gapGross)} − cost ${pts(c.totalCost)} = ${pts(c.edgeNet)} net; needs ${pts(minEdge)}` : "no quote")
+      + (perpWin != null ? `; fair price = the lower of the crowd (${(crowdWin * 100).toFixed(1)}%) and the ${s.perp!.asset} perp (${(perpWin * 100).toFixed(1)}%)` : "") });
 
   // 3 · sizing: fractional Kelly on the price actually paid
   let sizeOk = false;

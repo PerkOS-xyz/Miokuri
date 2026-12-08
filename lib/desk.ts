@@ -4,7 +4,8 @@ import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOn
 import { receiptRoot } from "./receipt";
 import { trackRecord } from "./record";
 import { perpView } from "./two-markets";
-import { dailyReset, repeatOf } from "./caps";
+import { parseQuestion } from "./implied";
+import { dailyReset, repeatOf, unchangedNo } from "./caps";
 import { feeConfig, feeSensitivity } from "./fees";
 import { owedTotal, reassignClosed, recordDeposit, reinvestPlan, REINVEST_MIN_USDC } from "./liquidity";
 import { PRACTICE, TEMPLATES, TEMPLATES_SINCE, board } from "./practice";
@@ -62,11 +63,15 @@ export async function openMirror(sourceMarketId?: string): Promise<MirrorMarket>
  * The outside question to mirror next: among the most traded candidates not mirrored yet, the one whose price moved
  * most over the last 24 hours, so the new mirror opens with real drift to trade.
  */
-async function nextCandidate(): Promise<SourceQuote | null> {
+async function nextCandidate(priceOnly = false): Promise<SourceQuote | null> {
   const d = load();
   const src = source(), v = venue();
   const taken = new Set(d.markets.filter((m) => m.sourceId === src.id).map((m) => m.source.id));
-  const pool = (await src.candidates({ maxQuestionBytes: v.marketNameMaxBytes })).filter((m) => !taken.has(m.id)).slice(0, 20);
+  const all = (await src.candidates({ maxQuestionBytes: v.marketNameMaxBytes })).filter((m) => !taken.has(m.id));
+  // Price questions (BTC/ETH/SOL) first: there the perp market gives the desk an independent second opinion.
+  const priced = all.filter((m) => parseQuestion(m.question));
+  if (priceOnly && !priced.length) return null;
+  const pool = (priced.length ? priced : all).slice(0, 20);
   let best: { q: SourceQuote; move: number } | null = null;
   for (const q of pool) {
     try {
@@ -79,13 +84,13 @@ async function nextCandidate(): Promise<SourceQuote | null> {
 }
 
 /** Same as `openMirror`, for a caller that already holds the writer lease (the turn). */
-async function openMirrorHeld(sourceMarketId?: string): Promise<MirrorMarket> {
+async function openMirrorHeld(sourceMarketId?: string, priceOnly = false): Promise<MirrorMarket> {
     const d = load();
     const src = source(), v = venue();
     let pm: SourceQuote;
     if (sourceMarketId) pm = await src.market(sourceMarketId);
     else {
-      const pick = await nextCandidate();
+      const pick = await nextCandidate(priceOnly);
       if (!pick) throw new Error(`no suitable ${src.name} market found`);
       pm = pick;
     }
@@ -147,6 +152,27 @@ async function rotateIfFull(accts: (VenueMarket | null)[]): Promise<boolean> {
   log("desk", `Every live mirror is at its ${RAILS.maxMarketExposureUsdc} ${v.unit} cap: opening the next one`);
   const mk = await openMirrorHeld();
   log("desk", `Rotated into "${mk.name}". It trades from the next turn.`);
+  return true;
+}
+
+/** How many live price-question mirrors the desk keeps, so the perp's second opinion has markets to work on. */
+const PRICE_MIRRORS = 2;
+
+/**
+ * Until the desk runs PRICE_MIRRORS live price questions (BTC/ETH/SOL), open one per turn, inside the same rails as
+ * rotation: under maxLiveMirrors, and only if the wallet keeps its reserve after the deposit. Returns true when it did.
+ */
+async function ensurePriceMirrors(accts: (VenueMarket | null)[]): Promise<boolean> {
+  const d = load();
+  const v = venue();
+  const live = d.markets.filter((m, i) => accts[i] && !accts[i]!.resolved && !accts[i]!.expired);
+  if (live.filter((m) => parseQuestion(m.source.question || m.name)).length >= PRICE_MIRRORS) return false;
+  if (live.length >= RAILS.maxLiveMirrors) return false;
+  const need = RAILS.mirrorDepositUsdc + RAILS.mirrorReserveUsdc;
+  if ((await v.balances()).quote < need) return false;
+  const mk = await openMirrorHeld(undefined, true).catch((e) => { log("desk", `No price question to mirror: ${short(e, 100)}`); return null; });
+  if (!mk) return false;
+  log("desk", `Opened a price-question mirror, "${mk.name}", so the perp market can second-check the desk. It trades from the next turn.`);
   return true;
 }
 
@@ -224,17 +250,24 @@ async function decide(sig: Signal, scoutCost: number, scoutModel: string): Promi
   for (const m of d.markets) { try { marks.set(m.pda, (await pmQuote(m)).pYes); } catch { /* mark unavailable */ } }
   // The Strategist's version, with whatever the desk learned about this source on top (inside the rails).
   const eff = effective(d.strategy!, d.learned, sig.sourceId);
+  // Second opinion: on a price question, the chance the perp market implies goes with the signal (and its receipt).
+  if (!sig.perp) {
+    const pv = await perpView(mk.source.question || mk.name, Date.parse(mk.source.endDate) || mk.endTs * 1000, sig.pSource);
+    if (pv) sig.perp = { perpYes: Number(pv.perpYes.toFixed(4)), asset: pv.asset, venue: pv.venue, spot: pv.spot, vol: Number(pv.vol.toFixed(4)) };
+  }
   const risk = assess(sig, viewOf(acct), eff.strategy, book(d, sig, bal.usdc, marks));
   log("risk", `${risk.verdict} · ${risk.reason}`);
 
-  // The caps are full and nothing changed since the last capped no on this market: count it, don't write it again.
-  const same = repeatOf(d.receipts, d.ledger, sig, risk);
+  // Nothing changed since the last no on this market (caps still full, or the same prices and the same gate): count
+  // it, don't write and anchor the same receipt again.
+  const capped = repeatOf(d.receipts, d.ledger, sig, risk);
+  const same = capped ?? unchangedNo(d.receipts, d.ledger, sig, risk);
   if (same) {
     const c = d.capRepeats[same.id] ?? { skipped: 0, lastAt: 0 };
     d.capRepeats[same.id] = { skipped: c.skipped + 1, lastAt: Date.now() };
     for (const [id, x] of Object.entries(d.capRepeats)) if (Date.now() - x.lastAt > 48 * 3_600_000) delete d.capRepeats[id];
     if (!d.signalsSeen.includes(sig.id)) d.signalsSeen.push(sig.id);
-    log("risk", `Caps still full on this market: same decision as receipt ${same.id}, counted (${c.skipped + 1}) instead of written again`);
+    log("risk", `${capped ? "Caps still full on this market" : "Nothing moved on this market"}: same decision as receipt ${same.id}, counted (${c.skipped + 1}) instead of written again`);
     save();
     return null;
   }
@@ -336,6 +369,7 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
     // A full desk only says no. Opening a market takes most of a turn's time budget, so a turn that rotates stops here.
     let rotated = false;
     try { rotated = await rotateIfFull(accts); } catch (e) { log("desk", `Could not open the next mirror: ${short(e, 120)}`); }
+    if (!rotated) { try { rotated = await ensurePriceMirrors(accts); } catch (e) { log("desk", `Could not open a price mirror: ${short(e, 120)}`); } }
     if (rotated) { log("desk", `Turn ${d.turn} finished: opened a mirror, no decisions`); save(); return { turn: d.turn, receipts: 0 }; }
     const seen = new Set(d.signalsSeen);
     const pNow = new Map<string, number>();
