@@ -15,8 +15,10 @@ const pts = (x: number) => `${(x * 100).toFixed(1)} pts`;
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const p = await receiptPage((await params).id);
-  const verdict = p ? p.action.toUpperCase() : "DECISION";
-  const color = p?.verdict === "Bought" ? SOL_GREEN : p?.verdict === "Said no" ? WASH : HOLD;
+  // The big word is what Miokuri did; the side sits on its own line, so "NO" never reads as the verdict.
+  const verdict = !p ? "DECISION" : p.verdict === "Said no" ? `${BRAND.kanji} LET GO` : p.word.toUpperCase();
+  const color = p?.verdict === "Bought" ? SOL_GREEN : p?.verdict === "Said no" ? PAPER : p?.verdict === "Practice" ? HOLD : WASH;
+  const sideLine = !p ? "" : p.verdict === "Said no" ? `Passed on ${p.side.toUpperCase()}${p.quote != null ? ` at ${Math.round(p.quote * 100)}¢` : ""}` : p.verdict === "Failed" ? `Tried ${p.side.toUpperCase()}` : `${p.side.toUpperCase()}${p.then != null ? ` at ${Math.round(p.then * 100)}¢ a share, costs included` : ""}`;
   const q = (p?.question ?? "").replace(/\?$/, "");
   const math = p ? (Number.isFinite(p.math.bar) ? `gap ${pts(p.math.gap)} − cost ${pts(p.math.cost)} = ${pts(p.math.net)} net · needs ${pts(p.math.bar)}` : `net edge ${pts(p.math.net)}`) : "";
   return new ImageResponse(
@@ -26,7 +28,10 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           <div style={{ display: "flex", fontSize: 28, color: MUTE }}>{BRAND.kanji} {BRAND.name} · decision {p?.id ?? ""}</div>
           <div style={{ display: "flex", height: 10, width: 220, borderRadius: 5, background: `linear-gradient(90deg, ${SOL_PURPLE}, ${SOL_GREEN})` }} />
         </div>
-        <div style={{ display: "flex", fontSize: 64, fontWeight: 700, color, marginTop: 48 }}>{verdict}</div>
+        <div style={{ display: "flex", alignItems: "baseline", marginTop: 44 }}>
+          <div style={{ display: "flex", fontSize: 68, fontWeight: 700, color }}>{verdict}</div>
+          {sideLine && <div style={{ display: "flex", fontSize: 30, color: MUTE, marginLeft: 24 }}>{sideLine}</div>}
+        </div>
         <div style={{ display: "flex", fontSize: 40, lineHeight: 1.2, marginTop: 16, maxWidth: 1060 }}>{q.length > 90 ? `${q.slice(0, 88)}…` : q}?</div>
         <div style={{ display: "flex", fontSize: 28, color: MUTE, marginTop: 28 }}>{math}</div>
         {p?.why && <div style={{ display: "flex", fontSize: 28, color: MUTE, marginTop: 8 }}>Because {p.why}.</div>}

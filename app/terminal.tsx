@@ -12,6 +12,9 @@ import { DEFAULT_STAKE, DEFAULT_STRATEGY, ready, useTrader, type CopyRequest, ty
 import type { PageWallet } from "./wallet-root";
 import { WalletMenu } from "./ui/wallet-menu";
 import { ModeSwitch } from "./simple";
+import { Autopilot } from "./ui/autopilot";
+import { Practice } from "./ui/practice";
+import { ProPlan } from "./ui/pro";
 
 interface Props {
   s: Any;
@@ -66,7 +69,7 @@ export default function Terminal(p: Props) {
     const ro = new ResizeObserver((es) => setChartH(Math.max(Math.floor(es[0].contentRect.height) - 62, 200)));
     ro.observe(el); return () => ro.disconnect();
   }, []);
-  const [tab, setTab] = useState<"positions" | "ready" | "copies" | "rules">("positions");
+  const [tab, setTab] = useState<"positions" | "ready" | "copies" | "rules" | "autopilot" | "practice">("positions");
   const openCount = me?.matches.filter((x) => x.open).length ?? 0;
 
   if (!m) return <p className="p-8 text-mute">No mirror market yet.</p>;
@@ -109,9 +112,9 @@ export default function Terminal(p: Props) {
         <OrderForm {...p} m={m} t={t} conn={conn} book={book} className="order-2 lg:order-none lg:row-span-1" />
 
         <Panel className="order-4 min-h-[260px] lg:order-none lg:min-h-0" title={
-          <>{(["positions", "ready", "copies", "rules"] as const).map((k) => (
+          <>{(["positions", "ready", "copies", "autopilot", "practice", "rules"] as const).map((k) => (
             <button key={k} onClick={() => setTab(k)} className={`rounded-md px-2.5 py-1 ${tab === k ? "bg-ink-3 text-paper" : "text-mute hover:text-paper"}`}>
-              {k === "positions" ? "Positions" : k === "ready" ? <>Ready to copy{openCount ? <span className="num ml-1 rounded-full bg-go px-1.5 text-[10px] text-ink">{openCount}</span> : null}</> : k === "copies" ? "My copies" : "Rules & favorites"}
+              {k === "positions" ? "Positions" : k === "ready" ? <>Ready to copy{openCount ? <span className="num ml-1 rounded-full bg-go px-1.5 text-[10px] text-ink">{openCount}</span> : null}</> : k === "copies" ? "My copies" : k === "autopilot" ? "Autopilot" : k === "practice" ? "Practice" : "Rules & favorites"}
             </button>))}</>
         }>
           <div className="h-full overflow-auto">
@@ -119,6 +122,9 @@ export default function Terminal(p: Props) {
               : tab === "positions" ? <Positions me={me} />
               : tab === "ready" ? <ReadyTable me={me} t={t} markets={markets} sources={s.sources} />
               : tab === "copies" ? <Copies me={me} />
+              // Same Autopilot and Practice as Simple: the two modes differ in layout, not in what you can do.
+              : tab === "autopilot" ? (me && wallet ? <div className="p-2"><Autopilot wallet={wallet} me={me} reloadMe={p.reloadMe} /></div> : null)
+              : tab === "practice" ? (me && wallet ? <div className="p-2"><Practice s={s} me={me} wallet={wallet} reloadMe={p.reloadMe} /><ProPlan me={me} /></div> : null)
               : me?.session ? <Rules wallet={wallet} me={me} reloadMe={p.reloadMe} sources={s.sources} />
               : <p className="p-4 text-[12.5px] text-mute">Sign in with your wallet to see and change your rules: one signature, it can&apos;t move funds.</p>}
           </div>

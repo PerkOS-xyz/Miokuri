@@ -2,7 +2,7 @@
 
 import { NET } from "@/lib/network";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Any = any;
@@ -39,27 +39,8 @@ export const SEATS: { role: string; title: string; job: string }[] = [
 
 /** A number that eases to its new value instead of jumping. */
 export function Counter({ value, decimals = 0, prefix = "", suffix = "" }: { value: number; decimals?: number; prefix?: string; suffix?: string }) {
-  const [shown, setShown] = useState(0);
-  const from = useRef(0);
-  useEffect(() => {
-    const a = from.current;
-    if (a === value) return;
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const t = setTimeout(() => { from.current = value; setShown(value); }, 0);
-      return () => clearTimeout(t);
-    }
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const k = Math.min((now - t0) / 800, 1);
-      const v = a + (value - a) * (1 - Math.pow(1 - k, 3));
-      from.current = v; setShown(v);
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return <span className="num">{prefix}{shown.toFixed(decimals)}{suffix}</span>;
+  // A plain number: counting up from zero made real figures look like a show.
+  return <span className="num">{prefix}{value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</span>;
 }
 
 /** Reveals a hash left to right while the rest still churns: the Auditor writing the root. */

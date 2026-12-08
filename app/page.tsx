@@ -184,8 +184,23 @@ export default function Page() {
   /** "Copy this decision": open the visitor's wallet with this receipt's market, side and price limit ready to sign. */
   const copyDecision = useCallback((r: Any) => {
     setCopyReq({ receiptId: r.id, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate.maxAvgPrice, headline: r.headline });
-    setTimeout(() => visitorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    // The panel may not be on the page yet (the desk is still loading): try for a few seconds.
+    let tries = 0;
+    const go = () => { if (visitorRef.current) visitorRef.current.scrollIntoView({ behavior: "smooth", block: "start" }); else if (++tries < 40) setTimeout(go, 150); };
+    setTimeout(go, 60);
   }, []);
+  // "Copy this trade" from a shared receipt page lands here as /?copy=<id>: open that buy, ready to sign.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("copy");
+    if (!id || !/^r\d{1,7}-\d{1,9}$/.test(id)) return;
+    url.searchParams.delete("copy");
+    window.history.replaceState(window.history.state, "", url);
+    void fetch(`/api/receipt/${id}`).then((x) => x.json()).then((j) => {
+      const r = j?.canonical ? JSON.parse(j.canonical) : null;
+      if (r && (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk?.mandate) copyDecision({ ...r, id });
+    }).catch(() => undefined);
+  }, [copyDecision]);
 
   const pick = useCallback((id: string) => {
     // A receipt picked from the tape may be further down than the list shows: show enough to include it.
@@ -334,7 +349,7 @@ export default function Page() {
             ) : (
               <span className="min-w-0">
                 <span className="block font-display text-[22px] leading-tight tracking-wide sm:text-[28px] sm:leading-none">{s.brand.name} <span className="text-mute">· {s.brand.descriptor}</span></span>
-                <span className="mt-1.5 block text-[13px] text-mute"><i className="perkos-mark mr-1.5 h-[13px] align-[-2px]" aria-hidden /> {s.brand.builtBy} · <span className="text-paper">Solana {NET.label}</span> · <span className="font-display">{s.brand.kanji}</span> {s.brand.meaning}</span>
+                <span className="mt-1.5 block text-[13px] text-mute"><span className="text-paper">Solana {NET.label}</span> · <span className="font-display">{s.brand.kanji}</span> {s.brand.meaning}</span>
               </span>
             )}
           </button>

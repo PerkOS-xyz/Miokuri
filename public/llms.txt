@@ -5,7 +5,7 @@
 Site: https://www.miokuri.xyz · X: https://x.com/MiokuriMarket
 
 ## What it does
-- Prediction markets (live): Polymarket questions mirrored on pm-AMM on Solana. Five agents (Scout, Strategist, Risk, Trader, Auditor) check each signal's price gap against fees, price impact, slippage and delay. Risk is five fixed gates, not a model. Many signals are let go, and every no is recorded; the ones that clear the bar are bought.
+- Prediction markets (live): Polymarket questions mirrored on pm-AMM on Solana. Five seats (Scout, Strategist, Risk, Trader, Auditor) check each signal's price gap against fees, price impact, slippage and delay. Three are AI models (Strategist, Trader, Auditor); the Scout reads prices with plain code, and Risk is five fixed gates, not a model. Many signals are let go, and every no is recorded; the ones that clear the bar are bought.
 - Perps (on paper): SOL, BTC, ETH, NVDA and TSLA on Pacifica and Bullet. The same crew checks the day's move against fees and funding and records "would copy long/short" or "let go". No money moves on perps yet.
 - Receipts: every decision is hashed (SHA-256) and the root is written to Solana. Anyone can verify a receipt in the browser.
 - Copy by hand or with Autopilot: Autopilot copies from a Swig smart wallet the user owns, through a limited, revocable role; Solana enforces its daily cap.

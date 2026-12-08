@@ -92,16 +92,22 @@ export default function SimpleDesk(p: Props) {
   const crowd = crowdYes == null ? null : pick === "yes" ? crowdYes : 1 - crowdYes;
   const S = pick.toUpperCase(), O = pick === "yes" ? "NO" : "YES";
   const worth = deal && crowd != null ? crowd > deal.breakEven + 0.015 : false;
-  // Copy Miokuri's own decision when it was a buy on this side and the price is still inside its limit.
-  const copyable = last && (last.outcome === "COPIED" || last.outcome === "PAPER") && last.risk.mandate && last.signal.side === pick
-    && deal && deal.breakEven <= last.risk.mandate.maxAvgPrice && !me?.copies.some((c) => c.receiptId === last.id);
+  // Copy Miokuri's latest buy on this market (not just its very last decision, which is usually a "no"), on its side
+  // and while the price is still inside its limit.
+  const buyRx: Any = s.receipts.find((r: Any) => r.signal.marketPda === m.pda && (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && !r.execution?.error) ?? null;
+  const already = !!buyRx && !!me?.copies.some((c) => c.receiptId === buyRx.id);
+  const copyable = !!buyRx && !already && buyRx.signal.side === pick && !!deal && deal.breakEven <= buyRx.risk.mandate.maxAvgPrice;
+  const copyOther = !!buyRx && !already && buyRx.signal.side !== pick;
+  // One cost number: what the trade costs beyond the price shown (market fee + price impact), plus Miokuri's fee on a copy.
+  const shown = priceYes == null ? null : pick === "yes" ? priceYes : 1 - priceYes;
+  const allIn = shares != null && shown != null ? Math.max(0, amt - shares * shown) + (copyable ? amt * FEE.bps / 10_000 : 0) : null;
   const held = me?.positions.filter((x) => x.yes + x.no > 0) ?? [];
 
   const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const buy = async () => {
     setPassed(false);
-    if (copyable) await t.buy(m.pda, pick, amt, { receiptId: last.id, marketPda: m.pda, side: pick, maxAvgPrice: last.risk.mandate.maxAvgPrice, headline: last.headline } as CopyRequest);
+    if (copyable) await t.buy(m.pda, pick, amt, { receiptId: buyRx.id, marketPda: m.pda, side: pick, maxAvgPrice: buyRx.risk.mandate.maxAvgPrice, headline: buyRx.headline } as CopyRequest);
     else await t.buy(m.pda, pick, amt);
   };
 
@@ -276,7 +282,7 @@ export default function SimpleDesk(p: Props) {
             </div>
             <p className="mt-3 text-[12.5px] leading-relaxed text-mute">
               {deal && crowd != null ? <>It&apos;s worth it if {S} happens more than {pc(deal.breakEven)} of the time. The crowd says {pc(crowd)}. {worth ? <span className="text-go">The crowd&apos;s chance is above this price&apos;s break-even.</span> : <span className="text-wash">The crowd&apos;s chance isn&apos;t clearly above the break-even.</span>} </> : null}
-              Fee included{fee != null ? ` (${usd(fee)})` : ""}. Numbers can move before you sign.
+              {allIn != null ? <>Cost, all in: <span className="text-paper">{usd(allIn)}</span> ({copyable && FEE.bps > 0 ? "Miokuri's copy fee, " : ""}the market&apos;s fee{fee != null ? ` ${usd(fee)}` : ""} and the price moving as you buy). </> : "Fee included. "}Numbers can move before you sign.
             </p>
 
             {deal && crowdYes != null && (
@@ -303,6 +309,8 @@ export default function SimpleDesk(p: Props) {
                   {t.busy ? "Sign in your wallet…" : copyable ? `Copy Miokuri: ${S} for ${usd(amt)}` : `Buy ${S} for ${usd(amt)}`}
                 </button>
               )}
+              {copyOther && <button onClick={() => setSide(buyRx.signal.side)} className="mt-2 w-full text-center text-[12.5px] text-go hover:underline">Miokuri bought {buyRx.signal.side.toUpperCase()} here {ago(buyRx.ts)}. Copy that instead</button>}
+              {buyRx && !copyOther && !copyable && !already && deal && <p className="mt-2 text-center text-[12px] text-dim">Miokuri bought {S} at up to {cents(buyRx.risk.mandate.maxAvgPrice)}; it costs {cents(deal.breakEven)} now, so this would be your own trade, not a copy.</p>}
               {conn && copyable && FEE.bps > 0 && <p className="mt-2 text-center text-[12px] text-dim">Includes Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% copy fee ({usd(amt * FEE.bps / 10_000)}), paid in the same transaction. Your own moves are free.</p>}
               <button onClick={() => setPassed(true)} className="mt-2 w-full py-1.5 text-[13px] text-mute hover:text-paper">Let it go</button>
               {passed && <p className="text-center text-[12.5px] text-mute">Good. Passing is often the right call, and it costs nothing.</p>}
@@ -386,20 +394,24 @@ function StartHere({ s, me, conn, usdc, t, connect, open }: {
       if (m.pSource == null || m.pAmm == null) return null;
       const side: "yes" | "no" = m.pSource > m.pAmm ? "yes" : "no";
       const crowd = side === "yes" ? m.pSource : 1 - m.pSource, price = side === "yes" ? m.pAmm : 1 - m.pAmm;
-      return { i, m, side, crowd, price, gap: crowd - price };
+      // What the crew last said here, so a gap it already turned down never reads as a tip.
+      const rx: Any = s.receipts.find((r: Any) => r.signal.marketPda === m.pda);
+      const said: "bought" | "let go" | null = !rx ? null : (rx.outcome === "COPIED" || rx.outcome === "PAPER") && rx.signal.side === side ? "bought" : rx.outcome === "NOT_COPIED" ? "let go" : null;
+      return { i, m, side, crowd, price, gap: crowd - price, said };
     })
     .filter((x): x is NonNullable<typeof x> => !!x && x.gap >= 0.02)
-    .sort((a, b) => b.gap - a.gap)
+    .sort((a, b) => Number(b.said === "bought") - Number(a.said === "bought") || Number(a.said === "let go") - Number(b.said === "let go") || b.gap - a.gap)
     .slice(0, 3);
-  const boughtIdx = markets.findIndex((m) => s.receipts.find((r: Any) => r.signal.marketPda === m.pda)?.outcome === "COPIED");
-  const boughtSide = boughtIdx >= 0 ? s.receipts.find((r: Any) => r.signal.marketPda === markets[boughtIdx].pda).signal.side : "yes";
+  const isBuy = (r: Any) => (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk?.mandate && !r.execution?.error;
+  const boughtIdx = markets.findIndex((m) => s.receipts.some((r: Any) => r.signal.marketPda === m.pda && isBuy(r)));
+  const boughtSide = boughtIdx >= 0 ? s.receipts.find((r: Any) => r.signal.marketPda === markets[boughtIdx].pda && isBuy(r)).signal.side : "yes";
   const holds = (me?.positions ?? []).some((x) => x.yes + x.no > 0);
   const copied = (me?.copies.length ?? 0) > 0;
   const steps = [
     { done: conn, label: "Connect a wallet", hint: "Phantom or any Solana wallet. Nothing moves without your signature, or the Autopilot limits you sign.", act: conn ? null : { label: "Connect", go: connect } },
     { done: conn && usdc >= 1, label: NET.testMoney ? "Get free test money" : "Add USDC to your wallet", hint: NET.testMoney ? "Free devnet test money from the faucet (about 1,000 test USDC), plus a little SOL for fees." : "Send USDC and a little SOL (for fees) to your wallet.", act: conn && usdc < 1 ? { label: t.busy === "funds" ? "Sending…" : "Get it", go: t.getFunds } : null },
-    { done: holds, label: "Try $1 on a deal", hint: picks[0] ? `${shortQ(picks[0].m.name)}: ${picks[0].side.toUpperCase()} looks cheap.` : "Pick any market and a side. $1 is enough to learn.", act: !holds && picks[0] ? { label: "Set it up", go: () => open(picks[0].i, picks[0].side, 1) } : null },
-    { done: copied, label: "Copy one of Miokuri's buys", hint: "Same trade the agent made, never above the price it paid.", act: !copied && boughtIdx >= 0 ? { label: "Show me", go: () => open(boughtIdx, boughtSide, 1) } : null },
+    { done: holds, label: "Try $1 on a deal", hint: picks[0] && picks[0].said !== "let go" ? `${shortQ(picks[0].m.name)}: ${picks[0].side.toUpperCase()} costs less than the crowd's chance.` : "Pick any market and a side. $1 is enough to learn; the desk shows the costs first.", act: !holds && picks[0] ? { label: "Set it up", go: () => open(picks[0].i, picks[0].side, 1) } : null },
+    { done: copied, label: "Copy one of Miokuri's buys", hint: "Same trade, same price limit the desk set. If the price has moved past it, nothing is bought.", act: !copied && boughtIdx >= 0 ? { label: "Show me", go: () => open(boughtIdx, boughtSide, 1) } : null },
   ];
   const doneN = steps.filter((x) => x.done).length;
   if (hidden || doneN === steps.length) return null;
@@ -432,8 +444,8 @@ function StartHere({ s, me, conn, usdc, t, connect, open }: {
         <button onClick={() => { localStorage.setItem("miokuri-start-hidden", "1"); setHidden(true); }} className="mt-3 text-[12px] text-dim hover:text-paper">Hide this guide</button>
       </div>
       <div className="lg:border-l lg:border-line lg:pl-6">
-        <h3 className="text-[14px] text-paper">Worth a look today</h3>
-        <p className="text-[12.5px] text-mute">Where the price here is furthest from what the crowd thinks. Before fees: the crew checks the rest.</p>
+        <h3 className="text-[14px] text-paper">Biggest gaps right now</h3>
+        <p className="text-[12.5px] text-mute">Where the price here is furthest from what the crowd thinks, before costs. A gap is not a buy: fees and price impact can eat it, so each one shows what Miokuri last decided.</p>
         {picks.length === 0 ? <p className="mt-3 text-[13px] text-mute">No clear gaps right now. Waiting is fine: it costs nothing.</p> : (
           <ul className="mt-3 space-y-2">
             {picks.map((x) => (
@@ -441,7 +453,7 @@ function StartHere({ s, me, conn, usdc, t, connect, open }: {
                 <button onClick={() => open(x.i, x.side, 1)} className="group flex w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left hover:border-paper/50">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13.5px] text-paper">{shortQ(x.m.name)}</span>
-                    <span className="block text-[12px] text-mute"><b className="font-medium text-go">{x.side.toUpperCase()}</b> costs {cents(x.price)}, the crowd gives it {pc(x.crowd)}</span>
+                    <span className="block text-[12px] text-mute"><b className="font-medium text-go">{x.side.toUpperCase()}</b> costs {cents(x.price)}, the crowd gives it {pc(x.crowd)}{x.said && <> · <span className={x.said === "bought" ? "text-go" : "text-paper"}>{x.said === "bought" ? "Miokuri bought it" : "Miokuri let it go"}</span></>}</span>
                   </span>
                   <span className="num shrink-0 text-[12px] text-go">+{Math.round(x.gap * 100)} pts</span>
                   <span className="shrink-0 text-dim group-hover:text-paper" aria-hidden>→</span>

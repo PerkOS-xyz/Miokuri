@@ -6,6 +6,8 @@ import { anchor, venue } from "./wiring";
  * today's price (good or bad, both shown), and how to check it on Solana. Read from the desk's own receipt.
  */
 const tok = (side: "yes" | "no", pYes: number) => (side === "yes" ? pYes : 1 - pYes);
+/** The headline word on the card and page: what Miokuri did, never the side it took. */
+export const WORD = { Bought: "Copied", Practice: "Practice copy", "Said no": "Let go", Failed: "Didn't go through" } as const;
 const GATE: Record<string, string> = { freshness: "the signal was too old", edge: "the edge didn't clear the cost of copying", sizing: "there was too little room to size it", exposure: "the desk's limits were full", mandate: "the source isn't trusted for real money" };
 
 export async function receiptPage(id: string) {
@@ -39,13 +41,17 @@ export async function receiptPage(id: string) {
     id: r.id, ts: r.ts, outcome: r.outcome, verdict, side: r.signal.side,
     question: market?.name ?? "A market Miokuri watched",
     /** "Bought NO" / "Passed on YES": reads right for either side. */
-    action: `${verdict === "Said no" ? "Passed on" : verdict === "Failed" ? "Failed to buy" : verdict} ${r.signal.side.toUpperCase()}`,
+    action: `${verdict === "Said no" ? "Passed on" : verdict === "Failed" ? "Failed to buy" : verdict === "Practice" ? "Practice-bought" : verdict} ${r.signal.side.toUpperCase()}`,
+    /** The decision in one word for the card, separate from the side so "NO" never reads as the verdict. */
+    word: WORD[verdict],
     /** How the outside signal priced it, in words that fit the kind of signal. */
     sourceLine: r.signal.sourceType === "wallet" ? `A tracked Polymarket wallet paid` : r.signal.sourceType === "x_call" ? `A call on X put ${r.signal.side.toUpperCase()} at` : `Polymarket put ${r.signal.side.toUpperCase()} at`,
     crowd: tok(r.signal.side, r.signal.pSource), quote: r.risk.pAmm != null ? tok(r.signal.side, r.risk.pAmm) : null,
     math: { gap: c.gapGross, cost: c.totalCost, net: c.edgeNet, bar: Number(r.risk.gates.find((g) => g.id === "edge")?.detail.match(/needs ([\d.]+) pts/)?.[1] ?? NaN) / 100 },
     why: r.outcome === "NOT_COPIED" ? (failed ? GATE[failed.id] ?? failed.label : "the trader passed") : null,
     headline: r.headline, then, now, result,
+    /** The most Miokuri would pay a share, which a copy also respects. */
+    limit: r.risk.mandate?.maxAvgPrice ?? null,
     usdc: ex && !ex.error && r.outcome === "COPIED" ? ex.amountInUsdc : null,
     root: r.root, anchorUrl: r.anchor?.tx ? an.url(r.anchor.tx) : null, txUrl: ex?.tx ? v.txUrl(ex.tx) : null,
   };

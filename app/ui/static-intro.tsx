@@ -19,7 +19,7 @@ export function StaticIntro({ err }: { err?: string }) {
     <main className="mx-auto max-w-[1100px] px-5 pb-20 pt-10">
       <header className="flex items-center gap-3">
         <div className="seal grid h-10 w-10 place-items-center font-display text-2xl" aria-hidden>見</div>
-        <p className="font-display text-[20px]">Miokuri <span className="text-mute">· Built by PerkOS</span></p>
+        <p className="font-display text-[20px]">Miokuri</p>
         <p className="ml-auto flex items-center gap-2 text-[12.5px] text-dim">
           <span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-go" aria-hidden />{err ? `Could not load the live desk: ${err}` : "Loading the live desk…"}
         </p>
@@ -29,7 +29,7 @@ export function StaticIntro({ err }: { err?: string }) {
         <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets &amp; perps</p>
         <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
         <p className="mt-5 text-[16px] leading-relaxed text-mute">
-          Miokuri is an AI copy-trading desk on Solana. A crew of five (AI agents, plus a Risk seat that is fixed rules no model can bend) watches Polymarket and leveraged perp markets and copies a trade
+          Miokuri is an AI copy-trading desk on Solana. Three AI models (a Strategist, a Trader and an Auditor) and fixed-rule code no model can bend (the Scout and the Risk seat) watch Polymarket and leveraged perp markets and copy a trade
           only when the edge still clears its bar after fees and funding. Copy any decision yourself, or turn on Autopilot and it
           copies for you from a wallet you own, inside limits you set. Every yes and every no is written on Solana, so you can check the record yourself.
         </p>

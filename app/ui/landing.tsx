@@ -17,7 +17,7 @@ const cents = (p: number) => `${Math.round(p * 100)}¢`;
 const shortQ = (q: string) => q.replace(/^Will (the )?/, "").replace(/ by December 31, 2026\?$| in 2026\?$| of 2026\?$| 2026\?$/, "").replace(/\?$/, "");
 const COMPARE: [string, string, string, string][] = [
   ["When fees eat the gap", "Copies anyway", "Copies anyway", "Says no, and shows the math"],
-  ["The price you pay", "Whatever it is when the copy lands", "Today's price, even if it ran up", "Never above the price that was paid"],
+  ["The price you pay", "Whatever it is when the copy lands", "Today's price, even if it ran up", "Never above the price limit the desk set"],
   ["Where your money is", "Often a bot's wallet or a shared key", "Your account on the platform", "A smart wallet you own; revoke on Solana any time"],
   ["Spending limits", "Settings in an app", "Settings in an app", "A daily cap Solana enforces; per-trade and total limits the desk checks"],
   ["Proof", "A leaderboard", "A leaderboard", "A receipt on Solana for every yes and every no"],
@@ -54,7 +54,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
           <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets &amp; perps</p>
           <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-mute">
-            Miokuri&apos;s crew of five (AI agents, plus a Risk seat that is fixed rules no model can bend) watches {sourceName} and leveraged perp markets, and copies a trade only when the edge still clears its bar after fees and funding, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
+            Miokuri watches {sourceName} and leveraged perp markets with three AI models (a Strategist, a Trader and an Auditor) and fixed-rule code no model can bend (the Scout that reads prices and the Risk seat). It copies a trade only when the edge still clears its bar after fees and funding, never above the price limit it sets. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
           </p>
           {/* The two markets, and exactly what is live in each */}
           <div className="mt-5 flex flex-wrap gap-2 text-[12.5px]">
@@ -115,7 +115,8 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
       <DecisionGraph s={s} />
       <TrackRecord s={s} />
       <StrategyLibrary s={s} onPractice={onTry} />
-      <Marketplace s={s} onConnect={onTry} />
+      {/* An empty shop window reads as a dead product: show it once someone has published a strategy. */}
+      {(s.market?.strategies?.length ?? 0) > 0 && <Marketplace s={s} onConnect={onTry} />}
 
       {/* Why not just copy */}
       <section className="mt-14" aria-label="Why not just copy">
