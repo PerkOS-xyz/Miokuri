@@ -61,7 +61,7 @@ export function TrackRecord({ s }: { s: Any }) {
         <div className="rounded-2xl border border-line p-5">
           <p className="text-[12.5px] text-mute">When it said no</p>
           <p className="mt-2 text-[15px] leading-relaxed text-paper">
-            Let <span className="num">{n.cases}</span> distinct trade{n.cases === 1 ? "" : "s"} go{n.n > n.cases ? <span className="text-mute"> (re-checked {n.n} times: the desk looks again every turn)</span> : null}.
+            In its latest 150 decisions, let <span className="num">{n.cases}</span> distinct trade{n.cases === 1 ? "" : "s"} go{n.n > n.cases ? <span className="text-mute"> (re-checked {n.n} times: the desk looks again every turn)</span> : null}.
           </p>
           {n.judged > 0 ? (
             <>

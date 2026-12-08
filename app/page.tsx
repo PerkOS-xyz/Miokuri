@@ -467,7 +467,7 @@ export default function Page() {
                   className="btn-sol rounded-xl px-4 py-2 text-sm font-semibold">{busy === "turn" ? "Working…" : `Run turn ${s.turn + 1}`}</button>}
               </div>
             </div>
-            <p className="mt-1 text-xs text-mute">Each seat has its own model, context and permissions. Only the Trader can spend.{AUTO_MIN ? ` The desk runs a turn on its own every ${AUTO_MIN} minutes.` : ""}</p>
+            <p className="mt-1 text-xs text-mute">Each seat has its own job and permissions: the Strategist and the Auditor use AI models, the Scout, Risk and the Trader run on fixed rules. Only the Trader can spend.{AUTO_MIN ? ` The desk runs a turn on its own every ${AUTO_MIN} minutes.` : ""}</p>
             <div className="mt-3">
               <Pass key={play?.key ?? 0} fleet={s.fleet} receipt={working && !play?.live ? null : playReceipt} live={!!play?.live} working={working} seal={s.brand.seal} sources={s.sources} onDone={passDone} />
             </div>

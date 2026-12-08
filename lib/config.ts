@@ -7,7 +7,7 @@ export const BRAND = {
   meaning: process.env.NEXT_PUBLIC_AGENT_MEANING || "miokuri (mi-o-ku-ri): to watch the market and let a trade go by",
   descriptor: "Copy trading for prediction markets & perps",
   builtBy: "Built by PerkOS",
-  tagline: "An AI desk that copies prediction-market and perp trades on Solana only when the edge survives fees and funding, and writes a receipt for every yes and every no.",
+  tagline: "Copy trading for prediction markets on Solana that tells you what copying costs right now, buys only when what's left after costs clears its bar, and writes a receipt for every yes and every no.",
   /** The official X account. */
   x: process.env.NEXT_PUBLIC_AGENT_X || "MiokuriMarket",
   /**

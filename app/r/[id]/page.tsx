@@ -90,7 +90,7 @@ export default async function DecisionPage({ params }: Props) {
         <section className="mt-4 rounded-2xl border border-line p-5">
           <p className="text-[12.5px] text-mute">At today&apos;s price</p>
           {p.result ? <p className={`mt-2 text-[17px] ${p.result.good ? "text-go" : "text-hold"}`}>{p.result.text}.</p> : <p className="mt-2 text-[14px] text-mute">Judged once it&apos;s 10 minutes old.</p>}
-          {p.then != null && p.now != null && <p className="num mt-1 text-[13px] text-dim">{p.verdict === "Said no" ? "Would have cost" : "Paid"} {cents(p.then)} a share, costs included · now {cents(p.now)}. Markets haven&apos;t resolved: this moves with the price.</p>}
+          {p.then != null && p.now != null && <p className="num mt-1 text-[13px] text-dim">{p.verdict === "Said no" ? "Would have cost" : "Paid"} {cents(p.then)} a share, costs included · the crowd&apos;s price now {cents(p.now)}. Markets haven&apos;t resolved: this moves with the price.</p>}
         </section>
       )}
 

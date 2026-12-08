@@ -300,8 +300,8 @@ function TwoMarkets({ s }: { s: Any }) {
     .sort((a: Any, b: Any) => Math.abs(b.pSource - b.pAmm) - Math.abs(a.pSource - a.pAmm)).slice(0, 3);
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
-    <section className="mt-14 scroll-mt-6" id="two-markets" aria-label="Two markets, one crew">
-      <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Two markets, one crew</h2>
+    <section className="mt-14 scroll-mt-6" id="two-markets" aria-label="Two markets">
+      <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Prediction markets and perps</h2>
       <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-mute">Prediction markets run through the crew and Aun&apos;s fixed Risk gates, with real (test) trades. Perps are on paper only: a simple rule, not validated yet, checks a move against fees and funding, and no money moves.</p>
       {/* Where the two halves meet: the same price question, priced by the crowd and by the perp market. */}
       {(s.markets ?? []).filter((m: Any) => m.perp).slice(0, 3).map((m: Any) => (

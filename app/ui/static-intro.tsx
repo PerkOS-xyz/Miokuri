@@ -41,8 +41,8 @@ export function StaticIntro({ err }: { err?: string }) {
         <p className="mt-4 text-[12.5px] text-dim">{NET.fine}</p>
       </section>
 
-      <section className="mt-14" aria-label="Two markets, one crew">
-        <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Two markets, one crew</h2>
+      <section className="mt-14" aria-label="Two markets">
+        <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Prediction markets and perps</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-go/30 p-5">
             <h3 className="font-display text-[20px]">Prediction markets</h3>
