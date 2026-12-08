@@ -182,8 +182,8 @@ function Earns({ e }: { e: Any }) {
         </p>
         {s?.yes > 0 && (
           <div>
-            {(() => { const at = s.levels.find((l: Any) => l.bps === e.feeBps); return at ? <p className="mb-2 text-[14px] text-paper">At today&apos;s {pct(e.feeBps)} fee, <span className={at.stillYes / s.yes < 0.5 ? "text-hold" : "text-go"}>{at.stillYes} of {s.yes}</span> of Miokuri&apos;s buys would still be worth it for someone copying them.</p> : null; })()}
-            <p className="text-paper">Of its {s.yes} yes decisions, still a yes for you with a fee of</p>
+            {(() => { const at = s.levels.find((l: Any) => l.bps === e.feeBps); return at ? <p className="mb-2 text-[14px] text-paper">At today&apos;s {pct(e.feeBps)} fee, <span className={at.stillYes / s.yes < 0.5 ? "text-hold" : "text-go"}>{at.stillYes} of Miokuri&apos;s {s.yes} recent buys</span> would still be worth it for someone copying them.</p> : null; })()}
+            <p className="text-paper">Of its {s.yes} recent yes decisions, still a yes for you with a fee of</p>
             <ul className="num mt-2 grid grid-cols-5 gap-1.5 text-center">
               {s.levels.map((l: Any) => (
                 <li key={l.bps} className={`rounded-lg border px-1 py-1.5 ${l.bps === e.feeBps ? "border-paper/60 text-paper" : "border-line"}`}>
