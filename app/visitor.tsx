@@ -93,9 +93,9 @@ export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () 
   }, [reader, pdas]);
   usePoll(read, 20_000);
 
-  // The public faucet sometimes has no SOL to give: the agent covers the visitor's fees once.
+  // The public faucet gives little or no SOL: the desk tops the wallet up to enough for fees and the Autopilot's setup.
   useEffect(() => {
-    if (!publicKey || !balances || gasAsked || balances.sol >= 0.003) return;
+    if (!publicKey || !balances || gasAsked || balances.sol >= 0.02) return;
     const t = setTimeout(async () => {
       setGasAsked(true);
       await fetch("/api/gas", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58() }) }).catch(() => undefined);

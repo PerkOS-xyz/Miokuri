@@ -235,6 +235,8 @@ export interface DeskData {
   callsToday: { day: string; n: number };
   gasSent: string[];
   gasToday: { day: string; n: number };
+  /** Fee money sent to each visitor wallet so far, in the network's native unit. Older records only list the wallet (0.01). */
+  gasGiven?: Record<string, number>;
   /** Visitor wallets that got test quote currency from the desk (the faucet was out), and today's count. */
   stakeSent: string[];
   /** Visitors who saved a "My desk": favorites and their own strategy, keyed by wallet. Written only with a wallet signature. */

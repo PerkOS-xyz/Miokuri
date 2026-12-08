@@ -70,6 +70,7 @@ const empty = (): DeskData => ({
   lastCheck: {},
   gasSent: [],
   gasToday: { day: "", n: 0 },
+  gasGiven: {},
   stakeSent: [],
   members: {},
   execQuotes: {},
