@@ -5,13 +5,12 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
 import { getCheck } from "@/lib/xray";
-import { LINK_WORDS, XRAY_LATE, XRAY_MAX_COST } from "@/lib/xray-math";
+import { LINK_WORDS, XRAY_LATE, XRAY_MAX_COST, XRAY_MAX_SHARE } from "@/lib/xray-math";
 
 export const instant = false;
 
 type Props = { params: Promise<{ id: string }> };
 const c1 = (x: number) => `${(x * 100).toFixed(1)}¢`;
-const pts = (x: number) => `${(x * 100).toFixed(1)} pts`;
 const usd = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -33,11 +32,16 @@ export default async function CheckPage({ params }: Props) {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const origin = BRAND.site || (host ? `${host.startsWith("localhost") ? "http" : "https"}://${host}` : "");
-  const text = k.verdict === "low-cost" ? `Copying ${S} here costs ${k.cost != null ? pts(k.cost) : "little"} over the crowd's price, all in. Checked before signing:`
+  const text = k.verdict === "low-cost" ? `Copying ${S} here costs ${k.share != null ? `${(k.share * 100).toFixed(1)}% of the money` : "little"} up front, all in. Checked before signing:`
     : k.verdict === "too-late" ? `Too late to copy this one: ${k.late != null ? c1(k.late) : ""} a share more than they paid, all in.`
-    : k.verdict === "let-go" ? `Let it go: getting in costs ${k.cost != null ? pts(k.cost) : "too much"} over the crowd's own price.` : "Nobody is selling this side right now.";
+    : k.verdict === "let-go" ? `Let it go: getting in costs ${k.share != null ? `${(k.share * 100).toFixed(1)}% of the money` : "too much"} against the crowd's own price.` : "Nobody is selling this side right now.";
   const share = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(`${origin}/x/${x.id}`)}&via=${BRAND.x}`;
   const partial = k.filledUsdc < k.usdc - 0.01;
+  // One cost number in dollars: what is gone on entry against the crowd's price, fee and spread together.
+  const costUsd = k.avg != null ? Math.max(0, k.shares * (k.avg - k.mid)) : null;
+  const shareOf = k.share ?? (k.avg != null && k.cost != null ? Math.max(0, k.cost) / k.avg : null);
+  const spent = k.filledUsdc + k.feeUsdc;
+  const costLine = costUsd != null ? `${usd(costUsd)} of your ${usd(spent)}${shareOf != null ? ` (${(shareOf * 100).toFixed(1)}%)` : ""}` : "";
   const mirrorBuy = k.mirror?.receiptId && (k.mirror.outcome === "COPIED" || k.mirror.outcome === "PAPER");
   return (
     <main className="mx-auto max-w-[760px] px-5 pb-24 pt-10">
@@ -46,8 +50,8 @@ export default async function CheckPage({ params }: Props) {
       <h1 className="mt-2 font-display text-[30px] leading-tight sm:text-[36px]">{k.question.replace(/\?$/, "")}?</h1>
       <p className={`mt-4 text-[26px] font-medium ${w.good ? "text-go" : "text-paper"}`}>{w.seal ? `${BRAND.kanji} ` : ""}{w.word}<span className="text-[16px] font-normal text-mute"> · copying {S} with {usd(k.usdc)}</span></p>
       <p className="mt-1 text-[15px] text-mute">
-        {k.verdict === "low-cost" && <>Getting in costs {k.cost != null ? pts(k.cost) : ""} over the crowd&apos;s own price, under the {Math.round(XRAY_MAX_COST * 100)}-point line.</>}
-        {k.verdict === "let-go" && <>Getting in costs {k.cost != null ? pts(k.cost) : ""} over the crowd&apos;s own price: more than {Math.round(XRAY_MAX_COST * 100)} points before the trade even starts.</>}
+        {k.verdict === "low-cost" && <>Getting in costs {costLine} against the crowd&apos;s own price: fee and spread together, under the {Math.round(XRAY_MAX_SHARE * 100)}% line.</>}
+        {k.verdict === "let-go" && <>Getting in costs {costLine} against the crowd&apos;s own price{k.cost != null && k.cost > XRAY_MAX_COST ? `, more than ${Math.round(XRAY_MAX_COST * 100)} points` : `, more than ${Math.round(XRAY_MAX_SHARE * 100)}% of the money`} before the trade even starts.</>}
         {k.verdict === "too-late" && <>You&apos;d pay {k.late != null ? c1(k.late) : ""} a share more than they did ({Math.round(XRAY_LATE * 100)}¢ or more is too late): their trade isn&apos;t the one you&apos;d get.</>}
         {k.verdict === "no-book" && <>Nobody is selling {S} on the order book right now.</>}
       </p>
@@ -59,7 +63,7 @@ export default async function CheckPage({ params }: Props) {
           {k.best != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">Cheapest seller</span><span className="text-paper">{c1(k.best)}</span></li>}
           {k.avg != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">What you&apos;d pay a share, all in</span><span className="text-paper">{c1(k.avg)}</span></li>}
           <li className="flex justify-between gap-4"><span className="font-sans text-mute">Market fee{k.feeRate > 0 ? ` (rate ${k.feeRate})` : ""}</span><span className="text-paper">{k.feeRate > 0 ? usd(k.feeUsdc) : "none listed"}</span></li>
-          {k.cost != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">Cost of getting in, over the crowd&apos;s price</span><span className="text-paper">{pts(k.cost)}</span></li>}
+          {costUsd != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">Cost, all in, against the crowd&apos;s price</span><span className="text-paper">{costLine}</span></li>}
           {k.theirPrice != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">What they paid · you&apos;d pay more by</span><span className="text-paper">{c1(k.theirPrice)} · {k.late != null ? c1(k.late) : "—"}</span></li>}
           {k.avg != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">{S} must happen more often than</span><span className="text-paper">{Math.round(k.avg * 100)}% to break even</span></li>}
         </ul>

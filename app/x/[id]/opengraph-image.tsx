@@ -20,7 +20,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const word = w ? `${w.seal ? BRAND.kanji + " " : ""}${w.word.toUpperCase()}` : "COPY X-RAY";
   const q = (k?.question ?? "").replace(/\?$/, "");
   const S = k?.side.toUpperCase() ?? "";
-  const math = !k || k.avg == null ? "" : `${S} all in ${c1(k.avg)} · crowd ${c1(k.mid)} · cost ${((k.cost ?? 0) * 100).toFixed(1)} pts${k.theirPrice != null ? ` · they paid ${c1(k.theirPrice)}` : ""}`;
+  const math = !k || k.avg == null ? "" : `${S} all in ${c1(k.avg)} · crowd ${c1(k.mid)} · gone on entry ${(((k.share ?? (Math.max(0, k.cost ?? 0) / k.avg)) * 100)).toFixed(1)}%${k.theirPrice != null ? ` · they paid ${c1(k.theirPrice)}` : ""}`;
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: INK, padding: 64, color: PAPER, fontFamily: "sans-serif" }}>

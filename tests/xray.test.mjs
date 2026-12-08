@@ -37,6 +37,10 @@ test("filling an order book walks the cheapest asks and adds Polymarket's taker 
 
 test("a pasted market's verdict is about cost and lateness, never the outcome", () => {
   assert.equal(judgeLink({ mid: 0.5, avg: 0.51 }).verdict, "low-cost");
+  // A cheap share: half a cent over an 8.3¢ crowd price is 5.7% of the money, not "low cost".
+  const cheap = judgeLink({ mid: 0.083, avg: 0.088 });
+  assert.equal(cheap.verdict, "let-go");
+  assert.ok(Math.abs(cheap.share - 0.005 / 0.088) < 1e-12);
   assert.equal(judgeLink({ mid: 0.5, avg: 0.54 }).verdict, "let-go");
   assert.equal(judgeLink({ mid: 0.5, avg: 0.51, theirPrice: 0.45 }).verdict, "too-late");
   assert.equal(judgeLink({ mid: 0.5, avg: null }).verdict, "no-book");

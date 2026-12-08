@@ -67,6 +67,8 @@ export interface LinkCheck {
   v: 1; at: number; url: string; question: string; side: "yes" | "no"; usdc: number; theirPrice: number | null;
   mid: number; best: number | null; avg: number | null; shares: number; filledUsdc: number; feeUsdc: number; feeRate: number;
   verdict: LinkVerdict; cost: number | null; late: number | null;
+  /** Share of the money put in that is gone on entry, against the crowd's price (older checks don't have it). */
+  share?: number | null;
   /** Set when Miokuri mirrors this market: its latest decision there. */
   mirror: { pda: string; receiptId: string | null; outcome: string | null; side: "yes" | "no" | null } | null;
 }
@@ -116,7 +118,7 @@ export async function checkLink(input: { url: string; side: "yes" | "no"; usdc: 
   const check: LinkCheck = {
     v: 1, at: Date.now(), url: src.marketUrl(m), question: m.question, side: input.side, usdc: input.usdc, theirPrice: input.theirPrice ?? null,
     mid, best: fill.best, avg: fill.avg, shares: fill.shares, filledUsdc: fill.filledUsdc, feeUsdc: fill.feeUsdc, feeRate: book.fee?.rate ?? 0,
-    verdict: j.verdict, cost: j.cost, late: j.late,
+    verdict: j.verdict, cost: j.cost, share: j.share, late: j.late,
     mirror: mk ? { pda: mk.pda, receiptId: last?.id ?? null, outcome: last?.outcome ?? null, side: last?.signal.side ?? null } : null,
   };
   const root = createHash("sha256").update(canonical(check)).digest("hex");

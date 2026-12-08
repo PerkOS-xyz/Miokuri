@@ -6,6 +6,8 @@
 
 /** When the cost of getting in, above the crowd's own price, is more than this, the check says "let go". */
 export const XRAY_MAX_COST = 0.03;
+/** …or when it is more than this share of the money put in (on cheap shares a few cents are a big slice). */
+export const XRAY_MAX_SHARE = 0.05;
 /** When the price is this much above what the trader you are copying paid, the check says "too late". */
 export const XRAY_LATE = 0.05;
 
@@ -55,12 +57,14 @@ export type LinkVerdict = "low-cost" | "let-go" | "too-late" | "no-book";
  * A pasted market, priced for a copier: the crowd's price is the mid, and `avg` is what a share costs all in (asks
  * walked, fee added). Optional `theirPrice`: what the trader being copied paid.
  */
-export function judgeLink(a: { mid: number; avg: number | null; theirPrice?: number | null }): { verdict: LinkVerdict; cost: number | null; late: number | null } {
-  if (a.avg == null) return { verdict: "no-book", cost: null, late: null };
+export function judgeLink(a: { mid: number; avg: number | null; theirPrice?: number | null }): { verdict: LinkVerdict; cost: number | null; share: number | null; late: number | null } {
+  if (a.avg == null) return { verdict: "no-book", cost: null, share: null, late: null };
   const cost = a.avg - a.mid;
+  // The slice of every dollar that is gone on entry, if the crowd's price is fair: (all-in − crowd) / all-in.
+  const share = Math.max(0, cost) / a.avg;
   const late = a.theirPrice != null ? a.avg - a.theirPrice : null;
-  const verdict: LinkVerdict = late != null && late >= XRAY_LATE ? "too-late" : cost > XRAY_MAX_COST ? "let-go" : "low-cost";
-  return { verdict, cost, late };
+  const verdict: LinkVerdict = late != null && late >= XRAY_LATE ? "too-late" : cost > XRAY_MAX_COST || share > XRAY_MAX_SHARE ? "let-go" : "low-cost";
+  return { verdict, cost, share, late };
 }
 
 /** "polymarket.com/event/<event>/<market>" or ".../market/<slug>" → the slugs, or null when it isn't a Polymarket link. */
