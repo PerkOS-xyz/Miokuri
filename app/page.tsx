@@ -636,9 +636,13 @@ export default function Page() {
                           {r.anchorUrl ? <a className="link" href={r.anchorUrl} target="_blank" rel="noreferrer">on-chain anchor</a> : <span>not anchored{r.anchor?.error ? `: ${r.anchor.error}` : ""}</span>}
                           <a className="link" href={r.signal.evidenceUrl || undefined} target="_blank" rel="noreferrer">source evidence</a>
                           <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} /> <a href={`/r/${r.id}`} target="_blank" rel="noreferrer" className="ml-2 underline underline-offset-2 hover:text-paper" title="A page for this decision, with a card for X">Share ↗</a>
-                          {(r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && s.markets.some((x: Any) => x.pda === r.signal.marketPda) && (
-                            <button onClick={() => copyDecision(r)} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? `Copy · ${stake} ${NET.unit}` : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>
-                          )}
+                          {(r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && s.markets.some((x: Any) => x.pda === r.signal.marketPda) && (() => {
+                            // Only offered while the price is still inside the desk's own limit: past it, a copy would send nothing.
+                            const mk = s.markets.find((x: Any) => x.pda === r.signal.marketPda);
+                            const now = mk?.pAmm == null ? null : r.signal.side === "yes" ? mk.pAmm : 1 - mk.pAmm;
+                            if (now != null && now >= r.risk.mandate.maxAvgPrice) return <span className="text-dim" title="A copy keeps the agent's own price limit">Price moved past its {(r.risk.mandate.maxAvgPrice * 100).toFixed(1)}c limit (now {(now * 100).toFixed(1)}c){r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</span>;
+                            return <button onClick={() => copyDecision(r)} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? `Copy · ${stake} ${NET.unit}` : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>;
+                          })()}
                           <a className="link" href={`/api/receipt/${r.id}`} target="_blank" rel="noreferrer">raw bytes</a>
                           <span>inference ${r.inferenceUsd.toFixed(5)}</span>
                         </div>

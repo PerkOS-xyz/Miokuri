@@ -146,7 +146,7 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             ["Stop it", "Revoke on Solana, one signature, any time"],
           ]} />
           <button onClick={turnOn} disabled={!!busy} className="mt-4 w-full rounded-xl bg-paper py-2.5 text-[14px] font-medium text-ink disabled:opacity-60">{busy || "Turn on autopilot"}</button>
-          <p className="mt-2 text-[12px] leading-relaxed text-dim">You sign four times: your limits, then three Solana transactions that create your autopilot wallet (you own it), give Miokuri a limited role to buy inside it, and a second role that can only pay its fee. Limits are enforced by code and by Solana, not by the AI. Revoke any time.</p>
+          <p className="mt-2 text-[12px] leading-relaxed text-dim">You sign up to five times: your limits, then up to four Solana transactions that create your autopilot wallet (you own it), give Miokuri a limited role to buy inside it, a role that can only pay its fee, and one that can only send the fee&apos;s pool half back into the market&apos;s liquidity. Limits are enforced by code and by Solana, not by the AI. Revoke any time.</p>
           {ap.exists && (
             <div className="mt-4 border-t border-line pt-4">
               <p className="text-[12.5px] leading-relaxed text-mute">

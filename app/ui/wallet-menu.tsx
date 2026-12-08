@@ -50,6 +50,8 @@ export function WalletMenu({ wallet, active, onOpenDesk, onConnect }: { wallet: 
           <Item onClick={async () => { try { await navigator.clipboard.writeText(addr); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch { /* no clipboard */ } }}>{copied ? "Address copied" : "Copy address"}</Item>
           <a role="menuitem" className="block rounded-lg px-2.5 py-2 text-mute hover:bg-ink-3 hover:text-paper" href={`https://solscan.io/account/${addr}${NET.explorerSuffix}`} target="_blank" rel="noreferrer">View on Solscan ↗</a>
           <div className="my-1 h-px bg-line" />
+          {/* On the throwaway test wallet: switch to the visitor's own wallet in one step, no disconnect first. */}
+          {wallet.using === "browser" && wallet.canConnectOwn && <Item onClick={() => { setOpen(false); wallet.useOwn(); }}>Use Phantom / Solflare instead</Item>}
           <Item onClick={() => { setOpen(false); wallet.disconnect?.(); }} danger>Disconnect</Item>
         </div>
       )}

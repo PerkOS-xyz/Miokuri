@@ -187,7 +187,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
       <section className="mt-14" aria-label="What you can do here">
         <h2 className="font-display text-[28px]">What you can do here</h2>
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Can n="01" title="Practice for free">{NET.testMoney ? "Connect a Solana wallet and get $25 of test money. Learn how it works without risking anything." : "Run a strategy with pretend money on Miokuri's real decisions before you put in any USDC."}</Can>
+          <Can n="01" title="Practice for free">{NET.testMoney ? "Start with free test money: a test wallet in your browser, funded in seconds. Learn how it works without risking anything." : "Run a strategy with pretend money on Miokuri's real decisions before you put in any USDC."}</Can>
           <Can n="02" title="Copy it, or let it copy for you">Copy a buy with one click, or turn on Autopilot: it copies from a wallet you own, inside the limits you set.</Can>
           <Can n="03" title="Get a second opinion">Pick your own side and amount. The crew checks it with the same five rules it uses on itself, before you sign.</Can>
           <Can n="04" title="Check everything">Every yes and every no has a receipt written on Solana. Open any of them and verify it yourself.</Can>

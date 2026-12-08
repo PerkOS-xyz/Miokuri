@@ -132,8 +132,13 @@ export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () 
       } else {
         tx = await client.send.swap(new PublicKey(pda), dir, Math.round(stake * 1e6), minOut);
       }
-      setMsg({ text: `${copyOf ? `Copied ${copyOf.receiptId}: bought` : "Bought"} ${(q.out / 1e6).toFixed(2)} ${side.toUpperCase()} for ${stake} ${NET.unit}${fee.fee > 0 ? ` (Miokuri fee ${fee.fee.toFixed(3)} included)` : ""}.`, url: solTx(tx), copied: !!copyOf });
-      await fetch("/api/visit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58(), tx, side, usdc: stake, marketPda: pda, copyOf: copyOf?.receiptId }) }).catch(() => undefined);
+      const done = `${copyOf ? `Copied ${copyOf.receiptId}: bought` : "Bought"} ${(q.out / 1e6).toFixed(2)} ${side.toUpperCase()} for ${stake} ${NET.unit}${fee.fee > 0 ? ` (Miokuri fee ${fee.fee.toFixed(3)} included)` : ""}.`;
+      setMsg({ text: done, url: solTx(tx), copied: !!copyOf });
+      // The trade is on-chain either way; say so if the desk could not add it to its record (it checks the chain first).
+      const rec = await fetch("/api/visit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58(), tx, side, usdc: stake, marketPda: pda, copyOf: copyOf?.receiptId }) })
+        .then(async (r) => ({ ok: r.ok, error: ((await r.json().catch(() => ({}))) as { error?: string }).error }))
+        .catch(() => ({ ok: false, error: "the desk could not be reached" }));
+      if (!rec.ok || rec.error) setMsg({ text: `${done} It's on Solana, but not on the desk's record yet: ${rec.error ?? "try refreshing"}.`, url: solTx(tx), copied: !!copyOf });
       await Promise.all([wallet.refresh(), read()]);
       onTrade();
       ok = true;
