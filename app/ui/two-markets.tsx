@@ -26,7 +26,7 @@ export function TwoMarketsBlock({ t, side = "yes", crowdName = "Polymarket" }: {
         {crowd != null && (
           <li className="flex items-center gap-3"><span className="w-[150px] shrink-0 font-sans text-mute">{crowdName} (the crowd)</span>{bar(crowd, "bg-src")}<span className="w-12 shrink-0 text-right text-paper">{pc(crowd)}</span></li>
         )}
-        <li className="flex items-center gap-3"><span className="w-[150px] shrink-0 font-sans text-mute">{t.venue} {t.asset} perp</span>{bar(perp, "bg-sol")}<span className="w-12 shrink-0 text-right text-paper">~{pc(perp)}</span></li>
+        <li className="flex items-center gap-3"><span className="w-[150px] shrink-0 font-sans text-mute">{t.venue} {t.asset} perp</span>{bar(perp, "rail-fill")}<span className="w-12 shrink-0 text-right text-paper">~{pc(perp)}</span></li>
       </ul>
       {gap != null && (
         <p className="mt-3 text-[14px] leading-relaxed text-paper">
