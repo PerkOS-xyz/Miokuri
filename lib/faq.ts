@@ -1,0 +1,31 @@
+/**
+ * The questions people actually search for, answered in plain words. Used three ways, always the same text: on the
+ * landing page, in the server-rendered HTML that crawlers and AI assistants read, and as FAQPage structured data.
+ * Keep every answer true for both networks (devnet today, mainnet behind one switch).
+ */
+export const FAQ: { q: string; a: string }[] = [
+  {
+    q: "What is Miokuri?",
+    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. Five AI agents read signals (Polymarket prices, top wallets, posts from X), check each one against its full cost, and copy a trade only when the edge survives fees and funding. Every decision, including every no, gets a receipt anchored on Solana.",
+  },
+  {
+    q: "How is it different from copying top traders or a Polymarket copy trading bot?",
+    a: "By the time you copy a trader, the price has moved and fees take the rest. Miokuri prices that first: the gap against fees, price impact, slippage and delay. Most of the time it says no, and the noes are on the public record too, so the results can't be cherry-picked.",
+  },
+  {
+    q: "Does Miokuri trade perps?",
+    a: "Prediction markets are live: the desk trades on pm-AMM on Solana and you can copy any decision. Perps (SOL, BTC, ETH, NVDA, TSLA on Pacifica and Bullet) are decided on paper for now: the same crew checks the move against fees and funding and writes a receipt, but no money moves.",
+  },
+  {
+    q: "Does Miokuri hold my money?",
+    a: "No. You trade from your own wallet and sign every trade. Autopilot copies from a Swig smart wallet you own, through a limited role: it can only use pm-AMM, Solana enforces its daily cap, and one signature revokes it. Your own wallet is never touched.",
+  },
+  {
+    q: "How do I check a decision?",
+    a: "Open any decision and press Verify in your browser: it hashes the receipt with SHA-256 and compares it with the root written on Solana. You can also open the Solana transaction or download the receipt and run shasum yourself.",
+  },
+  {
+    q: "What does it cost?",
+    a: "Your own trades are free, and practicing a strategy with pretend money is free. Copying a Miokuri decision costs 0.5% of the trade, paid in the same transaction. Not financial advice; no promise of returns.",
+  },
+];

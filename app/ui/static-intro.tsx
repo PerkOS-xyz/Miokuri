@@ -1,0 +1,67 @@
+import { NET } from "@/lib/network";
+import { Faq } from "./faq";
+
+/**
+ * What the page says before the live desk has loaded, and what search engines and AI assistants read in the HTML:
+ * the same hero as the landing, the two markets and what is live in each, how a decision is made, and the FAQ.
+ * No hooks and no live numbers, so it renders on the server.
+ */
+const SEATS: [string, string][] = [
+  ["Scout", "turns outside signals into structured ones: a Polymarket price, a tracked wallet's fills, a post from X"],
+  ["Strategist", "decides which sources to follow and how much edge to require"],
+  ["Risk", "five fixed gates, no model: fresh, worth it after costs, size, room left, allowed"],
+  ["Trader", "the only seat that can spend, and only inside the mandate Risk issued"],
+  ["Auditor", "writes a receipt for every decision and anchors its SHA-256 root on Solana"],
+];
+
+export function StaticIntro({ err }: { err?: string }) {
+  return (
+    <main className="mx-auto max-w-[1100px] px-5 pb-20 pt-10">
+      <header className="flex items-center gap-3">
+        <div className="seal grid h-10 w-10 place-items-center font-display text-2xl" aria-hidden>見</div>
+        <p className="font-display text-[20px]">Miokuri <span className="text-mute">· Built by PerkOS</span></p>
+        <p className="ml-auto flex items-center gap-2 text-[12.5px] text-dim">
+          <span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-go" aria-hidden />{err ? `Could not load the live desk: ${err}` : "Loading the live desk…"}
+        </p>
+      </header>
+
+      <section className="mt-14 max-w-3xl">
+        <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets &amp; perps</p>
+        <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
+        <p className="mt-5 text-[16px] leading-relaxed text-mute">
+          Miokuri is an AI copy-trading desk on Solana. Five AI agents watch Polymarket and leveraged perp markets and copy a trade
+          only when the edge still clears its bar after fees and funding. Copy any decision yourself, or turn on Autopilot and it
+          copies for you from a wallet you own, inside limits you set. Every yes and every no is written on Solana, so you can check the record yourself.
+        </p>
+        <ul className="mt-5 flex flex-wrap gap-2 text-[12.5px]">
+          <li className="inline-flex items-center gap-2 rounded-full border border-go/40 bg-go/10 px-3 py-1.5"><span className="h-1.5 w-1.5 rounded-full bg-go" aria-hidden />Prediction markets <span className="text-go">· live on pm-AMM</span></li>
+          <li className="inline-flex items-center gap-2 rounded-full border border-hold/40 bg-hold/10 px-3 py-1.5"><span className="h-1.5 w-1.5 rounded-full bg-hold" aria-hidden />Perps <span className="text-hold">· on paper, Pacifica &amp; Bullet</span></li>
+        </ul>
+        <p className="mt-4 text-[12.5px] text-dim">{NET.fine}</p>
+      </section>
+
+      <section className="mt-14" aria-label="Two markets, one crew">
+        <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Two markets, one crew</h2>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-go/30 p-5">
+            <h3 className="font-display text-[20px]">Prediction markets</h3>
+            <p className="mt-2 text-[14px] leading-relaxed text-mute">Polymarket questions mirrored on pm-AMM on Solana. The crew buys when the price gap survives fees, price impact, slippage and delay; you copy any decision by hand or with Autopilot.</p>
+          </div>
+          <div className="rounded-2xl border border-hold/30 p-5">
+            <h3 className="font-display text-[20px]">Perps</h3>
+            <p className="mt-2 text-[14px] leading-relaxed text-mute">SOL, BTC, ETH, NVDA and TSLA on Pacifica and Bullet. The crew checks whether a day&apos;s move pays for fees in and out and the funding, and records &quot;would copy&quot; or &quot;let go&quot; on paper. No money moves on perps yet.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-14" aria-label="How a decision is made">
+        <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">How a decision is made</h2>
+        <ol className="mt-4 space-y-2 text-[14px] leading-relaxed">
+          {SEATS.map(([who, what], i) => <li key={who}><span className="text-paper">{i + 1}. {who}</span> <span className="text-mute">{what}.</span></li>)}
+        </ol>
+      </section>
+
+      <Faq />
+    </main>
+  );
+}

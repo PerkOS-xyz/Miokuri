@@ -1,5 +1,6 @@
 "use client";
 
+import { Faq } from "./faq";
 import { DecisionGraph } from "./decision-graph";
 import { NET } from "@/lib/network";
 
@@ -244,6 +245,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
         <h2 className="font-display text-[22px]">The desk, live</h2>
         <span className="h-px flex-1 bg-line" />
       </div>
+      <Faq />
     </div>
   );
 }

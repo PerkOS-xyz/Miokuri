@@ -1,0 +1,22 @@
+# Miokuri
+
+> An AI copy-trading desk for prediction markets and perps on Solana. It copies a trade only when the edge survives fees and funding, and writes a receipt for every yes and every no, anchored on Solana. Built by PerkOS.
+
+Site: https://www.miokuri.xyz · X: https://x.com/MiokuriMarket
+
+## What it does
+- Prediction markets (live): Polymarket questions mirrored on pm-AMM on Solana. Five agents (Scout, Strategist, Risk, Trader, Auditor) check each signal's price gap against fees, price impact, slippage and delay. Risk is five fixed gates, not a model. Most signals are let go; the ones that clear the bar are bought.
+- Perps (on paper): SOL, BTC, ETH, NVDA and TSLA on Pacifica and Bullet. The same crew checks the day's move against fees and funding and records "would copy long/short" or "let go". No money moves on perps yet.
+- Receipts: every decision is hashed (SHA-256) and the root is written to Solana. Anyone can verify a receipt in the browser.
+- Copy by hand or with Autopilot: Autopilot copies from a Swig smart wallet the user owns, through a limited, revocable role; Solana enforces its daily cap.
+- Strategy library and practice: strategies run on the desk's real decisions with pretend money, forward only, no backtests.
+
+## Facts
+- Network today: Solana devnet (test money); mainnet behind one setting.
+- Fees: own trades free; copying a Miokuri decision costs 0.5%, paid in the same transaction.
+- Not financial advice; no promise of returns.
+
+## Pages
+- Home and live desk: https://www.miokuri.xyz
+- A decision page: https://www.miokuri.xyz/r/<receipt-id>
+- A creator page: https://www.miokuri.xyz/c/<wallet>

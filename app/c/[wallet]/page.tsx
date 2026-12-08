@@ -19,7 +19,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${c.profile.name} on ${BRAND.name}`;
   const description = creatorSummary(c);
   // The preview image comes from ./opengraph-image.tsx (Next attaches it).
-  return { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description, site: `@${BRAND.x}`, ...(c.profile.links.x ? { creator: `@${c.profile.links.x}` } : {}) } };
+  const path = `/c/${(await params).wallet}`;
+  return { title, description, alternates: { canonical: path }, openGraph: { title, description, url: path }, twitter: { card: "summary_large_image", title, description, site: `@${BRAND.x}`, ...(c.profile.links.x ? { creator: `@${c.profile.links.x}` } : {}) } };
 }
 
 const LABEL: Record<string, string> = { x: "X", telegram: "Telegram", farcaster: "Farcaster", website: "Website" };

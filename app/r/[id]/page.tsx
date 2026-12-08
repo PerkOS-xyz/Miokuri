@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!p) return { title: `${BRAND.name} · decision not found` };
   const title = `${BRAND.name} ${p.verdict.toLowerCase()} · ${shortQ(p.question)}`;
   const description = receiptSummary(p);
-  return { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description, site: `@${BRAND.x}` } };
+  // Its own canonical: without it the decision would inherit the home page's and read as a duplicate of it.
+  return { title, description, alternates: { canonical: `/r/${p.id}` }, openGraph: { title, description, url: `/r/${p.id}` }, twitter: { card: "summary_large_image", title, description, site: `@${BRAND.x}` } };
 }
 
 /**

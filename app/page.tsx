@@ -1,5 +1,6 @@
 "use client";
 
+import { StaticIntro } from "./ui/static-intro";
 import { DecisionGraph } from "./ui/decision-graph";
 import { NET } from "@/lib/network";
 
@@ -260,14 +261,8 @@ export default function Page() {
     return () => { off = true; clearTimeout(first); clearInterval(t); };
   }, [pda, turn]);
 
-  if (!s) return (
-    <main className="grid min-h-screen place-items-center px-5 text-mute">
-      <div className="text-center">
-        <div className="seal mx-auto grid h-16 w-16 place-items-center font-display text-4xl">見</div>
-        <p className="mt-5 text-sm">{err ? `Could not load the desk: ${err}` : "Waking the desk…"}</p>
-      </div>
-    </main>
-  );
+  // Before the live desk loads (and in the HTML search engines and AI assistants read): what Miokuri is, in words.
+  if (!s) return <StaticIntro err={err} />;
 
   const noSol = s.wallet.sol < 0.01;
   const hasMarkets = s.markets.length > 0;

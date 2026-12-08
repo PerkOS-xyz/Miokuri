@@ -1,0 +1,25 @@
+import { FAQ } from "@/lib/faq";
+
+/**
+ * Questions people search for, answered on the page, with the matching FAQPage structured data. No hooks, so it
+ * renders in the server HTML too (what crawlers and AI assistants read before any JavaScript runs).
+ */
+export function Faq({ className = "mt-14" }: { className?: string }) {
+  const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) };
+  return (
+    <section className={className} aria-label="Questions" id="faq">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+      <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Questions</h2>
+      <div className="mt-4 divide-y divide-line rounded-2xl border border-line">
+        {FAQ.map((f) => (
+          <details key={f.q} className="group px-5 py-4">
+            <summary className="cursor-pointer list-none text-[15px] text-paper marker:hidden">
+              <span className="mr-2 text-dim group-open:hidden">+</span><span className="mr-2 hidden text-dim group-open:inline">−</span>{f.q}
+            </summary>
+            <p className="mt-2 text-[14px] leading-relaxed text-mute">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
