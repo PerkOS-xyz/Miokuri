@@ -6,7 +6,11 @@
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "What is Miokuri?",
-    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. A crew of five reads signals (Polymarket prices, top wallets, posts from X) and checks each one against its full cost: AI models plan, trade and audit; the Scout reads price feeds with plain code (and X posts with a small model), and Risk is fixed rules no model can bend. It copies a trade only when the edge survives fees and funding. Every decision, including every no, gets a receipt anchored on Solana.",
+    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. A crew of five reads signals (Polymarket prices, top wallets, posts from X) and checks each one against its full cost: AI models plan, trade and audit (Kenji · Strategist, Rin · Trader, Tadashi · Auditor); Hikari · Scout reads price feeds with plain code (and X posts with a small model), and Aun · Risk is fixed rules no model can bend. It copies a trade only when the edge survives fees and funding. Every decision, including every no, gets a receipt anchored on Solana.",
+  },
+  {
+    q: "Who is in Miokuri's crew?",
+    a: "Miokuri is the lead character and the desk itself. Its Solana crew has five seats: Hikari · Scout reads the signals; Kenji · Strategist decides what to follow and how much edge to require; Aun · Risk is five fixed gates, a stone komainu that never uses a model; Rin · Trader is the only seat that can spend, and only inside the limit Risk sets; Tadashi · Auditor writes the receipt for every decision and anchors it on Solana.",
   },
   {
     q: "How is it different from copying top traders or a Polymarket copy trading bot?",
