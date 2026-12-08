@@ -13,7 +13,7 @@ export const XRAY_LATE = 0.05;
 /** …or this much more per share in relative terms (on a 7¢ share, 2¢ more is 29% more). */
 export const XRAY_LATE_SHARE = 0.15;
 
-export type CopyNowVerdict = "worth" | "late" | "gap-gone" | "still-no" | "clears-now" | "closed";
+export type CopyNowVerdict = "worth" | "late" | "gap-gone" | "no-reference" | "still-no" | "clears-now" | "closed";
 
 /**
  * A Miokuri receipt, re-priced now on its own market. `allIn` is what one share costs a copier today, the copy fee
@@ -28,7 +28,8 @@ export function judgeCopyNow(a: {
   if (a.closed) return { verdict: "closed", allIn, cost, edge };
   // A copy must still beat its costs today: inside the desk's limit AND below the crowd's chance (the limit was set
   // against the crowd's price at decision time, and the crowd can move since).
-  if (a.kind === "buy") return { verdict: a.limit == null || allIn > a.limit + 1e-9 ? "late" : edge != null && edge <= 0 ? "gap-gone" : "worth", allIn, cost, edge };
+  // Without the crowd's price there is nothing to check the copy against: fail closed, no button.
+  if (a.kind === "buy") return { verdict: a.limit == null || allIn > a.limit + 1e-9 ? "late" : edge == null ? "no-reference" : edge <= 0 ? "gap-gone" : "worth", allIn, cost, edge };
   // A "no" is re-checked against the same bar it had to clear, after today's costs. Only the desk buys; this informs.
   return { verdict: edge != null && a.bar != null && edge >= a.bar ? "clears-now" : "still-no", allIn, cost, edge };
 }

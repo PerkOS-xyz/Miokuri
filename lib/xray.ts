@@ -113,7 +113,8 @@ export async function checkLink(input: { url: string; side: "yes" | "no"; usdc: 
   await hydrate();
   const d = load();
   const mk = d.markets.find((x) => x.source.id === m.id || (!!m.conditionId && x.source.conditionId === m.conditionId));
-  const last = mk ? d.receipts.find((r) => r.signal.marketPda === mk.pda) : undefined;
+  // The market's latest decision (receipts are oldest first).
+  const last = mk ? [...d.receipts].reverse().find((r) => r.signal.marketPda === mk.pda) : undefined;
 
   const check: LinkCheck = {
     v: 1, at: Date.now(), url: src.marketUrl(m), question: m.question, side: input.side, usdc: input.usdc, theirPrice: input.theirPrice ?? null,

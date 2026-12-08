@@ -63,14 +63,18 @@ export function fundingGate(q: PerpQuote, g = GATE): PerpVerdict {
   const fundingApr = q.fundingHourly * 24 * 365;
   const againstApr = sign * fundingApr;
   const flips = q.nextFundingHourly != null && Math.sign(q.nextFundingHourly) !== Math.sign(q.fundingHourly) && Math.abs(q.nextFundingHourly) > 1e-7;
-  const head = `${q.symbol} moved ${move >= 0 ? "+" : "−"}${pct(Math.abs(move))} in a day, so the crowd is ${side === "long" ? "buying" : "selling"}.`;
+  const head = `${q.symbol}'s price ${move >= 0 ? "rose" : "fell"} ${pct(Math.abs(move))} in a day.`;
+  // The rule assumes part of a day's move repeats. That isn't validated (daily moves barely carry over), so it is said,
+  // along with the move it would take to pay for getting in and out.
+  const needPct = ((feesBps + Math.max(fundingBps, 0) + g.bufferBps) / g.kappa / 10_000) * 100;
+  const rule = `On paper only, by a rule that isn't validated yet (it assumes ${Math.round(g.kappa * 100)}% of the move repeats; daily moves rarely do). Covering costs would need a ${needPct.toFixed(1)}% move.`;
   const base = { venue: q.venue, symbol: q.symbol, side, movePct: move * 100, expectedBps: r1(expectedBps), feesBps: r1(feesBps), fundingBps: r1(fundingBps), edgeBps: r1(edgeBps), fundingApr };
 
   if (Math.abs(move) * 10_000 < g.minMoveBps) return { ...base, verdict: "let_go", reason: "flat", line: `${q.symbol} barely moved in a day (${pct(move, 2)}): there is no call to copy.` };
   if (againstApr > g.maxAgainstApr) return { ...base, verdict: "let_go", reason: "funding", line: `${head} But ${S}s pay ${pct(againstApr, 0)} a year in funding on ${q.venue}, too expensive to hold. Miokuri would let it go.` };
   if (edgeBps < g.bufferBps) {
-    return { ...base, verdict: "let_go", reason: "edge", line: `${head} If half of that repeats, a ${S} earns about ${r1(expectedBps)} bps; getting in and out costs ${r1(feesBps)} and funding ${fundingBps >= 0 ? `costs ${r1(fundingBps)}` : `pays ${r1(-fundingBps)}`}. Not enough left (${r1(edgeBps)} bps), so Miokuri would let it go.` };
+    return { ...base, verdict: "let_go", reason: "edge", line: `${head} If ${Math.round(g.kappa * 100)}% of that repeated, a ${S} would earn about ${r1(expectedBps)} bps; getting in and out costs ${r1(feesBps)} and funding ${fundingBps >= 0 ? `costs ${r1(fundingBps)}` : `pays ${r1(-fundingBps)}`}. Not enough left (${r1(edgeBps)} bps), so Miokuri would let it go. ${rule}` };
   }
   if (flips) return { ...base, verdict: "let_go", reason: "flip", line: `${head} The numbers work today, but funding on ${q.venue} is about to change sign. Miokuri waits for it to settle.` };
-  return { ...base, verdict: "paper_copy", reason: "ok", line: `${head} If half of that repeats, a ${S} earns about ${r1(expectedBps)} bps against ${r1(feesBps)} in fees and ${fundingBps >= 0 ? `${r1(fundingBps)} paid` : `${r1(-fundingBps)} earned`} in funding: ${r1(edgeBps)} bps left. Miokuri would copy it on paper, at 1x, never with money.` };
+  return { ...base, verdict: "paper_copy", reason: "ok", line: `${head} If ${Math.round(g.kappa * 100)}% of that repeated, a ${S} would earn about ${r1(expectedBps)} bps against ${r1(feesBps)} in fees and ${fundingBps >= 0 ? `${r1(fundingBps)} paid` : `${r1(-fundingBps)} earned`} in funding: ${r1(edgeBps)} bps left. Miokuri would copy it on paper, at 1x, never with money. ${rule}` };
 }

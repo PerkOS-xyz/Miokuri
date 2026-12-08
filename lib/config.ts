@@ -82,7 +82,9 @@ export const MODELS = {
   scout: process.env.MODEL_SCOUT || "google/gemini-3.1-flash-lite",
   strategist: process.env.MODEL_STRATEGIST || "anthropic/claude-sonnet-5.5",
   // A model that doesn't refuse orders: the Trader must never refuse to trade inside its mandate (its answer is clamped to the mandate anyway).
-  trader: process.env.MODEL_TRADER || "cognitivecomputations/dolphin-mistral-24b-venice-edition",
+  // The Trader spends, so by default it runs on a fixed rule, not a model: the mandate scaled by the source's weight.
+  // A model can be switched on with TRADER_MODEL=1 (it is still clamped to the mandate before anything is signed).
+  trader: process.env.TRADER_MODEL === "1" ? (process.env.MODEL_TRADER || "cognitivecomputations/dolphin-mistral-24b-venice-edition") : "deterministic rule (no model)",
   auditor: process.env.MODEL_AUDITOR || "openai/gpt-6-luna",
 };
 

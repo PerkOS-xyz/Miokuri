@@ -56,7 +56,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
           <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets &amp; perps</p>
           <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-mute">
-            Miokuri watches {sourceName} and leveraged perp markets with three AI models (a Strategist, a Trader and an Auditor) and fixed-rule code no model can bend (the Scout that reads prices and the Risk seat). It copies a trade only when the edge still clears its bar after fees and funding, never above the price limit it sets. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
+            Miokuri watches {sourceName} with two AI models (a Strategist and an Auditor) and plain code: the Scout reads prices (a small model reads posts from X), and the Risk seat and the Trader, the only seat that spends, run on fixed rules no model can bend. It buys only when what&apos;s left after fees and price impact clears its bar, never above the price limit it sets. Perps are checked on paper only. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
           </p>
           {/* The two markets, and exactly what is live in each */}
           <div className="mt-5 flex flex-wrap gap-2 text-[12.5px]">
@@ -107,8 +107,8 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
 
       {/* Real numbers */}
       <section className="num mt-12 grid grid-cols-2 gap-x-8 gap-y-5 border-y border-line py-6 sm:grid-cols-4" aria-label="Live numbers">
-        <Stat v={<><Counter value={s.totals.refused} /> <span className="text-[13px] text-mute">of {s.totals.receipts}</span></>} k="Trades it said no to" />
-        <Stat v={<Counter value={s.totals.copied} />} k="Trades it made on-chain" />
+        <Stat v={<><Counter value={s.totals.cases?.letGo ?? s.totals.refused} /> <span className="text-[13px] text-mute">of {s.totals.cases?.all ?? s.totals.receipts}</span></>} k="Distinct trades it let go" />
+        <Stat v={<Counter value={s.totals.copied} />} k="Buys it made on-chain, all time" />
         <Stat v={watching} k="Markets it watches" />
         <Stat v={<Counter value={s.totals.receipts + (s.perps?.receipts?.length ?? 0)} />} k={s.perps?.receipts?.length ? `Receipts anyone can check (${s.totals.receipts} trades, ${s.perps.receipts.length} perp checks)` : "Receipts anyone can check"} />
       </section>
@@ -301,19 +301,19 @@ function TwoMarkets({ s }: { s: Any }) {
   return (
     <section className="mt-14 scroll-mt-6" id="two-markets" aria-label="Two markets, one crew">
       <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Two markets, one crew</h2>
-      <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-mute">The same five seats and the same fixed Risk gates on both. What changes is the cost they check: fees and price impact on prediction markets, fees and funding on perps.</p>
+      <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-mute">Prediction markets run through the crew and Aun&apos;s fixed Risk gates, with real (test) trades. Perps are on paper only: a simple rule, not validated yet, checks a move against fees and funding, and no money moves.</p>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <article className="rounded-2xl border border-go/30 bg-ink-2/60 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-[22px]">Prediction markets</h3>
             <span className="rounded-full bg-go/15 px-2.5 py-0.5 text-[12px] text-go">Live · {NET.testMoney ? "test money, devnet" : "real USDC"}</span>
           </div>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">Polymarket questions mirrored on pm-AMM on Solana. The crew buys when the gap survives costs; you copy any decision by hand or let Autopilot do it from a wallet you own.</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">Polymarket questions mirrored on pm-AMM on Solana. The crew buys when the gap clears its bar after costs; you can copy a buy while it&apos;s still inside its price limit, by hand or with Autopilot from a wallet you own.</p>
           <div className="num mt-4 grid grid-cols-4 gap-2 text-center">
             <Mini v={s.markets?.length ?? 0} k="markets" />
-            <Mini v={s.totals?.receipts ?? 0} k="decisions" />
+            <Mini v={s.totals?.cases?.all ?? s.totals?.receipts ?? 0} k="decisions" />
             <Mini v={s.totals?.copied ?? 0} k="bought" tone="text-go" />
-            <Mini v={s.totals?.refused ?? 0} k="said no" tone="text-wash" />
+            <Mini v={s.totals?.cases?.letGo ?? s.totals?.refused ?? 0} k="let go" tone="text-paper" />
           </div>
           {(s.totals?.paper ?? 0) + (s.totals?.failed ?? 0) > 0 && (
             <p className="num mt-1.5 text-[11.5px] text-dim">The rest: {s.totals?.paper ?? 0} paper {s.totals?.paper === 1 ? "copy" : "copies"} (a yes it couldn&apos;t place){s.totals?.failed ? `, ${s.totals.failed} failed to send` : ""}.</p>
@@ -337,7 +337,7 @@ function TwoMarkets({ s }: { s: Any }) {
             <h3 className="font-display text-[22px]">Perps</h3>
             <span className="rounded-full bg-hold/15 px-2.5 py-0.5 text-[12px] text-hold">On paper · never traded</span>
           </div>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">Leveraged markets on {venues.length ? venues.join(" and ") : "Solana perp venues"}. For each, the crew asks whether copying the crowd&apos;s side for a day would pay for getting in, getting out and the funding, and writes the answer as a receipt. No money moves yet.</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">Perp markets on {venues.length ? venues.join(" and ") : "Solana perp venues"}. For each, the crew asks whether copying the crowd&apos;s side for a day would pay for getting in, getting out and the funding, and writes the answer as a receipt. No money moves yet.</p>
           <div className="num mt-4 grid grid-cols-4 gap-2 text-center">
             <Mini v={symbols} k="markets" />
             <Mini v={rows.length} k="venue reads" />

@@ -489,7 +489,9 @@ function briefs(marks?: Map<string, number>): SourceBrief[] {
       sourcePnl += entry > 0 ? (ex.amountInUsdc / entry) * mark - ex.amountInUsdc : 0;
     }
     return { id: s.id, type: s.type, label: s.label, evidence: s.evidence, promo: s.promo, signals: rs.length,
-      copied: rs.filter((r) => r.outcome === "COPIED" || r.outcome === "PAPER").length, refused: rs.filter((r) => r.outcome === "NOT_COPIED").length,
+      // Real buys from the ledger (all time, so a source's history doesn't vanish with the 150-receipt window); paper
+      // copies and noes from the receipts still in the window. Counted apart: a paper copy is not a buy.
+      copied: d.ledger.filter((e) => e.sourceId === s.id).length, paper: rs.filter((r) => r.outcome === "PAPER").length, refused: rs.filter((r) => r.outcome === "NOT_COPIED").length,
       copyPnl: Number(copyPnl.toFixed(2)), sourcePnl: Number(sourcePnl.toFixed(2)) };
   });
 }
@@ -549,7 +551,14 @@ export async function snapshot() {
   const j = judge();
   const venueMarks = new Map<string, number>();
   d.markets.forEach((mk, i) => { const p = accts[i]?.price; if (p != null) venueMarks.set(mk.pda, p); });
-  const rec = trackRecord(d.receipts, marks, venueMarks);
+  // The record values buys at what selling them back into the pool would pay now (fees included), not at the crowd's price.
+  const exitUsdc = (pda: string, side: "yes" | "no", shares: number) => {
+    const i = d.markets.findIndex((m) => m.pda === pda), a = i >= 0 ? accts[i] : null;
+    return a && v.quoteSell ? v.quoteSell(a, side, shares) : null;
+  };
+  const rec = trackRecord(d.receipts, d.ledger, marks, exitUsdc);
+  const all = forRecords(d);
+  const letGoCases = new Set(all.filter((r) => r.outcome === "NOT_COPIED").map((r) => `${r.signal.marketPda}|${r.signal.side}|${r.risk.pAmm == null ? "-" : r.risk.pAmm.toFixed(3)}`)).size;
   const day = dailyReset(d.ledger, RAILS.maxDailySpendUsdc);
   const repeats = Object.entries(d.capRepeats).filter(([, x]) => Date.now() - x.lastAt < 24 * 3_600_000);
   const fee = feeConfig();
@@ -591,8 +600,11 @@ export async function snapshot() {
     // shows them even when they are older than the latest 60. `stored` says how far back that goes.
     trades: d.receipts.filter((r) => r.outcome !== "NOT_COPIED").slice(-20).reverse().map(withLinks),
     stored: { receipts: d.receipts.length, since: d.receipts[0]?.ts ?? null },
-    totals: { receipts: d.receipts.length, copied: d.receipts.filter((r) => r.outcome === "COPIED").length, paper: d.receipts.filter((r) => r.outcome === "PAPER").length,
-      refused: d.receipts.filter((r) => r.outcome === "NOT_COPIED").length, failed: d.receipts.filter((r) => r.outcome === "FAILED").length, visitorTrades: d.visitorTrades.length, visitors: new Set(d.visitorTrades.map((v) => v.wallet)).size, spentUsdc: Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2)), ledgerEntries: d.ledger.length, inferenceUsd: Number(d.inferenceUsdTotal.toFixed(5)) },
+    // All time (window plus archive), so the numbers never go down as old receipts leave the window. `cases` counts a
+    // no once per market, side and pool price: the desk re-checks a frozen pool every turn and writes the same no again.
+    totals: { receipts: all.length, copied: d.ledger.length, paper: all.filter((r) => r.outcome === "PAPER").length,
+      refused: all.filter((r) => r.outcome === "NOT_COPIED").length, failed: all.filter((r) => r.outcome === "FAILED").length,
+      cases: { letGo: letGoCases, all: letGoCases + d.ledger.length + all.filter((r) => r.outcome === "PAPER" || r.outcome === "FAILED").length }, visitorTrades: d.visitorTrades.length, visitors: new Set(d.visitorTrades.map((v) => v.wallet)).size, spentUsdc: Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2)), ledgerEntries: d.ledger.length, inferenceUsd: Number(d.inferenceUsdTotal.toFixed(5)) },
     // Confirmed buys, newest first: the record the spending caps are computed from.
     // How Miokuri earns and what a decision costs it, in the open: test money on devnet.
     economics: {

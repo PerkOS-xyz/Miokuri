@@ -6,7 +6,7 @@
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "What is Miokuri?",
-    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. A crew of five reads signals (Polymarket prices, top wallets, posts from X) and checks each one against its full cost: AI models plan, trade and audit (Kenji · Strategist, Rin · Trader, Tadashi · Auditor); Hikari · Scout reads price feeds with plain code (and X posts with a small model), and Aun · Risk is fixed rules no model can bend. It copies a trade only when the edge survives fees and funding. Every decision, including every no, gets a receipt anchored on Solana.",
+    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. A crew of five reads signals (Polymarket prices, top wallets, posts from X) and checks each one against its full cost: AI models plan and audit (Kenji · Strategist, Tadashi · Auditor); Hikari · Scout reads price feeds with plain code (and X posts with a small model); Aun · Risk and Rin · Trader run on fixed rules, so the only seat that spends money never follows a model. It buys only when what's left after fees and price impact clears its bar; perps are checked on paper only. Every decision, including every no, gets a receipt anchored on Solana.",
   },
   {
     q: "Who is in Miokuri's crew?",
@@ -18,7 +18,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Does Miokuri trade perps?",
-    a: "Prediction markets are live: the desk trades on pm-AMM on Solana and you can copy any decision. Perps (SOL, BTC, ETH, NVDA, TSLA on Pacifica and Bullet) are decided on paper for now: the same crew checks the move against fees and funding and writes a receipt, but no money moves.",
+    a: "Prediction markets are live: the desk trades on pm-AMM on Solana and you can copy one of its buys while the price is still inside its limit. Perps (SOL, BTC, ETH, NVDA, TSLA on Pacifica and Bullet) are on paper only: a simple rule, not validated yet, checks the day's move against fees and funding and writes a receipt, and no money moves.",
   },
   {
     q: "Does Miokuri hold my money?",
@@ -30,6 +30,6 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What does it cost?",
-    a: "Your own trades are free, and practicing a strategy with pretend money is free. Copying a Miokuri decision costs 1% of the trade, paid in the same transaction: half goes to Miokuri and half is set aside for that market's pool, deposited as liquidity once it adds up to 0.10 test USDC on devnet (1 USDC on mainnet). Not financial advice; no promise of returns.",
+    a: "Miokuri charges nothing on your own trades (the market's own 2% pool fee still applies), and practicing a strategy with pretend money is free. Copying a Miokuri decision costs 1% of the trade, paid in the same transaction: half goes to Miokuri and half is set aside for that market's pool, deposited as liquidity once it adds up to 0.10 test USDC on devnet (1 USDC on mainnet). Not financial advice; no promise of returns.",
   },
 ];

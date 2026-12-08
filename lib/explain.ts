@@ -24,7 +24,7 @@ export function whoSaid(sourceType: string, sourceName = "Polymarket"): string {
 /** Each Risk gate in plain words, passed or not. Names match lib/agents/risk.ts. */
 export const GATE_WORDS: Record<string, { name: string; pass: string; fail: string }> = {
   freshness: { name: "Fresh", pass: "The signal is fresh and the market is open", fail: "The signal was too old, or the market is closed" },
-  edge: { name: "Worth it", pass: "The price leaves room after all costs", fail: "Not enough room left after costs" },
+  edge: { name: "Worth it", pass: "What's left after all costs clears the desk's bar", fail: "What's left after costs is under the desk's bar" },
   sizing: { name: "Size", pass: "There is a sensible amount to put in", fail: "Too little room to size a trade" },
   exposure: { name: "Limits", pass: "Inside the desk's spending limits", fail: "The desk already hit its limit here" },
   mandate: { name: "Allowed", pass: "This source is allowed to trade", fail: "This source isn't trusted to trade yet" },
@@ -53,7 +53,9 @@ export function narrate(r: ExplainReceipt, sourceName = "Polymarket"): { verdict
   else if (failed === "freshness") why = "The signal was too old, or the market had closed.";
   else if (failed === "edge" || !failed) why = c.gapGross <= 0
     ? `That price is already higher than the chance, so there was nothing to gain.`
-    : `The difference (${pts(c.gapGross)}) didn't cover the cost of copying it (${pts(c.totalCost)}).`;
+    : c.edgeNet <= 0
+      ? `The difference (${pts(c.gapGross)}) didn't cover the cost of copying it (${pts(c.totalCost)}).`
+      : `The difference (${pts(c.gapGross)}) covered the cost of copying it (${pts(c.totalCost)}), but the ${pts(c.edgeNet)} left was under the bar Miokuri asks for, so it waited.`;
   else if (failed === "exposure") why = "The price was fine, but Miokuri had already put in as much as its limits allow here.";
   else if (failed === "sizing") why = "There was a little room, but not enough for a trade worth making.";
   else if (failed === "mandate") why = "This source isn't trusted to trade yet.";

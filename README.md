@@ -2,12 +2,12 @@
 
 Built by PerkOS · [www.miokuri.xyz](https://www.miokuri.xyz) · [@MiokuriMarket](https://x.com/MiokuriMarket)
 
-**An AI desk that copies prediction-market and perp trades on Solana only when the edge survives fees and funding,
+**An AI desk that buys prediction-market trades on Solana only when what's left after fees and price impact clears its bar (perps on paper only),
 and writes a receipt for every yes and every no.**
 
 Copy trading usually fails the same way: by the time you copy, the price has moved and fees take the rest, and the
-leaderboard only shows the winners. Miokuri's five seats (three AI models, plus fixed-rule code for reading prices and
-for risk) check every signal against its full cost before anything is bought, say no to a large share of them, and anchor a SHA-256 receipt of each decision on Solana, refusals included, so
+leaderboard only shows the winners. Miokuri's five seats (two AI models, plus fixed-rule code for reading prices, for risk and
+for the Trader, the only seat that spends) check every signal against its full cost before anything is bought, say no to a large share of them, and anchor a SHA-256 receipt of each decision on Solana, refusals included, so
 the record can't be edited or cherry-picked.
 
 ![The Miokuri crew](public/brand/miokuri-crew-1200.webp)
@@ -18,7 +18,7 @@ the record can't be edited or cherry-picked.
 |---|---|---|
 | Markets | Polymarket questions mirrored on **pm-AMM** on Solana | SOL, BTC, ETH, NVDA, TSLA on **Pacifica** and **Bullet** |
 | What the crew checks | price gap vs fees, price impact, slippage and delay | the day's move vs fees in and out and the funding |
-| Trades | **Live**: the desk buys on-chain; you copy any decision by hand or with Autopilot | **On paper**: the desk writes "would copy long/short" or "let go", never trades |
+| Trades | **Live**: the desk buys on-chain; you copy a buy by hand or with Autopilot while it's inside its price limit | **On paper**: the desk writes "would copy long/short" or "let go", never trades |
 | Receipts | every decision, anchored on Solana | every verdict change, anchored the same way |
 | Network today | devnet (test money); mainnet-ready behind one switch | public price and funding APIs |
 

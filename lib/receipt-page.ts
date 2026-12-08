@@ -8,7 +8,7 @@ import { anchor, venue } from "./wiring";
 const tok = (side: "yes" | "no", pYes: number) => (side === "yes" ? pYes : 1 - pYes);
 /** The headline word on the card and page: what Miokuri did, never the side it took. */
 export const WORD = { Bought: "Copied", Practice: "Practice copy", "Said no": "Let go", Failed: "Didn't go through" } as const;
-const GATE: Record<string, string> = { freshness: "the signal was too old", edge: "the edge didn't clear the cost of copying", sizing: "there was too little room to size it", exposure: "the desk's limits were full", mandate: "the source isn't trusted for real money" };
+const GATE: Record<string, string> = { freshness: "the signal was too old", edge: "what was left after costs was under the desk's bar", sizing: "there was too little room to size it", exposure: "the desk's limits were full", mandate: "the source isn't trusted for real money" };
 
 export async function receiptPage(id: string) {
   if (!/^r\d{1,7}-\d{1,9}$/.test(id)) return null;

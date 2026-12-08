@@ -39,13 +39,19 @@ export interface Template extends Rules {
 }
 
 export const TEMPLATES: Template[] = [
-  { id: "copy-miokuri", name: "Copy Miokuri", rule: "Buy only when Miokuri itself buys.", sources: "any", minEdge: 0, minPrice: 0, maxPrice: 1, perDay: 10, onlyDeskYes: true },
+  { id: "copy-miokuri", name: "Copy Miokuri", rule: "Buy when Miokuri buys, only if it still beats its costs at the price you'd pay.", sources: "any", minEdge: 0, minPrice: 0, maxPrice: 1, perDay: 10, onlyDeskYes: true },
   { id: "careful", name: "Careful", rule: "At least 4 points of edge after costs, prices between 15¢ and 85¢, at most 3 a day.", sources: "any", minEdge: 0.04, minPrice: 0.15, maxPrice: 0.85, perDay: 3 },
   { id: "crowd", name: "Follow the crowd", rule: "Polymarket price moves only, with at least 1.5 points of edge after costs.", sources: ["market_prob"], minEdge: 0.015, minPrice: 0.05, maxPrice: 0.95, perDay: 8 },
   { id: "wallets", name: "Follow the wallets", rule: "Trades by tracked Polymarket wallets only, with at least 1 point of edge after costs.", sources: ["wallet"], minEdge: 0.01, minPrice: 0.05, maxPrice: 0.95, perDay: 8 },
+];
+/**
+ * Retired from the public list: "Bold" took any price, and very cheap and very expensive contracts are where the
+ * evidence says traders lose most (the longshot bias). Kept so members who picked it keep their record.
+ */
+const RETIRED: Template[] = [
   { id: "bold", name: "Bold", rule: "Any signal with half a point of edge after costs, any price, up to 10 a day.", sources: "any", minEdge: 0.005, minPrice: 0, maxPrice: 1, perDay: 10 },
 ];
-export const templateById = (id: string) => TEMPLATES.find((t) => t.id === id) ?? null;
+export const templateById = (id: string) => TEMPLATES.find((t) => t.id === id) ?? RETIRED.find((t) => t.id === id) ?? null;
 
 const tok = (side: "yes" | "no", pYes: number) => (side === "yes" ? pYes : 1 - pYes);
 const day = (ts: number) => new Date(ts).toISOString().slice(0, 10);
@@ -86,7 +92,9 @@ export function takes(t: Rules, r: Receipt, feeBps: number): { ok: boolean; then
   const edge = r.risk.costs.edgeNet - (quote - before) - feePoints(feeBps, quote);
   if (!(then > 0 && then < 1)) return no;
   if (quote < t.minPrice || quote > t.maxPrice) return no;
-  if (!t.onlyDeskYes && edge < t.minEdge) return no;
+  // Copying Miokuri's own buys is held to the same test as everything else: still a gain after costs at the price
+  // a follower would pay (after Miokuri's own buy moved it, and after the copy fee).
+  if (t.onlyDeskYes ? edge <= 0 : edge < t.minEdge) return no;
   return { ok: true, then };
 }
 

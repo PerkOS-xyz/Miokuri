@@ -53,12 +53,13 @@ export function effective(strategy: Strategy, learned: Record<string, Learned>, 
   const l = learned[sourceId];
   const base = strategy.sources[sourceId];
   if (!l || !base) return { strategy, lessonId: null };
-  const mode: Strategy["sources"][string]["mode"] = base.mode === "ignore" ? "ignore" : (l.mode ?? base.mode);
+  // Learning may only make a source safer: back to paper, a higher bar, a smaller weight. The loosening lessons
+  // (promote, relax) learned from a record that counted the entry discount as skill; they no longer apply.
+  const mode: Strategy["sources"][string]["mode"] = base.mode === "ignore" ? "ignore" : l.mode === "paper" ? "paper" : base.mode;
   const src = {
     ...base, mode,
-    weight: clamp(l.weight ?? base.weight, LEARN.weightMin, 1),
-    // Clamped against the Strategist's current number too, so a new strategy version re-bounds older lessons.
-    minEdgeBps: Math.round(clamp(l.minEdgeBps ?? base.minEdgeBps ?? strategy.minEdgeBps, relaxFloor(strategy, sourceId), RAILS.minEdgeBpsCeil)),
+    weight: clamp(Math.min(l.weight ?? base.weight, base.weight), LEARN.weightMin, 1),
+    minEdgeBps: Math.round(clamp(Math.max(l.minEdgeBps ?? 0, base.minEdgeBps ?? strategy.minEdgeBps), RAILS.minEdgeBpsFloor, RAILS.minEdgeBpsCeil)),
   };
   return { strategy: { ...strategy, sources: { ...strategy.sources, [sourceId]: src } }, lessonId: l.lessonId };
 }
@@ -104,7 +105,6 @@ export function proposeLessons(d: DeskData, pSourceNow: Map<string, number>, now
     const cur = effective(d.strategy, d.learned, s.id).strategy.sources[s.id];
     const edge = cur.minEdgeBps ?? d.strategy.minEdgeBps, weight = cur.weight;
     const rec = recordOf(d.receipts, s.id, pSourceNow, now, prev?.turn ?? 0);
-    const floor = relaxFloor(d.strategy, s.id);
     const sample = { copies: rec.copies + rec.paper, copyPerShare: avg([rec.copyPerShare, rec.paperPerShare].filter((x): x is number => x != null)), letGo: rec.letGo, letGoPerShare: rec.letGoPerShare, markedAt: now };
     sample.copyPerShare = sample.copyPerShare == null ? null : Number(sample.copyPerShare.toFixed(4));
     const base_ = { sourceId: s.id, sample, evidence: rec.evidence };
@@ -112,9 +112,6 @@ export function proposeLessons(d: DeskData, pSourceNow: Map<string, number>, now
     if (cur.mode === "execute" && rec.copies >= 5 && (rec.copyPerShare ?? 0) <= LEARN.demoteAt) {
       out.push({ ...base_, kind: "demote", changes: [{ field: "mode", from: "execute", to: "paper" }],
         why: `${rec.copies} copies of ${s.label.trim()} lost ${pts(rec.copyPerShare)} per share on average at today's price: back to paper until it earns capital again.` });
-    } else if (cur.mode === "paper" && rec.paper >= 5 && (rec.paperPerShare ?? 0) >= LEARN.clear && s.evidence >= RAILS.minEvidenceToExecute) {
-      out.push({ ...base_, kind: "promote", changes: [{ field: "mode", from: "paper", to: "execute" }],
-        why: `${rec.paper} paper copies of ${s.label.trim()} made ${pts(rec.paperPerShare)} per share on average: real trades from now on, inside the same caps.` });
     } else if (sample.copies >= LEARN.minSample && (sample.copyPerShare ?? 0) <= -LEARN.clear) {
       const to = Math.min(edge + LEARN.tightenBps, RAILS.minEdgeBpsCeil), w = Math.max(Number((weight - LEARN.weightStep).toFixed(2)), LEARN.weightMin);
       const changes: Lesson["changes"] = [];
@@ -122,11 +119,9 @@ export function proposeLessons(d: DeskData, pSourceNow: Map<string, number>, now
       if (w !== weight) changes.push({ field: "weight", from: weight, to: w });
       if (changes.length) out.push({ ...base_, kind: "tighten", changes,
         why: `Copies of ${s.label.trim()} lost ${pts(sample.copyPerShare)} per share over ${sample.copies}: ask for more edge and size smaller.` });
-    } else if (rec.letGo >= LEARN.minSample && (rec.letGoPerShare ?? 0) >= LEARN.clear && (sample.copies < LEARN.minSample || (sample.copyPerShare ?? 0) >= 0) && edge > floor) {
-      const to = Math.max(edge - LEARN.relaxBps, floor);
-      out.push({ ...base_, kind: "relax", changes: [{ field: "minEdgeBps", from: edge, to }],
-        why: `${rec.letGo} signals from ${s.label.trim()} let go at the edge gate would have made ${pts(rec.letGoPerShare)} per share after costs: ask for a little less edge.` });
     }
+    // No "promote" or "relax": both learned from noes and paper copies marked at the crowd's price, which counts the
+    // entry discount as a win. They come back only once the record is judged at the selling price.
   }
   return out;
 }

@@ -389,7 +389,7 @@ export default function Page() {
           </div>
           <div className="lg:justify-self-end">
             <p className="font-display text-[22px] leading-none text-mute">
-              <span className="text-sol text-[64px] leading-none"><Counter value={s.totals.refused} /></span> of <span className="text-paper"><Counter value={s.totals.receipts} /></span> signals let go
+              <span className="text-sol text-[64px] leading-none"><Counter value={s.totals.cases?.letGo ?? s.totals.refused} /></span> of <span className="text-paper"><Counter value={s.totals.cases?.all ?? s.totals.receipts} /></span> distinct trades let go
             </p>
             <div className="mt-4 grid grid-cols-2 gap-x-7 gap-y-3 sm:grid-cols-4">
               <Stat k="Copied on-chain" v={<Counter value={s.totals.copied} />} />
@@ -511,7 +511,7 @@ export default function Page() {
             {hasMarkets && (
               <section ref={visitorRef} className="panel scroll-mt-6 px-4 py-4 sm:px-5">
                 <h2 className="font-display text-lg">Trade the mirrors</h2>
-                <p className="mt-1 text-[13px] text-mute">Buy a side yourself, or copy any decision from the receipts at the agent&apos;s own price limit. {NET.testMoney ? "Test funds" : "Your own USDC"}, and you sign every trade.</p>
+                <p className="mt-1 text-[13px] text-mute">Buy a side yourself, or copy one of the agent&apos;s buys while it&apos;s still inside its price limit. {NET.testMoney ? "Test funds" : "Your own USDC"}, and you sign every trade.</p>
                 <div className="mt-3">
                   <Visitor view="panel" wallet={wallet} me={me} reloadMe={reloadMe} markets={visitorMarkets} sources={visitorSources} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={() => { refresh(); reloadMe(); }} connect={connect} goMe={() => setView("me")} />
                 </div>

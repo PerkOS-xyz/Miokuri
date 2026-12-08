@@ -12,6 +12,8 @@ test("a receipt is worth copying only while the all-in price is inside the desk'
   assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.62, limit: null, bar: null }).verdict, "late");
   // Inside the limit, but the crowd moved: 55.6¢ all in against a 55% chance no longer beats its costs.
   assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.55, limit: 0.6, bar: 0.05 }).verdict, "gap-gone");
+  // No crowd price to check against: no copy.
+  assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: null, limit: 0.6, bar: 0.05 }).verdict, "no-reference");
   assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.62, limit: 0.6, bar: 0.05, closed: true }).verdict, "closed");
 });
 

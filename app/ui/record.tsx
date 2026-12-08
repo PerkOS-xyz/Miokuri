@@ -13,12 +13,12 @@ const shortQ = (q: string) => q.replace(/^Will (the )?/, "").replace(/ by Decemb
 const KIND: Record<string, { word: string; tone: string }> = {
   bought: { word: "Bought", tone: "text-go" },
   practice: { word: "Practice", tone: "text-hold" },
-  "let-go": { word: "Said no", tone: "text-wash" },
+  "let-go": { word: "Let go", tone: "text-paper" },
 };
 
 /**
- * The public track record: every buy and every no, marked at today's price, in plain dollars. The bad news is shown
- * with the same weight as the good (a no that missed a gain is a missed gain). Each row links its receipt on Solana
+ * The public track record: every buy (valued at what selling it would pay now) and every distinct no (judged by how the
+ * crowd moved after it). The bad news is shown with the same weight as the good. Each row links its receipt on Solana
  * and can be re-hashed in the visitor's browser, so nothing here has to be taken on trust.
  */
 export function TrackRecord({ s }: { s: Any }) {
@@ -34,7 +34,7 @@ export function TrackRecord({ s }: { s: Any }) {
     <section className="mt-14" aria-label="Track record" id="track-record">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-[28px]">The record, in public</h2>
-        <span className="text-[12.5px] text-dim">every yes and every no, marked at {sourceName}&apos;s price right now</span>
+        <span className="text-[12.5px] text-dim">every buy valued at what selling it would pay right now, fees included</span>
       </div>
       <DeskFull caps={s.caps} />
 
@@ -45,31 +45,33 @@ export function TrackRecord({ s }: { s: Any }) {
           <p className="mt-2 text-[15px] leading-relaxed text-paper">
             Bought <span className="num">{b.n}</span> time{b.n === 1 ? "" : "s"} with <span className="num">{usd(b.usdc)}</span>, fees included.
           </p>
-          {b.marked > 0 ? (
+          {b.priced > 0 ? (
             <>
               <p className="num mt-3 text-[30px] leading-none"><span className={b.pnl >= 0 ? "text-go" : "text-alert"}>{signed(b.pnl)}</span></p>
               <p className="mt-2 text-[12.5px] leading-relaxed text-mute">
-                Its shares are worth {usd(b.value)} at {sourceName}&apos;s price{b.marked < b.n ? ` (${b.marked} of ${b.n} buys still have a price)` : ""}. At the pool&apos;s own price: {usd(b.valueAtVenue)}.
+                What selling {b.priced === b.positions ? "every position" : `${b.priced} of ${b.positions} positions`} back into the pool would pay right now: {usd(b.exit)}, fees included. Unrealised: no market has resolved yet.
+                {b.topShare != null && b.topShare >= 0.5 ? <> One position is {Math.round(b.topShare * 100)}% of that result, so it says little yet.</> : null}
               </p>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-dim">For reference only: at {sourceName}&apos;s price the same shares would be {usd(b.reference)}. The desk buys because the pool is cheaper than {sourceName}, so that number counts the discount as a win.</p>
             </>
-          ) : <p className="mt-3 text-[13px] text-mute">No buy has a price to mark against yet.</p>}
+          ) : <p className="mt-3 text-[13px] text-mute">No buy can be priced right now.</p>}
         </div>
 
         {/* Noes */}
         <div className="rounded-2xl border border-line p-5">
           <p className="text-[12.5px] text-mute">When it said no</p>
           <p className="mt-2 text-[15px] leading-relaxed text-paper">
-            Said no <span className="num">{n.n}</span> times. <span className="num">{n.judged}</span> of those were about the price and are old enough to judge.
+            Let <span className="num">{n.cases}</span> distinct trade{n.cases === 1 ? "" : "s"} go{n.n > n.cases ? <span className="text-mute"> (re-checked {n.n} times: the desk looks again every turn)</span> : null}.
           </p>
           {n.judged > 0 ? (
             <>
               <div className="mt-3 flex items-end gap-5">
-                <div><p className="num text-[30px] leading-none text-go">{n.avoided}</p><p className="mt-1.5 text-[11.5px] text-dim">would have lost</p></div>
-                <div><p className="num text-[30px] leading-none text-hold">{n.missed}</p><p className="mt-1.5 text-[11.5px] text-dim">would have gained</p></div>
+                <div><p className="num text-[30px] leading-none text-go">{n.away}</p><p className="mt-1.5 text-[11.5px] text-dim">crowd moved away</p></div>
+                <div><p className="num text-[30px] leading-none text-hold">{n.toward}</p><p className="mt-1.5 text-[11.5px] text-dim">crowd moved toward it</p></div>
+                <div><p className="num text-[30px] leading-none text-mute">{n.flat}</p><p className="mt-1.5 text-[11.5px] text-dim">no real move</p></div>
               </div>
               <p className="mt-3 text-[12.5px] leading-relaxed text-mute">
-                Buying one share on each of those noes would be <span className={n.oneShareEach <= 0 ? "text-go" : "text-hold"}>{signed(n.oneShareEach)}</span> today
-                {n.oneShareEach <= 0 ? ": at today's prices, those noes avoided that. A what-if, not money anyone held." : ": at today's prices, the noes missed that. A what-if, and it goes on the record too."}
+                How {sourceName}&apos;s price for that side moved after the no. Moving away means the no looks right so far; moving toward it means it looks wrong so far. Markets haven&apos;t resolved, so neither is final.
               </p>
             </>
           ) : <p className="mt-3 text-[13px] text-mute">Noes are judged after ten minutes, once the price has had time to move.</p>}
@@ -98,8 +100,8 @@ export function TrackRecord({ s }: { s: Any }) {
                   <div className="min-w-0">
                     <p className="truncate text-paper/90">{nameOf(r.marketPda)} · <span className="uppercase">{r.side}</span></p>
                     <p className="num mt-0.5 text-[12px] text-mute">
-                      {r.kind === "let-go" ? "would have cost" : "paid"} {cents(r.then)} a share · now {r.now == null ? "no price" : cents(r.now)}
-                      {r.perShare != null && <> · <span className={good ? "text-go" : "text-hold"}>{Math.abs(r.perShare) < 0.005 ? "under 1¢" : `${r.perShare > 0 ? "+" : "−"}${cents(Math.abs(r.perShare))}`}{r.kind === "let-go" ? (good ? " avoided" : " missed") : ""}</span></>}
+                      {r.kind === "let-go" ? `crowd ${cents(r.then)} then` : `paid ${cents(r.then)} a share`} · {r.kind === "let-go" ? "now" : "sells for"} {r.now == null ? "no price" : cents(r.now)}
+                      {r.perShare != null && <> · <span className={good ? "text-go" : "text-hold"}>{Math.abs(r.perShare) < 0.005 ? "no real move" : r.kind === "let-go" ? `moved ${r.perShare > 0 ? "toward" : "away"} ${cents(Math.abs(r.perShare))}` : `${r.perShare > 0 ? "+" : "−"}${cents(Math.abs(r.perShare))}`}</span></>}
                       {" · "}{ago(r.ts)}
                     </p>
                   </div>
@@ -122,7 +124,7 @@ export function TrackRecord({ s }: { s: Any }) {
       )}
       <Earns e={s.economics} />
       <p className="mt-3 text-[12px] leading-relaxed text-dim">
-        {NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} The markets haven&apos;t resolved yet, so every number here moves with the price. A no counts as avoided when buying then, after the costs the crew quoted, would be worth less now. Past results don&apos;t predict future ones.
+        {NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} The markets haven&apos;t resolved yet, so every number here moves with the price. Buys are valued at what selling them back into the pool would pay; a no is judged by how the crowd&apos;s price moved after it. Past results don&apos;t predict future ones.
       </p>
     </section>
   );
@@ -163,7 +165,7 @@ function Earns({ e }: { e: Any }) {
           {e.liquidityFund?.poolShare > 0
             ? <> {100 - e.liquidityFund.poolShare}% goes to Miokuri&apos;s fee account and <span className="text-paper">{e.liquidityFund.poolShare}% goes back into the market&apos;s pool</span>, so the markets you trade get deeper as they&apos;re used.</>
             : <> It goes only to Miokuri&apos;s fee account.</>}
-          {" "}Your own moves are free, and Miokuri never holds your money.
+          {" "}Miokuri charges nothing on your own moves (the pool&apos;s own fee still applies), and never holds your money.
           <span className="num mt-2 block text-dim">{e.feeCopies > 0
             ? <>So far: {usd(e.feesCollected)} from {e.feeCopies} copied trade{e.feeCopies === 1 ? "" : "s"}{NET.isMainnet ? "" : " (test money)"}</>
             : <>No copies yet{NET.isMainnet ? "" : " on this devnet desk"}: the first one starts this record.</>}</span>
@@ -180,6 +182,7 @@ function Earns({ e }: { e: Any }) {
         </p>
         {s?.yes > 0 && (
           <div>
+            {(() => { const at = s.levels.find((l: Any) => l.bps === e.feeBps); return at ? <p className="mb-2 text-[14px] text-paper">At today&apos;s {pct(e.feeBps)} fee, <span className={at.stillYes / s.yes < 0.5 ? "text-hold" : "text-go"}>{at.stillYes} of {s.yes}</span> of Miokuri&apos;s buys would still be worth it for someone copying them.</p> : null; })()}
             <p className="text-paper">Of its {s.yes} yes decisions, still a yes for you with a fee of</p>
             <ul className="num mt-2 grid grid-cols-5 gap-1.5 text-center">
               {s.levels.map((l: Any) => (

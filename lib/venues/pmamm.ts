@@ -93,6 +93,12 @@ export const pmAmmVenue: Venue = {
     return { side, amountIn: amount, sharesOut, fee: q.fee / UNITS, avgPrice: sharesOut > 0 ? amount / sharesOut : 1, priceAfter: priceAfterBuy(acct, dir, amountRaw), raw };
   },
 
+  quoteSell(market, side, shares) {
+    const acct = market.raw as MarketAccount;
+    try { return quoteSwap(acct, side === "yes" ? "yesToUsdc" : "noToUsdc", Math.floor(shares * UNITS)).out / UNITS; }
+    catch { return null; }
+  },
+
   async buy(market, quote, slippageBps, minSharesOut = 0) {
     await assertNetwork();
     const { q, dir, amountRaw } = quote.raw as RawQuote;

@@ -5,7 +5,7 @@ import { XRAY_LATE, XRAY_LATE_SHARE, XRAY_MAX_COST, XRAY_MAX_SHARE } from "@/lib
 import { XrayForm } from "./form";
 
 export const metadata: Metadata = {
-  title: `Copy X-ray · ${BRAND.name}`,
+  title: `Copy X-ray: what copying costs right now · ${BRAND.name}`,
   description: "Paste a Polymarket link: see what copying that trade costs right now, all in, before you sign anything.",
   alternates: { canonical: "/x" },
 };
@@ -16,7 +16,7 @@ export default function XrayPage() {
     <main className="mx-auto max-w-[760px] px-5 pb-24 pt-10">
       <Link href="/" className="text-[13px] text-mute hover:text-paper">← {BRAND.name} · {BRAND.descriptor}</Link>
       <p className="mt-8 text-[12.5px] uppercase tracking-[0.14em] text-sol">Copy X-ray</p>
-      <h1 className="mt-2 font-display text-[34px] leading-tight sm:text-[42px]">Is it still worth copying, right now?</h1>
+      <h1 className="mt-2 font-display text-[34px] leading-tight sm:text-[42px]">What would copying it cost, right now?</h1>
       <p className="mt-4 text-[15px] leading-relaxed text-mute">
         Saw someone&apos;s trade on Polymarket or on X? Paste the market. {BRAND.name} reads the live order book, adds the market&apos;s fee and
         what your order would move the price, and compares it with the crowd&apos;s own price. If getting in costs more

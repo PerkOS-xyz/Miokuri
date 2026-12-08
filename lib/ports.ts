@@ -50,6 +50,8 @@ export interface Venue {
   balances(): Promise<{ address: string; native: number; quote: number }>;
   readMarkets(refs: string[]): Promise<(VenueMarket | null)[]>;
   quoteBuy(market: VenueMarket, side: Side, amount: number): BuyQuote;
+  /** USDC that selling `shares` of `side` back into this market would pay now, fees included. Null when it can't sell (closed). */
+  quoteSell?(market: VenueMarket, side: Side, shares: number): number | null;
   /**
    * Signs and sends; resolves with the transaction id once the buy is confirmed. The venue is told to accept no
    * fewer shares than the larger of the slippage floor and `minSharesOut` (a hard floor from the caller's price

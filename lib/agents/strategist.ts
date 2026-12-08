@@ -4,7 +4,7 @@ import type { Source, Strategy } from "../types";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export interface SourceBrief { id: string; type: string; label: string; evidence: number; promo: boolean; signals: number; copied: number; refused: number; copyPnl: number; sourcePnl: number }
+export interface SourceBrief { id: string; type: string; label: string; evidence: number; promo: boolean; signals: number; copied: number; paper: number; refused: number; copyPnl: number; sourcePnl: number }
 
 interface Draft { minEdgeBps: number; kellyFraction: number; thesis: string; sources: Record<string, { mode: string; weight: number; why: string }> }
 
