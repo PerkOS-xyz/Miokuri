@@ -1,3 +1,5 @@
+import { sessionWallet, sessionsOn } from "@/lib/session";
+import { allow, tooMany } from "@/lib/rate";
 import { PRO } from "@/lib/fees";
 import { load, log, save, withLock } from "@/lib/store";
 import { venue } from "@/lib/wiring";
@@ -6,9 +8,12 @@ import { handle } from "@/lib/http";
 /** The Pro plan's waitlist: one entry per wallet address, nothing else stored. The price is shown before joining. */
 
 export async function POST(req: Request) {
+  if (!allow(req, "waitlist", 10)) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string };
   return handle(async () => {
     const wallet = venue().normalizeAddress(String(b.wallet));
+    // Only the wallet itself (signed in) may join: an address someone else typed is not a sign-up.
+    if (sessionsOn() && sessionWallet(req) !== wallet) throw new Error("sign in with this wallet first");
     await withLock(async () => {
       const d = load();
       if (d.waitlist.some((w) => w.wallet === wallet)) return;

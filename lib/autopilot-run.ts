@@ -6,8 +6,10 @@ import { agentWallets, venue } from "./wiring";
 import { copiedBy, pickTrade, pruneSpend, spentBy } from "./autopilot";
 import type { AutoSpend, AutopilotNote, DeskData } from "./types";
 
-/** Visitors handled per run: each one is a quote, a signature and a confirmation, and a run must fit its time budget. */
-const PER_RUN = 4;
+/** Visitors handled per run, a few at a time: each one is a quote, a signature and a confirmation, and a run must fit its time budget. */
+const PER_RUN = 12;
+/** How many of them at once. */
+const PARALLEL = 4;
 /** How long a run owns a wallet. Longer than a run can last, so two runs never act for the same wallet at once. */
 const CLAIM_MS = 90_000;
 /** "Check now" at most this often per wallet. */
@@ -73,14 +75,16 @@ export async function runAutopilot(opts: { only?: string } = {}) {
   const fees = feeConfig();
 
   try {
-    for (const wallet of wallets) {
+    // Wallets are handled a few at a time: each is a quote, a signature and a confirmation, all independent; the
+    // reservations above keep them from stepping on each other.
+    const one = async (wallet: string) => {
       const m = d0.members[wallet];
       const note = (kind: AutopilotNote["kind"], text: string, extra: Partial<AutopilotNote> = {}) => notes.push({ wallet, ts: Date.now(), kind, text, ...extra });
       let reservedId = "";
       try {
         const acct = await agents.actingAs(wallet);
-        if (!acct) { note("skipped", "Waiting for your permission: grant the autopilot its role from your wallet."); continue; }
-        const bal = await v.balancesOf(acct.address);
+        if (!acct) { note("skipped", "Waiting for your permission: grant the autopilot its role from your wallet."); return; }
+        const bal = await v.balancesOf!(acct.address);
         // The fee is only charged where the owner granted the fee role; older grants copy without it.
         const bps = acct.feeRole ? fees.bps : 0;
         // Following a creator's strategy: only while the visitor may see it (free, their own, or an active subscription).
@@ -88,12 +92,12 @@ export async function runAutopilot(opts: { only?: string } = {}) {
         let follow: Followed | null = null;
         if (followKey !== "desk") {
           const r = rulesFor(d0, followKey, wallet);
-          if (!r) { note("skipped", "Your access to the strategy you follow ended (subscription expired or it was unpublished). Renew it or pick what to follow again."); continue; }
+          if (!r) { note("skipped", "Your access to the strategy you follow ended (subscription expired or it was unpublished). Renew it or pick what to follow again."); return; }
           const mine = (d0.autoSpend[wallet]?.recent ?? []).filter((e) => e.via === followKey && Date.now() - e.ts < DAY);
           follow = { id: followKey.slice(9), name: r.name, rules: r.rules, today: { taken: new Set(mine.map((e) => `${e.marketPda}:${e.side}`)), count: mine.length } };
         }
         const pick = pickTrade({ receipts: d0.receipts, rules: m.autopilot!, minEdgeBps: follow ? undefined : m.strategy?.minEdgeBps, copied: copiedBy(d0, wallet), live, spent: spentBy(d0, wallet, Date.now()), balance: bal.quote, now: Date.now(), feeBps: bps, follow });
-        if (!pick.ok) { note("skipped", pick.why); continue; }
+        if (!pick.ok) { note("skipped", pick.why); return; }
         const r = pick.receipt;
         const market = accts[d0.markets.findIndex((x) => x.pda === r.signal.marketPda)]!;
         // The amount is all-in: the fee comes out of it, the rest buys shares, and the per-share limit counts both.
@@ -103,7 +107,7 @@ export async function runAutopilot(opts: { only?: string } = {}) {
         const allIn = pick.amount / quote.sharesOut;
         if (allIn > maxAvg) {
           note("skipped", `Price moved: ${r.signal.side.toUpperCase()} would cost ${(allIn * 100).toFixed(1)}¢ a share${fee > 0 ? " with the fee" : ""}, above ${pick.limitOf} of ${(maxAvg * 100).toFixed(1)}¢. Nothing sent.`, { receiptId: r.id });
-          continue;
+          return;
         }
 
         // 2. Reserve, with everything checked again against the latest record.
@@ -120,11 +124,11 @@ export async function runAutopilot(opts: { only?: string } = {}) {
           save();
           return "";
         }, 25_000);
-        if (refused) { note("skipped", refused, { receiptId: r.id }); continue; }
+        if (refused) { note("skipped", refused, { receiptId: r.id }); return; }
         reservedId = r.id;
 
         // 3. Send.
-        const tx = await v.buyFrom(acct, market, quote, 150, pick.amount / maxAvg, fee > 0 ? { amount: fee, to: fees.wallet } : undefined);
+        const tx = await v.buyFrom!(acct, market, quote, 150, pick.amount / maxAvg, fee > 0 ? { amount: fee, to: fees.wallet } : undefined);
         settle.push({ wallet, id: r.id, tx });
         trades.push({ wallet, tx, side: r.signal.side, usdc: pick.amount, marketPda: r.signal.marketPda, ts: Date.now(), copyOf: r.id, auto: true, via: pick.via, ...(fee > 0 ? { fee } : {}) });
         note("bought", `Copied ${r.id}: bought ${quote.sharesOut.toFixed(2)} ${r.signal.side.toUpperCase()} for $${pick.amount.toFixed(2)}${fee > 0 ? ` (Miokuri fee $${fee.toFixed(3)} included)` : ""}. ${pick.why}`, { receiptId: r.id, tx });
@@ -138,7 +142,8 @@ export async function runAutopilot(opts: { only?: string } = {}) {
           : unsure ? `Sent, but the confirmation timed out: it may or may not have gone through, so it counts against your limits until checked. ${msg.slice(0, 100)}`
           : `Could not trade: ${msg.slice(0, 140)}. Nothing was spent.`);
       }
-    }
+    };
+    for (let i = 0; i < wallets.length; i += PARALLEL) await Promise.all(wallets.slice(i, i + PARALLEL).map(one));
   } finally {
     // Record what happened and give the wallets back, even if something above threw.
     await withLock(async () => {

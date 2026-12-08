@@ -1,3 +1,4 @@
+import { allow, tooMany } from "@/lib/rate";
 import { venue } from "@/lib/wiring";
 import {
   SESSION_TTL_MS, checkNonce, clearSessionCookie, issueNonce, makeToken, sessionCookie, sessionWallet, sessionsOn, signInMessage,
@@ -23,6 +24,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  if (!allow(req, "session", 20)) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string; ts?: number; nonce?: string; signature?: string };
   if (!sessionsOn()) return json({ error: "sign-in isn't configured on this deployment" }, { status: 503 });
   const v = venue();

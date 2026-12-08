@@ -1,3 +1,4 @@
+import { allow, tooMany } from "@/lib/rate";
 import { forRecords } from "@/lib/archive";
 import { NET } from "@/lib/network";
 import { geoOf } from "@/lib/geo";
@@ -25,6 +26,7 @@ export const maxDuration = 60;
  * fresh signature for each change.
  */
 export async function GET(req: Request) {
+  if (!allow(req, "me", 60)) return tooMany();
   const wallet = new URL(req.url).searchParams.get("wallet") ?? "";
   const res = await handle(async () => {
     const v = venue();
@@ -114,6 +116,7 @@ export async function GET(req: Request) {
 
 /** Save favorites and strategy. Only the wallet itself can: the body carries its signature over the exact payload. */
 export async function POST(req: Request) {
+  if (!allow(req, "me-save", 20)) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string; ts?: number; payload?: MemberPayload; signature?: string };
   return handle(async () => {
     const v = venue();

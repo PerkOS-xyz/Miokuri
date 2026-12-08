@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { adminOpen, hydrate, isAdmin, readOnly, withLock } from "./store";
 
 type Opts = {
@@ -27,4 +28,12 @@ export async function handle(fn: () => Promise<unknown> | unknown, opts: Opts = 
   } catch (e) {
     return Response.json({ error: (e as Error).message.split("\n")[0].slice(0, 200) }, { status: 400 });
   }
+}
+
+/** The scheduler's shared secret, compared in constant time. Closed when no CRON_SECRET is configured. */
+export function cronAuthorized(req: Request): boolean {
+  const secret = process.env.CRON_SECRET || "";
+  if (!secret) return false;
+  const given = Buffer.from(req.headers.get("authorization") ?? ""), want = Buffer.from(`Bearer ${secret}`);
+  return given.length === want.length && timingSafeEqual(given, want);
 }

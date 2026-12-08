@@ -1,3 +1,5 @@
+import { sessionWallet, sessionsOn } from "@/lib/session";
+import { allow, tooMany } from "@/lib/rate";
 import { NET } from "@/lib/network";
 import { load, log, save, withLock } from "@/lib/store";
 import { venue } from "@/lib/wiring";
@@ -20,6 +22,7 @@ export const maxDuration = 60;
  *  subscribe    {id, tx}                                 a paid follow for 30 days
  */
 export async function POST(req: Request) {
+  if (!allow(req, "social", 30)) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string; ts?: number; action?: string; payload?: Record<string, unknown>; signature?: string; tx?: string };
   // A paid follow is checked on the chain first, outside the writer lock (the chain may be slow), then recorded under it.
   if (b.action === "subscribe") return handle(() => subscribe(venue().normalizeAddress(String(b.wallet)), String((b.payload ?? {}).id), String(b.tx)), { write: true });
@@ -33,6 +36,8 @@ export async function POST(req: Request) {
     const ts = Number(b.ts);
     if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > SOCIAL.maxAgeMs) throw new Error("that signature is too old: sign again");
     if (typeof b.signature !== "string" || !v.verifySignedMessage(wallet, socialMessage(wallet, ts, action, p), b.signature)) throw new Error("the signature does not match this wallet");
+    // And from a browser signed in as that wallet: a captured signature replayed from somewhere else does nothing.
+    if (sessionsOn() && sessionWallet(req) !== wallet) throw new Error("sign in with this wallet first");
 
     const d = load();
     const mine = (id: unknown) => {
@@ -44,12 +49,14 @@ export async function POST(req: Request) {
 
     if (action === "profile") {
       if (d.profiles[wallet]?.updatedAt >= ts) throw new Error("a newer save is already stored");
+      if (!d.profiles[wallet] && Object.keys(d.profiles).length >= SOCIAL.maxProfiles) throw new Error("the marketplace is full of creators for now");
       d.profiles[wallet] = { ...cleanProfile(p), updatedAt: ts };
       log("desk", `Creator ${short} saved a profile`);
     } else if (action === "create") {
       if (!d.profiles[wallet]) throw new Error("create your profile first");
       const own = Object.values(d.strategies).filter((s) => s.owner === wallet);
       if (own.length >= SOCIAL.maxStrategiesPerCreator) throw new Error(`at most ${SOCIAL.maxStrategiesPerCreator} strategies per creator`);
+      if (Object.keys(d.strategies).length >= SOCIAL.maxStrategies) throw new Error("the marketplace is full of strategies for now");
       const c = cleanStrategy(p);
       const id = `s${++d.strategySeq}`;
       // The record starts now: a strategy is only ever judged on decisions made after it existed.
@@ -71,7 +78,11 @@ export async function POST(req: Request) {
       if (!s?.publishedAt) throw new Error("that strategy isn't published");
       if (s.priceUsdc > 0) throw new Error("this strategy is paid: subscribe instead");
       if (s.owner === wallet) throw new Error("that's your own strategy");
-      if (!d.follows.some((f) => f.follower === wallet && f.strategyId === s.id)) d.follows.push({ follower: wallet, strategyId: s.id, ts: Date.now() });
+      if (!d.follows.some((f) => f.follower === wallet && f.strategyId === s.id)) {
+        if (d.follows.filter((f) => f.follower === wallet).length >= SOCIAL.maxFollowsPerWallet) throw new Error(`at most ${SOCIAL.maxFollowsPerWallet} follows per wallet`);
+        if (d.follows.length >= SOCIAL.maxFollows) throw new Error("the marketplace has too many follows for now");
+        d.follows.push({ follower: wallet, strategyId: s.id, ts: Date.now() });
+      }
     } else if (action === "unfollow") {
       d.follows = d.follows.filter((f) => !(f.follower === wallet && f.strategyId === String(p.id)));
     } else {

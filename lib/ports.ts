@@ -87,7 +87,8 @@ export interface Venue {
    * was signed by `wallet` and touched the market `marketRef`. `ok: false` carries the reason. Throws when the
    * network cannot be asked, so the caller never records what it could not check.
    */
-  verifyTrade(a: { tx: string; wallet: string; marketRef: string; feeTo?: string }): Promise<{ ok: boolean; reason?: string; quoteSpent?: number; feePaid?: number }>;
+  /** A confirmed trade by `wallet` on `marketRef`, read entirely from the chain: what it spent, which side it bought, and Miokuri's fee in it. */
+  verifyTrade(a: { tx: string; wallet: string; marketRef: string; feeTo?: string }): Promise<{ ok: boolean; reason?: string; quoteSpent?: number; side?: "yes" | "no"; feePaid?: number }>;
   /** Optional: a confirmed payment signed by `payer`, and how much of the quote token each of `to` received in it. */
   verifyPayment?(a: { tx: string; payer: string; to: string[] }): Promise<{ ok: boolean; reason?: string; received: Record<string, number> }>;
 

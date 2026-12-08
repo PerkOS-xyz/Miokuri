@@ -226,7 +226,19 @@ export const pmAmmVenue: Venue = {
     // What the fee account received in it, when a fee account is named: Miokuri's fee, read from the chain.
     const feeHeld = (rows: typeof found.meta.preTokenBalances) => (rows ?? []).filter((b) => b.owner === feeTo && b.mint === SOLANA.usdcMint).reduce((a, b) => a + Number(b.uiTokenAmount.amount), 0);
     const fee = feeTo ? (feeHeld(found.meta.postTokenBalances) - feeHeld(found.meta.preTokenBalances)) / UNITS : 0;
-    return { ok: true, quoteSpent: spent > 0 ? spent : undefined, ...(fee > 0 ? { feePaid: Number(fee.toFixed(6)) } : {}) };
+    // Which side it bought: the wallet's YES or NO share balance in this market that went up. Read from the chain,
+    // never taken from the visitor's report.
+    const [acct] = await this.readMarkets([marketRef]).catch(() => [null]);
+    const raw = acct?.raw as MarketAccount | undefined;
+    const gained = (mint: PublicKey | undefined) => {
+      if (!mint) return 0;
+      const m = mint.toBase58();
+      const amt = (rows: typeof found.meta.preTokenBalances) => (rows ?? []).filter((b) => b.owner === wallet && b.mint === m).reduce((a, b) => a + Number(b.uiTokenAmount.amount), 0);
+      return amt(found!.meta!.postTokenBalances) - amt(found!.meta!.preTokenBalances);
+    };
+    const yes = gained(raw?.yesMint), no = gained(raw?.noMint);
+    const side = yes > 0 && yes >= no ? "yes" as const : no > 0 ? "no" as const : undefined;
+    return { ok: true, quoteSpent: spent > 0 ? spent : undefined, ...(side ? { side } : {}), ...(fee > 0 ? { feePaid: Number(fee.toFixed(6)) } : {}) };
   },
 
   async verifyPayment({ tx, payer, to }) {

@@ -1,3 +1,4 @@
+import { allow, tooMany } from "@/lib/rate";
 import { feeConfig } from "@/lib/fees";
 import { load, log, save, withLock } from "@/lib/store";
 import { venue } from "@/lib/wiring";
@@ -10,6 +11,7 @@ export const maxDuration = 60;
  * the venue is asked whether that transaction is confirmed, was signed by that wallet and traded that market.
  */
 export async function POST(req: Request) {
+  if (!allow(req, "visit", 20)) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string; tx?: string; side?: string; usdc?: number; marketPda?: string; copyOf?: string };
   return handle(async () => {
     const v = venue();
@@ -26,14 +28,16 @@ export async function POST(req: Request) {
     try { checked = await v.verifyTrade({ tx, wallet, marketRef: marketPda, feeTo: feeConfig().wallet }); }
     catch { throw new Error(`could not check that transaction on ${v.network} right now: nothing was recorded, try again in a moment`); }
     if (!checked.ok) throw new Error(`trade not recorded: ${checked.reason ?? "it could not be verified"}`);
+    if (!checked.quoteSpent || !checked.side) throw new Error("trade not recorded: that transaction didn't buy shares in this market with this wallet's tokens");
 
     await withLock(async () => {
       const d = load();
       if (d.visitorTrades.some((x) => x.tx === tx)) throw new Error("that transaction is already recorded");
       if (!d.markets.some((m) => m.pda === marketPda)) throw new Error("unknown market");
-      // The amount the chain shows the wallet paid, when it can be read; otherwise the visitor's figure. Capped either way.
-      const usdc = Math.min(checked.quoteSpent ?? claimed, 1000);
-      const side = b.side === "no" ? "no" : "yes";
+      // The amount and the side are what the chain shows: the wallet's quote token spent, and the shares it gained.
+      // Nothing from the visitor's report is recorded as fact.
+      const usdc = Math.min(checked.quoteSpent!, 1000);
+      const side = checked.side!;
       // A copy of a decision counts only when that receipt exists and is the same market and side.
       const of = typeof b.copyOf === "string" ? d.receipts.find((r) => r.id === b.copyOf) : undefined;
       const copyOf = of && of.signal.marketPda === marketPda && of.signal.side === side ? of.id : undefined;

@@ -5,5 +5,7 @@ export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const { on } = (await req.json().catch(() => ({}))) as { on?: boolean };
-  return handle(() => setKillSwitch(Boolean(on)), { req, admin: true, write: true, lock: true });
+  // Only an explicit true or false: a missing or malformed value must never flip the switch by accident.
+  if (typeof on !== "boolean") return Response.json({ error: "send {\"on\": true} or {\"on\": false}" }, { status: 400 });
+  return handle(() => setKillSwitch(on), { req, admin: true, write: true, lock: true });
 }

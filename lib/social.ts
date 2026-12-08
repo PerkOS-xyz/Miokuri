@@ -23,6 +23,8 @@ export const SOCIAL = {
   /** Creator's share of a paid follow; the rest is Miokuri's. */
   creatorShare: 0.8,
   maxStrategiesPerCreator: 5,
+  /** Global ceilings, so a flood of free keypairs cannot fill the desk's single document. */
+  maxProfiles: 2000, maxStrategies: 1000, maxFollows: 20000, maxFollowsPerWallet: 50,
   maxAgeMs: 10 * 60_000,
   nameMax: 40, bioMax: 280, descMax: 400,
 };
@@ -97,7 +99,7 @@ export function cleanStrategy(p: unknown): Pick<Strategy, "name" | "description"
 
 /** What the wallet signs for any marketplace action: readable, and it says it cannot move funds. */
 export function socialMessage(wallet: string, ts: number, action: string, payload: unknown): string {
-  return `Miokuri: ${action}\nwallet: ${wallet}\ntime: ${ts}\nThis signature cannot move funds.\n${JSON.stringify(payload)}`;
+  return `Miokuri: ${action}\nsite: miokuri.xyz\nwallet: ${wallet}\ntime: ${ts}\nThis signature cannot move funds.\n${JSON.stringify(payload)}`;
 }
 
 /** A paid follow's split, in the quote token's units (6 decimals): creator first, the remainder to Miokuri. */
