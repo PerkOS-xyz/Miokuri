@@ -1,5 +1,6 @@
 "use client";
 
+import { MarketPicker } from "./ui/market-picker";
 import { NET } from "@/lib/network";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { quoteSwap, marketState, priceAfterBuy } from "@/lib/solana/pm-amm-helpers";
@@ -80,9 +81,7 @@ export default function Terminal(p: Props) {
           <span className="font-display text-[15px]">Miokuri</span>
           <span className="rounded bg-go/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-go">My desk</span>
         </button>
-        <select value={marketIdx} onChange={(e) => setMarketIdx(Number(e.target.value))} className="max-w-[340px] rounded-lg border border-line bg-ink-3 px-2.5 py-1.5 text-[13px] font-medium">
-          {markets.map((x: Any, i: number) => <option key={x.pda} value={i}>{x.name}</option>)}
-        </select>
+        <MarketPicker markets={markets} receipts={s.receipts} perps={s.perps} idx={Math.min(marketIdx, markets.length - 1)} onPick={setMarketIdx} sourceName={sourceName} venueName={venueName} />
         <div className="num flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px]">
           <Stat k={venueName} v={<span className="text-go">{pctTxt(m.pAmm)}</span>} />
           <Stat k={sourceName} v={<span className="text-src">{pctTxt(m.pSource)}</span>} />
