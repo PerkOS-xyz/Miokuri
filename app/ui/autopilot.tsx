@@ -22,6 +22,8 @@ const real = (p: PlainIx) => new TransactionInstruction({
 const nowMs = () => Date.now();
 // Real money starts small: at most $10 a day can leave the autopilot wallet, even if Miokuri's own key were stolen.
 const PER_TRADE = [1, 2, 5], PER_DAY = NET.isMainnet ? [5, 10] : [5, 10, 20], TOTAL = [10, 25, 50];
+/** When one limit pushes another up, it lands on the next choice shown, so every limit always has a button lit. */
+const atLeast = (choices: number[], v: number) => choices.find((c) => c >= v) ?? v;
 
 async function api<T>(url: string, body: unknown): Promise<T> {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -127,8 +129,8 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
             <div><p className="text-go">It can</p><ul className="mt-1 space-y-0.5 text-mute"><li>· Copy Miokuri&apos;s buys</li><li>· Spend up to your daily cap</li><li>· Only use pm-AMM</li></ul></div>
             <div><p className="text-wash">It can&apos;t</p><ul className="mt-1 space-y-0.5 text-mute"><li>· Touch your own wallet</li><li>· Spend over the daily cap</li><li>· Use any app but pm-AMM</li></ul></div>
           </div>
-          <Pick label="Most per trade" values={PER_TRADE} value={draft.perTradeUsdc} set={(v) => setDraft({ ...draft, perTradeUsdc: v, perDayUsdc: Math.max(draft.perDayUsdc, v), totalUsdc: Math.max(draft.totalUsdc, draft.perDayUsdc, v) })} />
-          <Pick label="Most per day (on Solana)" values={PER_DAY} value={draft.perDayUsdc} set={(v) => setDraft({ ...draft, perDayUsdc: v, perTradeUsdc: Math.min(draft.perTradeUsdc, v), totalUsdc: Math.max(draft.totalUsdc, v) })} />
+          <Pick label="Most per trade" values={PER_TRADE} value={draft.perTradeUsdc} set={(v) => { const day = atLeast(PER_DAY, Math.max(draft.perDayUsdc, v)); setDraft({ ...draft, perTradeUsdc: v, perDayUsdc: day, totalUsdc: atLeast(TOTAL, Math.max(draft.totalUsdc, day)) }); }} />
+          <Pick label="Most per day (on Solana)" values={PER_DAY} value={draft.perDayUsdc} set={(v) => setDraft({ ...draft, perDayUsdc: v, perTradeUsdc: Math.min(draft.perTradeUsdc, v), totalUsdc: atLeast(TOTAL, Math.max(draft.totalUsdc, v)) })} />
           <Pick label="Most in total" values={TOTAL} value={draft.totalUsdc} set={(v) => setDraft({ ...draft, totalUsdc: v, perDayUsdc: Math.min(draft.perDayUsdc, v), perTradeUsdc: Math.min(draft.perTradeUsdc, v) })} />
           {followable.length > 1 && (
             <label className="mt-3 block text-[12.5px] text-mute">What it copies
