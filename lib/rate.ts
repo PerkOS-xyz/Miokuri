@@ -28,7 +28,7 @@ export function allow(req: Request, route: string, limit: number, windowMs = 60_
   return recent.length <= limit;
 }
 
-export const tooMany = () => Response.json({ error: "too many requests: slow down and try again in a minute" }, { status: 429, headers: { "retry-after": "30" } });
+export const tooMany = () => Response.json({ error: "too many requests: slow down and try again in a minute" }, { status: 429, headers: { "retry-after": "60" } });
 
 // One command per request: count this window's hits and start its expiry on the first one.
 const WINDOW = "local n = redis.call('INCR', KEYS[1]) if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end return n";

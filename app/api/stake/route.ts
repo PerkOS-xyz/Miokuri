@@ -6,8 +6,11 @@ import { handle } from "@/lib/http";
 export const maxDuration = 60;
 
 const AMOUNT = 25;
-/** The agent keeps this much test money for its own trades and mirror deposits, whatever visitors ask for. */
-const AGENT_RESERVE = 400;
+/**
+ * The agent keeps this much test money for its own trades, whatever visitors ask for. Its trades are a few dollars
+ * each; mirror deposits refill from the faucet. Set STAKE_RESERVE_USDC to change it.
+ */
+const AGENT_RESERVE = Math.max(0, Number(process.env.STAKE_RESERVE_USDC ?? 100) || 0);
 const MAX_PER_DAY = 40;
 const MAX_TOTAL = 400;
 

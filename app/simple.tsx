@@ -428,6 +428,7 @@ function StartHere({ s, me, conn, usdc, t, connect, open }: {
             );
           })}
         </ol>
+        {t.msg && <p role="status" className="mt-3 text-[12.5px] text-mute">{t.msg.text} {t.msg.url && <a className="link" href={t.msg.url} target="_blank" rel="noreferrer">See it on Solana ↗</a>}</p>}
         <button onClick={() => { localStorage.setItem("miokuri-start-hidden", "1"); setHidden(true); }} className="mt-3 text-[12px] text-dim hover:text-paper">Hide this guide</button>
       </div>
       <div className="lg:border-l lg:border-line lg:pl-6">
