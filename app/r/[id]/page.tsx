@@ -105,7 +105,7 @@ function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType
   const S = x.side.toUpperCase();
   const crowd = x.crowd != null ? ` The crowd gives it ${Math.round(x.crowd * 100)}%.` : "";
   const box = x.verdict === "worth" ? "border-go/50 bg-go/5" : "border-line";
-  const head = { worth: "Still worth copying", late: `${BRAND.kanji} Too late to copy`, "still-no": `${BRAND.kanji} Still a no`, "clears-now": "The gap clears the bar now", closed: "This market has closed" }[x.verdict];
+  const head = { worth: "Still worth copying", late: `${BRAND.kanji} Too late to copy`, "still-no": `${BRAND.kanji} Still a no`, "clears-now": "The gap clears the bar now", "gap-gone": `${BRAND.kanji} The gap is gone`, closed: "This market has closed" }[x.verdict];
   return (
     <section className={`mt-6 rounded-2xl border p-5 ${box}`} aria-label="Copy now">
       <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">Copy X-ray · right now</p>
@@ -113,6 +113,7 @@ function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType
       <p className="mt-2 text-[14px] leading-relaxed text-mute">
         {x.verdict === "worth" && <>${x.stake} of {S} costs <b className="text-paper">{cents(x.allIn)} a share, all in</b>: the market price {cents(x.spot)} plus {pts(x.cost)} of costs (Miokuri&apos;s copy fee, the market&apos;s fee and the price moving as you buy). That is inside the {cents(x.limit!)} limit Miokuri set.{crowd}</>}
         {x.verdict === "late" && <>{S} costs {cents(x.allIn)} a share all in now{x.limit != null ? `, past the ${cents(x.limit)} limit Miokuri set` : ""}. Copying now would pay more than the trade was worth to the desk, so there is no copy button.{crowd}</>}
+        {x.verdict === "gap-gone" && <>{S} costs {cents(x.allIn)} a share all in now, inside the {x.limit != null ? cents(x.limit) : ""} limit, but the crowd has moved: it gives {S} {x.crowd != null ? `${Math.round(x.crowd * 100)}%` : "less"}. Copying would no longer beat its costs, so there is no copy button.</>}
         {x.verdict === "still-no" && <>Today {S} would cost {cents(x.allIn)} a share all in{x.edge != null ? `, ${pts(x.edge)} against the crowd's chance` : ""}{x.bar != null ? `, under the ${pts(x.bar)} bar` : ""}. The costs still eat the gap.</>}
         {x.verdict === "clears-now" && <>Today {S} would cost {cents(x.allIn)} a share all in, {x.edge != null ? pts(x.edge) : ""} under the crowd&apos;s chance, above the {x.bar != null ? pts(x.bar) : ""} bar. Miokuri re-checks on its next turn and only buys after its own checks.</>}
         {x.verdict === "closed" && <>Nothing can be bought here any more.</>}

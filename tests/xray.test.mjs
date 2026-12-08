@@ -10,6 +10,8 @@ test("a receipt is worth copying only while the all-in price is inside the desk'
   assert.ok(Math.abs(ok.cost - (5 / 9 - 0.54)) < 1e-12);
   assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 8.5, spot: 0.57, crowd: 0.62, limit: 0.56, bar: 0.05 }).verdict, "late");
   assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.62, limit: null, bar: null }).verdict, "late");
+  // Inside the limit, but the crowd moved: 55.6¢ all in against a 55% chance no longer beats its costs.
+  assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.55, limit: 0.6, bar: 0.05 }).verdict, "gap-gone");
   assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.62, limit: 0.6, bar: 0.05, closed: true }).verdict, "closed");
 });
 

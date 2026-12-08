@@ -96,7 +96,8 @@ export default function SimpleDesk(p: Props) {
   // and while the price is still inside its limit.
   const buyRx: Any = s.receipts.find((r: Any) => r.signal.marketPda === m.pda && (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && !r.execution?.error) ?? null;
   const already = !!buyRx && !!me?.copies.some((c) => c.receiptId === buyRx.id);
-  const copyable = !!buyRx && !already && buyRx.signal.side === pick && !!deal && deal.breakEven <= buyRx.risk.mandate.maxAvgPrice;
+  // Same rule as the receipt's Copy X-ray: inside the desk's limit, and still under the crowd's chance (the crowd moves).
+  const copyable = !!buyRx && !already && buyRx.signal.side === pick && !!deal && deal.breakEven <= buyRx.risk.mandate.maxAvgPrice && (crowd == null || crowd > deal.breakEven);
   const copyOther = !!buyRx && !already && buyRx.signal.side !== pick;
   // One cost number: what the trade costs beyond the price shown (market fee + price impact), plus Miokuri's fee on a copy.
   const shown = priceYes == null ? null : pick === "yes" ? priceYes : 1 - priceYes;
@@ -310,7 +311,7 @@ export default function SimpleDesk(p: Props) {
                 </button>
               )}
               {copyOther && <button onClick={() => setSide(buyRx.signal.side)} className="mt-2 w-full text-center text-[12.5px] text-go hover:underline">Miokuri bought {buyRx.signal.side.toUpperCase()} here {ago(buyRx.ts)}. Copy that instead</button>}
-              {buyRx && !copyOther && !copyable && !already && deal && <p className="mt-2 text-center text-[12px] text-dim">Miokuri bought {S} at up to {cents(buyRx.risk.mandate.maxAvgPrice)}; it costs {cents(deal.breakEven)} now, so this would be your own trade, not a copy.</p>}
+              {buyRx && !copyOther && !copyable && !already && deal && <p className="mt-2 text-center text-[12px] text-dim">{deal.breakEven <= buyRx.risk.mandate.maxAvgPrice ? `Miokuri bought ${S} here, but the crowd has moved: at ${cents(deal.breakEven)} a share copying no longer beats its costs, so this would be your own trade, not a copy.` : `Miokuri bought ${S} at up to ${cents(buyRx.risk.mandate.maxAvgPrice)}; it costs ${cents(deal.breakEven)} now, so this would be your own trade, not a copy.`}</p>}
               {conn && copyable && FEE.bps > 0 && <p className="mt-2 text-center text-[12px] text-dim">Includes Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% copy fee ({usd(amt * FEE.bps / 10_000)}), paid in the same transaction. Your own moves are free.</p>}
               <button onClick={() => setPassed(true)} className="mt-2 w-full py-1.5 text-[13px] text-mute hover:text-paper">Let it go</button>
               {passed && <p className="text-center text-[12.5px] text-mute">Good. Passing is often the right call, and it costs nothing.</p>}

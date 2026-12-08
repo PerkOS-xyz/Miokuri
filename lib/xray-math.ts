@@ -9,7 +9,7 @@ export const XRAY_MAX_COST = 0.03;
 /** When the price is this much above what the trader you are copying paid, the check says "too late". */
 export const XRAY_LATE = 0.05;
 
-export type CopyNowVerdict = "worth" | "late" | "still-no" | "clears-now" | "closed";
+export type CopyNowVerdict = "worth" | "late" | "gap-gone" | "still-no" | "clears-now" | "closed";
 
 /**
  * A Miokuri receipt, re-priced now on its own market. `allIn` is what one share costs a copier today, the copy fee
@@ -22,7 +22,9 @@ export function judgeCopyNow(a: {
   const cost = Math.max(0, allIn - a.spot);
   const edge = a.crowd == null ? null : a.crowd - allIn;
   if (a.closed) return { verdict: "closed", allIn, cost, edge };
-  if (a.kind === "buy") return { verdict: a.limit != null && allIn <= a.limit + 1e-9 ? "worth" : "late", allIn, cost, edge };
+  // A copy must still beat its costs today: inside the desk's limit AND below the crowd's chance (the limit was set
+  // against the crowd's price at decision time, and the crowd can move since).
+  if (a.kind === "buy") return { verdict: a.limit == null || allIn > a.limit + 1e-9 ? "late" : edge != null && edge <= 0 ? "gap-gone" : "worth", allIn, cost, edge };
   // A "no" is re-checked against the same bar it had to clear, after today's costs. Only the desk buys; this informs.
   return { verdict: edge != null && a.bar != null && edge >= a.bar ? "clears-now" : "still-no", allIn, cost, edge };
 }
