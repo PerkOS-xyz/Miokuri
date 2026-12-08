@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
-import { receiptPage, receiptSummary } from "@/lib/receipt-page";
+import { archivedPage, receiptPage, receiptSummary } from "@/lib/receipt-page";
 import { Verify } from "@/app/ui/extras";
 import { copyNow } from "@/lib/xray";
 
@@ -33,8 +33,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function DecisionPage({ params }: Props) {
   await connection();
-  const p = await receiptPage((await params).id);
-  if (!p) notFound();
+  const id = (await params).id;
+  const p = await receiptPage(id);
+  if (!p) {
+    const a = await archivedPage(id);
+    if (!a) notFound();
+    return (
+      <main className="mx-auto max-w-[760px] px-5 pb-24 pt-10">
+        <Link href="/" className="text-[13px] text-mute hover:text-paper">← {BRAND.name} · {BRAND.descriptor}</Link>
+        <p className="mt-8 text-[12.5px] uppercase tracking-[0.14em] text-sol">Decision {a.id} · {new Date(a.ts).toUTCString().replace(/:\d\d GMT/, " UTC")}</p>
+        <h1 className="mt-2 font-display text-[34px] leading-tight sm:text-[40px]">{shortQ(a.question)}?</h1>
+        <p className="mt-4 text-[22px] font-medium text-paper">{a.word} · {a.side.toUpperCase()}{a.net != null ? <span className="text-[16px] font-normal text-mute"> · {pts(a.net)} net edge at the time</span> : null}</p>
+        <p className="mt-4 text-[14px] leading-relaxed text-mute">This is one of the desk&apos;s early decisions. Its full receipt was written before Miokuri kept every receipt past its latest 150, so only this summary is left here; its fingerprint is still on Solana. Every decision since then keeps its full, checkable receipt.</p>
+        <Link href="/#track-record" className="mt-6 inline-block rounded-xl border border-line px-4 py-2.5 text-[13.5px] text-paper hover:border-paper/60">See the whole record</Link>
+      </main>
+    );
+  }
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const origin = BRAND.site || (host ? `${host.startsWith("localhost") ? "http" : "https"}://${host}` : "");

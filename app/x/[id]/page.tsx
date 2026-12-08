@@ -41,7 +41,10 @@ export default async function CheckPage({ params }: Props) {
   const costUsd = k.avg != null ? Math.max(0, k.shares * (k.avg - k.mid)) : null;
   const shareOf = k.share ?? (k.avg != null && k.cost != null ? Math.max(0, k.cost) / k.avg : null);
   const spent = k.filledUsdc + k.feeUsdc;
-  const costLine = costUsd != null ? `${usd(costUsd)} of your ${usd(spent)}${shareOf != null ? ` (${(shareOf * 100).toFixed(1)}%)` : ""}` : "";
+  // The cheapest seller can sit below the crowd's middle price: then getting in costs nothing against it.
+  const below = k.cost != null && k.cost < 0;
+  const costLine = below ? `nothing: the cheapest seller is ${c1(-k.cost!)} under the crowd's price` : costUsd != null ? `${usd(costUsd)} of your ${usd(spent)}${shareOf != null ? ` (${(shareOf * 100).toFixed(1)}%)` : ""}` : "";
+  const breakEven = (p: number) => (p < 0.1 ? `${(p * 100).toFixed(1)}%` : `${Math.round(p * 100)}%`);
   const mirrorBuy = k.mirror?.receiptId && (k.mirror.outcome === "COPIED" || k.mirror.outcome === "PAPER");
   return (
     <main className="mx-auto max-w-[760px] px-5 pb-24 pt-10">
@@ -50,7 +53,7 @@ export default async function CheckPage({ params }: Props) {
       <h1 className="mt-2 font-display text-[30px] leading-tight sm:text-[36px]">{k.question.replace(/\?$/, "")}?</h1>
       <p className={`mt-4 text-[26px] font-medium ${w.good ? "text-go" : "text-paper"}`}>{w.seal ? `${BRAND.kanji} ` : ""}{w.word}<span className="text-[16px] font-normal text-mute"> · copying {S} with {usd(k.usdc)}</span></p>
       <p className="mt-1 text-[15px] text-mute">
-        {k.verdict === "low-cost" && <>Getting in costs {costLine} against the crowd&apos;s own price: fee and spread together, under the {Math.round(XRAY_MAX_SHARE * 100)}% line.</>}
+        {k.verdict === "low-cost" && (below ? <>Getting in costs {costLine}, so it&apos;s under the {Math.round(XRAY_MAX_SHARE * 100)}% line.</> : <>Getting in costs {costLine} against the crowd&apos;s own price: fee and spread together, under the {Math.round(XRAY_MAX_SHARE * 100)}% line.</>)}
         {k.verdict === "let-go" && <>Getting in costs {costLine} against the crowd&apos;s own price{k.cost != null && k.cost > XRAY_MAX_COST ? `, more than ${Math.round(XRAY_MAX_COST * 100)} points` : `, more than ${Math.round(XRAY_MAX_SHARE * 100)}% of the money`} before the trade even starts.</>}
         {k.verdict === "too-late" && <>You&apos;d pay {k.late != null ? c1(k.late) : ""} a share more than they did{k.late != null && k.theirPrice ? `, ${Math.round((k.late / k.theirPrice) * 100)}% more` : ""} ({Math.round(XRAY_LATE * 100)}¢ or {Math.round(XRAY_LATE_SHARE * 100)}% more is too late): their trade isn&apos;t the one you&apos;d get.</>}
         {k.verdict === "no-book" && <>Nobody is selling {S} on the order book right now.</>}
@@ -65,7 +68,7 @@ export default async function CheckPage({ params }: Props) {
           <li className="flex justify-between gap-4"><span className="font-sans text-mute">Market fee{k.feeRate > 0 ? ` (rate ${k.feeRate})` : ""}</span><span className="text-paper">{k.feeRate > 0 ? usd(k.feeUsdc) : "none listed"}</span></li>
           {costUsd != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">Cost, all in, against the crowd&apos;s price</span><span className="text-paper">{costLine}</span></li>}
           {k.theirPrice != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">What they paid · you&apos;d pay more by</span><span className="text-paper">{c1(k.theirPrice)} · {k.late != null ? c1(k.late) : "—"}</span></li>}
-          {k.avg != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">{S} must happen more often than</span><span className="text-paper">{Math.round(k.avg * 100)}% to break even</span></li>}
+          {k.avg != null && <li className="flex justify-between gap-4"><span className="font-sans text-mute">{S} must happen more often than</span><span className="text-paper">{breakEven(k.avg)} to break even</span></li>}
         </ul>
         {partial && <p className="mt-3 text-[12.5px] text-mute">Only {usd(k.filledUsdc)} of the {usd(k.usdc)} could be filled from the sellers on the book.</p>}
       </section>

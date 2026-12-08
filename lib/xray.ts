@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { feeConfig, splitFee } from "./fees";
 import { canonical } from "./receipt";
-import { hydrate, load } from "./store";
+import { findReceipt, hydrate, load } from "./store";
 import { redisFromEnv, type RedisClient } from "./stores/redis";
 import { source, sourceById, venue } from "./wiring";
 import { fillBook, judgeCopyNow, judgeLink, parsePolymarketLink, type CopyNowVerdict, type LinkVerdict } from "./xray-math";
@@ -38,7 +38,7 @@ export async function copyNow(id: string): Promise<CopyNow | null> {
   if (!/^r\d{1,7}-\d{1,9}$/.test(id)) return null;
   await hydrate();
   const d = load();
-  const r = d.receipts.find((x) => x.id === id);
+  const r = await findReceipt(id);
   const mk = r && d.markets.find((m) => m.pda === r.signal.marketPda);
   if (!r || !mk) return null;
   const kind = (r.outcome === "COPIED" || r.outcome === "PAPER") && !r.execution?.error ? "buy" : r.outcome === "NOT_COPIED" ? "no" : null;

@@ -106,6 +106,8 @@ const g = globalThis as unknown as {
   __lease?: Lease | null;
   /** Confirmed buys this instance has not yet seen land in the shared store. Re-applied to whatever it reads next as a writer. */
   __unsaved?: LedgerEntry[];
+  /** Full receipts that left the 150-receipt window and still have to be kept under their own key. */
+  __leaving?: Receipt[];
 };
 
 /** State saved before the ledger existed: every receipt that carries a buy transaction is a confirmed buy. */
@@ -205,7 +207,13 @@ export function save(): void {
   if (d.events.length > 200) d.events = d.events.slice(-200);
   if (d.signalsSeen.length > 1500) d.signalsSeen = d.signalsSeen.slice(-1500);
   // Receipts leaving the window are archived compactly first, so no practice record loses a trade.
-  if (d.receipts.length > 150) { archiveDropped(d, d.receipts.slice(0, d.receipts.length - 150)); d.receipts = d.receipts.slice(-150); }
+  if (d.receipts.length > 150) {
+    const dropped = d.receipts.slice(0, d.receipts.length - 150);
+    archiveDropped(d, dropped);
+    // The full receipt (body, hash, anchor) is kept under its own key, so a shared /r/<id> link keeps working.
+    if (remote()) (g.__leaving ??= []).push(...dropped);
+    d.receipts = d.receipts.slice(-150);
+  }
   if (d.ledger.length > LEDGER_MAX) {
     const cut = Date.now() - LEDGER_KEEP_MS;
     const recent = d.ledger.filter((e) => e.ts >= cut);
@@ -225,6 +233,7 @@ export async function flush(): Promise<void> {
   const lease = g.__lease;
   if (!lease) return;
   if (Date.now() > lease.until) { lease.failed = true; throw new Error("the writer lease ran out before the state was saved"); }
+  await keepLeaving();
   const body = JSON.stringify(load());
   g.__dirty = false;
   try { await stateStore().set(KEY, body); }
@@ -232,6 +241,29 @@ export async function flush(): Promise<void> {
   lease.failed = false;
   g.__hydratedAt = Date.now();
   g.__unsaved = [];
+}
+
+const receiptKey = (id: string) => `${KEY}:receipt:${id}`;
+
+/** Write the receipts that left the window under their own keys. A failure keeps them for the next save. */
+async function keepLeaving(): Promise<void> {
+  const leaving = g.__leaving ?? [];
+  if (!leaving.length) return;
+  const left: Receipt[] = [];
+  for (const r of leaving) {
+    try { await stateStore().set(receiptKey(r.id), JSON.stringify(r)); }
+    catch (e) { left.push(r); console.warn(`[store] could not keep receipt ${r.id}: ${(e as Error).message.slice(0, 80)}`); }
+  }
+  g.__leaving = left;
+}
+
+/** One full receipt: from the window, or from its own key once it has left the window. Null when it was never kept. */
+export async function findReceipt(id: string): Promise<Receipt | null> {
+  const d = load();
+  const r = d.receipts.find((x) => x.id === id);
+  if (r) return r;
+  if (!remote()) return null;
+  try { const raw = await stateStore().get(receiptKey(id)); return raw ? (JSON.parse(raw) as Receipt) : null; } catch { return null; }
 }
 
 /** False once this writer can no longer be sure its state reaches the store (failed save, or lease about to run out): stop spending. */

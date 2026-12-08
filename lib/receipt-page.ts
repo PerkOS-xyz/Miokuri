@@ -1,4 +1,4 @@
-import { hydrate, load } from "./store";
+import { findReceipt, hydrate, load } from "./store";
 import { anchor, venue } from "./wiring";
 
 /**
@@ -14,7 +14,7 @@ export async function receiptPage(id: string) {
   if (!/^r\d{1,7}-\d{1,9}$/.test(id)) return null;
   await hydrate();
   const d = load();
-  const r = d.receipts.find((x) => x.id === id);
+  const r = await findReceipt(id);
   if (!r) return null;
   const v = venue(), an = anchor();
   const market = d.markets.find((m) => m.pda === r.signal.marketPda);
@@ -55,6 +55,21 @@ export async function receiptPage(id: string) {
     usdc: ex && !ex.error && r.outcome === "COPIED" ? ex.amountInUsdc : null,
     root: r.root, anchorUrl: r.anchor?.tx ? an.url(r.anchor.tx) : null, txUrl: ex?.tx ? v.txUrl(ex.tx) : null,
   };
+}
+
+/**
+ * A decision from before full receipts were kept past the window: only the summary the desk archived for its records
+ * (no body, so the hash can't be recomputed here). Null when the id was never seen.
+ */
+export async function archivedPage(id: string) {
+  if (!/^r\d{1,7}-\d{1,9}$/.test(id)) return null;
+  await hydrate();
+  const d = load();
+  const a = d.archive?.find((x) => x.id === id);
+  if (!a) return null;
+  const market = d.markets.find((m) => m.pda === a.signal.marketPda);
+  const word = a.outcome === "COPIED" ? "Copied" : a.outcome === "PAPER" ? "Practice copy" : a.outcome === "NOT_COPIED" ? "Let go" : "Didn't go through";
+  return { id, ts: a.ts, word, side: a.signal.side, question: market?.name ?? "A market Miokuri watched", net: a.risk.costs?.edgeNet ?? null };
 }
 
 export type ReceiptPage = NonNullable<Awaited<ReturnType<typeof receiptPage>>>;
