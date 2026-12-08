@@ -43,6 +43,9 @@ test("a pasted market's verdict is about cost and lateness, never the outcome", 
   assert.ok(Math.abs(cheap.share - 0.005 / 0.088) < 1e-12);
   assert.equal(judgeLink({ mid: 0.5, avg: 0.54 }).verdict, "let-go");
   assert.equal(judgeLink({ mid: 0.5, avg: 0.51, theirPrice: 0.45 }).verdict, "too-late");
+  // 8.8¢ against their 7¢ is under 5¢ but 26% more a share: too late.
+  assert.equal(judgeLink({ mid: 0.087, avg: 0.088, theirPrice: 0.07 }).verdict, "too-late");
+  assert.equal(judgeLink({ mid: 0.5, avg: 0.505, theirPrice: 0.49 }).verdict, "low-cost");
   assert.equal(judgeLink({ mid: 0.5, avg: null }).verdict, "no-book");
 });
 

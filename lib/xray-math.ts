@@ -7,9 +7,11 @@
 /** When the cost of getting in, above the crowd's own price, is more than this, the check says "let go". */
 export const XRAY_MAX_COST = 0.03;
 /** …or when it is more than this share of the money put in (on cheap shares a few cents are a big slice). */
-export const XRAY_MAX_SHARE = 0.05;
-/** When the price is this much above what the trader you are copying paid, the check says "too late". */
+export const XRAY_MAX_SHARE = 0.03;
+/** When the price is this much above what the trader you are copying paid, the check says "too late"… */
 export const XRAY_LATE = 0.05;
+/** …or this much more per share in relative terms (on a 7¢ share, 2¢ more is 29% more). */
+export const XRAY_LATE_SHARE = 0.15;
 
 export type CopyNowVerdict = "worth" | "late" | "gap-gone" | "still-no" | "clears-now" | "closed";
 
@@ -63,7 +65,8 @@ export function judgeLink(a: { mid: number; avg: number | null; theirPrice?: num
   // The slice of every dollar that is gone on entry, if the crowd's price is fair: (all-in − crowd) / all-in.
   const share = Math.max(0, cost) / a.avg;
   const late = a.theirPrice != null ? a.avg - a.theirPrice : null;
-  const verdict: LinkVerdict = late != null && late >= XRAY_LATE ? "too-late" : cost > XRAY_MAX_COST || share > XRAY_MAX_SHARE ? "let-go" : "low-cost";
+  const tooLate = late != null && a.theirPrice != null && (late >= XRAY_LATE || late / a.theirPrice >= XRAY_LATE_SHARE);
+  const verdict: LinkVerdict = tooLate ? "too-late" : cost > XRAY_MAX_COST || share > XRAY_MAX_SHARE ? "let-go" : "low-cost";
   return { verdict, cost, share, late };
 }
 

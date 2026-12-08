@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
 import { getCheck } from "@/lib/xray";
-import { LINK_WORDS, XRAY_LATE, XRAY_MAX_COST, XRAY_MAX_SHARE } from "@/lib/xray-math";
+import { LINK_WORDS, XRAY_LATE, XRAY_LATE_SHARE, XRAY_MAX_COST, XRAY_MAX_SHARE } from "@/lib/xray-math";
 
 export const instant = false;
 
@@ -52,7 +52,7 @@ export default async function CheckPage({ params }: Props) {
       <p className="mt-1 text-[15px] text-mute">
         {k.verdict === "low-cost" && <>Getting in costs {costLine} against the crowd&apos;s own price: fee and spread together, under the {Math.round(XRAY_MAX_SHARE * 100)}% line.</>}
         {k.verdict === "let-go" && <>Getting in costs {costLine} against the crowd&apos;s own price{k.cost != null && k.cost > XRAY_MAX_COST ? `, more than ${Math.round(XRAY_MAX_COST * 100)} points` : `, more than ${Math.round(XRAY_MAX_SHARE * 100)}% of the money`} before the trade even starts.</>}
-        {k.verdict === "too-late" && <>You&apos;d pay {k.late != null ? c1(k.late) : ""} a share more than they did ({Math.round(XRAY_LATE * 100)}¢ or more is too late): their trade isn&apos;t the one you&apos;d get.</>}
+        {k.verdict === "too-late" && <>You&apos;d pay {k.late != null ? c1(k.late) : ""} a share more than they did{k.late != null && k.theirPrice ? `, ${Math.round((k.late / k.theirPrice) * 100)}% more` : ""} ({Math.round(XRAY_LATE * 100)}¢ or {Math.round(XRAY_LATE_SHARE * 100)}% more is too late): their trade isn&apos;t the one you&apos;d get.</>}
         {k.verdict === "no-book" && <>Nobody is selling {S} on the order book right now.</>}
       </p>
 
