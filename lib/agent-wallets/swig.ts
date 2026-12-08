@@ -1,7 +1,7 @@
+import { keyFile } from "../keys";
 import { NET } from "../network";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import path from "node:path";
 import { ComputeBudgetProgram, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync, unpackAccount } from "@solana/spl-token";
 import {
@@ -37,9 +37,9 @@ const g = globalThis as unknown as { __autopilotKey?: Keypair | null };
 function agentKey(): Keypair | null {
   if (g.__autopilotKey !== undefined) return g.__autopilotKey;
   const env = process.env.AUTOPILOT_SECRET_KEY;
-  const file = path.join(process.cwd(), ".keys", NET.isMainnet ? "autopilot-mainnet.json" : "autopilot-devnet.json");
+  const file = keyFile(NET.isMainnet ? "autopilot-mainnet.json" : "autopilot-devnet.json");
   try {
-    g.__autopilotKey = env ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(env))) : fs.existsSync(file) ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(file, "utf8")))) : null;
+    g.__autopilotKey = env ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(env))) : file ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(file, "utf8")))) : null;
   } catch { g.__autopilotKey = null; }
   return g.__autopilotKey;
 }

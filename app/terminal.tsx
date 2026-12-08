@@ -119,7 +119,8 @@ export default function Terminal(p: Props) {
               : tab === "positions" ? <Positions me={me} />
               : tab === "ready" ? <ReadyTable me={me} t={t} markets={markets} sources={s.sources} />
               : tab === "copies" ? <Copies me={me} />
-              : <Rules wallet={wallet} me={me} reloadMe={p.reloadMe} sources={s.sources} />}
+              : me?.session ? <Rules wallet={wallet} me={me} reloadMe={p.reloadMe} sources={s.sources} />
+              : <p className="p-4 text-[12.5px] text-mute">Sign in with your wallet to see and change your rules: one signature, it can&apos;t move funds.</p>}
           </div>
         </Panel>
 

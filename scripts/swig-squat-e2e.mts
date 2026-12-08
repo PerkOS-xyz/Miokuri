@@ -13,11 +13,11 @@ import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction,
 import { Actions, createEd25519AuthorityInfo, fetchSwig, getAddAuthorityInstructions, getCreateSwigInstruction } from "@swig-wallet/classic";
 import { swigAddresses, swigAgentWallets as ag } from "../lib/agent-wallets/swig.ts";
 import { pmAmmVenue as v } from "../lib/venues/pmamm.ts";
-import { solWallet, assertNetwork } from "../lib/solana/wallet.ts";
+import { solWallet, assertDevnetOnly } from "../lib/solana/wallet.ts";
 import type { PlainIx } from "../lib/ports.ts";
 
 const link = (s: string) => `https://solscan.io/tx/${s}?cluster=devnet`;
-await assertNetwork();
+await assertDevnetOnly();
 const { conn, kp: desk } = solWallet();
 const victim = Keypair.generate(), attacker = Keypair.generate();
 const agentPk = new PublicKey(ag.agentAddress!()!);

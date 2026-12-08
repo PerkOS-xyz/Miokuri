@@ -123,7 +123,7 @@ export default function SimpleDesk(p: Props) {
       <StartHere s={s} me={me} conn={conn} usdc={conn ? wallet.balances?.usdc ?? 0 : 0} t={t} connect={() => p.connect("stay")}
         open={(i, sd, a) => { setMarketIdx(i); setSide(sd); setAmt(a); setAsk(null); document.getElementById("your-move")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
 
-      {conn && me && <DeskToday wallet={wallet} me={me} desk={{ turn: s.turn, lastTs: s.receipts[0]?.ts ?? null }} onPractice={() => goTo("practice-card")} onAutopilot={() => goTo("autopilot-card")} />}
+      {conn && me?.session && <DeskToday wallet={wallet} me={me} desk={{ turn: s.turn, lastTs: s.receipts[0]?.ts ?? null }} onPractice={() => goTo("practice-card")} onAutopilot={() => goTo("autopilot-card")} />}
 
       {markets.length > 1 && (
         <nav className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1 text-[13px]" aria-label="Markets">
@@ -320,7 +320,7 @@ export default function SimpleDesk(p: Props) {
       </div>
 
       {/* Your side of the desk: what you hold, practice and costs on the left; the autopilot on the right; publishing below. */}
-      {conn && me && (
+      {conn && me?.session && (
         <>
           <div className="mt-10 grid items-start gap-5 lg:grid-cols-2">
             <div className="min-w-0 space-y-5">

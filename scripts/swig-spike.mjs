@@ -28,7 +28,7 @@ if ((await conn.getGenesisHash()) !== GENESIS_DEVNET) throw new Error("not devne
 const payer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(".keys/agent-devnet.json", "utf8"))));
 const owner = Keypair.generate();
 const agent = Keypair.generate();
-fs.writeFileSync(".keys/swig-spike.json", JSON.stringify({ owner: Array.from(owner.secretKey), agent: Array.from(agent.secretKey) }));
+fs.writeFileSync(".keys/swig-spike.json", JSON.stringify({ owner: Array.from(owner.secretKey), agent: Array.from(agent.secretKey) }), { mode: 0o600 });
 
 /** Sign with whichever of `keys` the transaction needs, send, confirm. */
 async function send(ixs, keys, label) {

@@ -40,10 +40,27 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# devnet agent keypair and local desk data (never commit)
+# devnet agent keypair and local desk data (never commit; mainnet keys live outside the repo, see lib/keys.ts)
 .keys/
 .data/
-!.env.example
+# only the root template, with empty values, may be committed
+!/.env.example
 
 # local tool settings
 /.claude/
+
+# common names for key files, exports and dumps: never commit, wherever they land
+**/.next/
+id.json
+wallet.json
+keypair.json
+*-keypair.json
+*keypair*.json
+mainnet*.json
+*.key
+.npmrc
+*.sql
+*.dump
+dump.rdb
+*.sqlite
+*.sqlite3

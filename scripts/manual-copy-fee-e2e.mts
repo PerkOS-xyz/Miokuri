@@ -12,10 +12,10 @@ import { fetchMarkets, minOutput, quoteSwap } from "../lib/solana/pm-amm-helpers
 import { copyWithFeeIxs } from "../lib/copy-fee.ts";
 import { feeConfig, splitFee } from "../lib/fees.ts";
 import { pmAmmVenue as v } from "../lib/venues/pmamm.ts";
-import { solWallet, assertNetwork } from "../lib/solana/wallet.ts";
+import { solWallet, assertDevnetOnly } from "../lib/solana/wallet.ts";
 
 const MARKET = new PublicKey(process.argv[2] || "9Qbwji8WhArVzw9cqTi42FunbxU8RSmux6sVonBgXbTn");
-await assertNetwork();
+await assertDevnetOnly();
 const { conn, kp: desk } = solWallet();
 const visitor = Keypair.generate();
 const fee = feeConfig();

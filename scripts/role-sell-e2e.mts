@@ -14,12 +14,12 @@ import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction,
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAccount, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { swigAgentWallets as ag } from "../lib/agent-wallets/swig.ts";
 import { pmAmmVenue as v, swapIxFor, toPlain } from "../lib/venues/pmamm.ts";
-import { solWallet, assertNetwork } from "../lib/solana/wallet.ts";
+import { solWallet, assertDevnetOnly } from "../lib/solana/wallet.ts";
 import type { PlainIx } from "../lib/ports.ts";
 
 const MARKET = process.argv[2] || "9Qbwji8WhArVzw9cqTi42FunbxU8RSmux6sVonBgXbTn";
 const link = (s: string) => `https://solscan.io/tx/${s}?cluster=devnet`;
-await assertNetwork();
+await assertDevnetOnly();
 const { conn, kp: desk } = solWallet();
 const owner = Keypair.generate(), attacker = Keypair.generate();
 const scope = v.agentScope!();

@@ -137,6 +137,38 @@ export default function Page() {
   }, [addr]);
   useEffect(() => { const first = setTimeout(reloadMe, 0); const t = setInterval(reloadMe, 20_000); return () => { clearTimeout(first); clearInterval(t); }; }, [reloadMe]);
 
+  // Sign in with the wallet: one signature (it can't move funds) so the desk shows this wallet's private data to this
+  // browser only. Asked once when a wallet connects; if declined, a small prompt stays until the visitor signs.
+  const [signing, setSigning] = useState(false);
+  const [signInMsg, setSignInMsg] = useState("");
+  const askedFor = useRef("");
+  const signIn = useCallback(async () => {
+    if (!wallet?.signMessage || !addr) return;
+    setSigning(true); setSignInMsg("");
+    try {
+      const g = await fetch(`/api/session?wallet=${addr}`, { cache: "no-store" }).then((r) => r.json());
+      if (!g.on) { setSignInMsg("Sign-in isn't available on this deployment."); return; }
+      const signature = await wallet.signMessage(g.message);
+      const r = await fetch("/api/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: addr, ts: g.ts, nonce: g.nonce, signature }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "sign-in failed");
+      await reloadMe();
+    } catch (e) {
+      setSignInMsg(/reject|declin|cancel/i.test((e as Error).message) ? "You declined the sign-in. Your desk stays hidden until you sign." : (e as Error).message.split("\n")[0].slice(0, 140));
+    } finally { setSigning(false); }
+  }, [wallet, addr, reloadMe]);
+  useEffect(() => {
+    if (!me || me.session !== false || !addr || askedFor.current === addr || !(wallet?.status === "ready")) return;
+    askedFor.current = addr;
+    const t = setTimeout(() => { void signIn(); }, 0);
+    return () => clearTimeout(t);
+  }, [me, addr, wallet?.status, signIn]);
+  // Disconnecting signs this browser out (only on a real disconnect, not while the wallet is still reconnecting).
+  const prevAddr = useRef("");
+  useEffect(() => {
+    if (prevAddr.current && !addr) void fetch("/api/session", { method: "DELETE" }).catch(() => undefined);
+    prevAddr.current = addr;
+  }, [addr]);
+
   /** "Copy this decision": open the visitor's wallet with this receipt's market, side and price limit ready to sign. */
   const copyDecision = useCallback((r: Any) => {
     setCopyReq({ receiptId: r.id, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate.maxAvgPrice, headline: r.headline });
@@ -256,6 +288,17 @@ export default function Page() {
   return (
     <>
       <WalletRoot onWallet={setWallet} />
+      {connected && me && me.session === false && (
+        <div className="fixed bottom-4 left-1/2 z-50 w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-src/40 bg-ink-2 px-4 py-3 shadow-[0_18px_40px_rgb(0_0_0/0.5)]" role="status">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-[13px] leading-snug text-mute">
+              <span className="text-paper">Sign in to open your desk.</span> One signature proves this wallet is yours; it can&apos;t move funds or change settings.
+              {signInMsg && <span className="mt-1 block text-[12px] text-wash">{signInMsg}</span>}
+            </p>
+            <button onClick={() => void signIn()} disabled={signing} className="shrink-0 rounded-xl bg-paper px-4 py-2 text-[13px] font-medium text-ink disabled:opacity-60">{signing ? "Check your wallet…" : "Sign in"}</button>
+          </div>
+        </div>
+      )}
       {view === "me" && hasMarkets && mode === "simple" ? (
         <SimpleDesk s={s} wallet={wallet} me={me} reloadMe={reloadMe} refresh={refresh} marketIdx={marketIdx} setMarketIdx={setMarketIdx}
           connect={connect} goDesk={() => setView("desk")} setMode={setMode} />

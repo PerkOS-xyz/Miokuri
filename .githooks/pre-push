@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stop a push if gitleaks finds anything that looks like a secret anywhere in the history being pushed.
+# Enable once per clone:  git config core.hooksPath .githooks
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-push: gitleaks is not installed (brew install gitleaks); the secret scan was skipped." >&2
+  exit 0
+fi
+if ! gitleaks git --config .gitleaks.toml --redact --no-banner --log-opts="--all" . >/dev/null 2>&1; then
+  echo "pre-push: gitleaks found a possible secret. Push stopped. Run: gitleaks git --config .gitleaks.toml --redact -v ." >&2
+  exit 1
+fi

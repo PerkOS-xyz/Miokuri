@@ -27,6 +27,8 @@ export type StrategyCard = ReturnType<typeof import("@/lib/social-view").strateg
 export interface Me {
   /** When the page last read these numbers (set by the page, not the server). */
   fetchedAt?: number;
+  /** True when this browser is signed in as this wallet: only then are the private fields (settings, autopilot log, practice, follows) filled in. */
+  session?: boolean;
   member: { favorites: string[]; strategy: MemberStrategy | null; autopilot?: AutopilotRules | null; practice?: { template: string; stakeUsdc: number; since: number } | null; updatedAt: number };
   autopilot?: AutopilotView;
   positions: { pda: string; name: string; yes: number; no: number; pAmm: number | null; pSource: number | null; spentHere: number; valueAtAmm: number | null; valueAtSource: number | null }[];

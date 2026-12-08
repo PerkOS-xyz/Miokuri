@@ -13,10 +13,12 @@ import { socialMessage } from "../lib/social.ts";
 import { memberMessage } from "../lib/member.ts";
 import { feeConfig } from "../lib/fees.ts";
 import { pmAmmVenue as v } from "../lib/venues/pmamm.ts";
-import { solWallet, assertNetwork } from "../lib/solana/wallet.ts";
+import { solWallet, assertDevnetOnly } from "../lib/solana/wallet.ts";
 
 const BASE = process.argv[2] || "http://localhost:3210", ID = process.argv[3] || "s1";
-await assertNetwork();
+// It pays a real (test-money) subscription: only against a local desk unless E2E_REMOTE=1 is set on purpose.
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE) && process.env.E2E_REMOTE !== "1") throw new Error("market-api-e2e runs against a local desk only (set E2E_REMOTE=1 to override)");
+await assertDevnetOnly();
 const { conn, kp: desk } = solWallet();
 const fan = Keypair.generate(), addr = fan.publicKey.toBase58();
 const sign = (m: string) => Buffer.from(nacl.sign.detached(new TextEncoder().encode(m), fan.secretKey)).toString("base64");

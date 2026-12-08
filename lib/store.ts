@@ -302,11 +302,18 @@ export async function withLock<T>(fn: () => Promise<T>, waitMs = 0): Promise<T> 
  * only on a developer's own machine. Anywhere deployed (a production build, or a serverless host) a missing
  * ADMIN_TOKEN closes them: nobody is the owner until one is configured.
  */
-export const adminOpen = (): boolean => !process.env.ADMIN_TOKEN && process.env.NODE_ENV !== "production" && !ephemeralHost();
+export const adminOpen = (): boolean => !process.env.ADMIN_TOKEN && process.env.NODE_ENV !== "production" && !ephemeralHost() && !NET.isMainnet;
+/** The request came to this machine's own address (a developer's browser), not through a public host name. */
+const localRequest = (req: Request): boolean => {
+  const host = (req.headers.get("host") ?? "").replace(/:\d+$/, "").toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
+};
 
 export function isAdmin(req: Request): boolean {
   const token = process.env.ADMIN_TOKEN || "";
-  if (!token) return adminOpen();
+  // Without a key, owner actions are open only on a developer's own machine, never with real money, and only to a
+  // browser on that machine: a dev server reachable from the network does not hand out the owner's powers.
+  if (!token) return adminOpen() && localRequest(req);
   const given = Buffer.from(req.headers.get("x-admin-token") ?? "");
   const want = Buffer.from(token);
   return given.length === want.length && timingSafeEqual(given, want);

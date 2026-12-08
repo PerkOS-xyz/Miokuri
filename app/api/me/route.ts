@@ -9,6 +9,7 @@ import { load, log, save } from "@/lib/store";
 import { agentWallets, venue } from "@/lib/wiring";
 import { spentBy } from "@/lib/autopilot";
 import { handle } from "@/lib/http";
+import { sessionWallet, sessionsOn } from "@/lib/session";
 import { MEMBER_LIMITS, cleanPayload, memberMessage, type MemberPayload } from "@/lib/member";
 
 export const maxDuration = 60;
@@ -16,15 +17,22 @@ export const maxDuration = 60;
 /**
  * "My desk" for one wallet: what it holds in each mirror (read on-chain), the trades it made here (verified when
  * they were recorded), its favorites and strategy, and the agent's recent decisions that fit that strategy.
- * Everything here is public chain data or public desk data; writing needs the wallet's signature.
+ *
+ * Two views. Anyone may read the PUBLIC one: on-chain positions, trades already recorded, the autopilot account and
+ * whether a role is granted (all on-chain anyway), the wallet's public profile and published strategies. The PRIVATE
+ * part (saved settings and limits, the autopilot's log, the practice, unpublished strategies, follows and the paid
+ * picks they unlock) is returned only to a browser signed in as this wallet (lib/session.ts). Writing still needs a
+ * fresh signature for each change.
  */
 export async function GET(req: Request) {
   const wallet = new URL(req.url).searchParams.get("wallet") ?? "";
-  return handle(async () => {
+  const res = await handle(async () => {
     const v = venue();
     const key = v.normalizeAddress(wallet);
     const d = load();
-    const member = d.members[key] ?? { favorites: [], strategy: null, updatedAt: 0 };
+    const signedIn = sessionWallet(req) === key;
+    const stored = d.members[key] ?? { favorites: [], strategy: null, updatedAt: 0 };
+    const member = signedIn ? stored : { favorites: [], strategy: null, autopilot: null, practice: null, updatedAt: 0 };
     const accts = await v.readMarkets(d.markets.map((m) => m.pda)).catch(() => d.markets.map(() => null));
     // The visitor owns two accounts here: their wallet, and the agent account the autopilot trades from.
     const ag = agentWallets();
@@ -75,13 +83,13 @@ export async function GET(req: Request) {
     const autopilot = {
       available: ag.live(), provider: ag.name, account: agent?.account ?? null, slot: agent?.slot ?? 0, taken: agent?.taken ?? 0, agentKey: ag.agentAddress?.() ?? null, exists: agent?.exists ?? false, granted: agent?.active ?? false,
       balance: agentBal?.quote ?? 0,
-      rules: member.autopilot ?? null, spent: { day: Number(spent.day.toFixed(2)), total: Number(spent.total.toFixed(2)) },
-      log: d.autopilotLog.filter((n) => n.wallet === key).slice(-12).reverse(),
+      rules: signedIn ? member.autopilot ?? null : null, spent: signedIn ? { day: Number(spent.day.toFixed(2)), total: Number(spent.total.toFixed(2)) } : { day: 0, total: 0 },
+      log: signedIn ? d.autopilotLog.filter((n) => n.wallet === key).slice(-12).reverse() : [],
     };
 
     const geo = geoOf(req.headers);
     // This wallet's practice, marked at the last source price the desk recorded for each market.
-    const pr = member.practice ? rulesFor(d, member.practice.template, key) : null;
+    const pr = signedIn && member.practice ? rulesFor(d, member.practice.template, key) : null;
     const marks = new Map(d.markets.flatMap((m) => { const p = lastSource(m.pda); return p == null ? [] : [[m.pda, p] as [string, number]]; }));
     const feeBps = feeConfig().bps;
     const practice = pr && member.practice ? { template: member.practice.template, name: pr.name, rule: pr.describe, since: member.practice.since, stakeUsdc: member.practice.stakeUsdc,
@@ -89,15 +97,19 @@ export async function GET(req: Request) {
     // The marketplace from this wallet's side: its profile, its strategies (published or not), and what it follows.
     const social = {
       profile: d.profiles[key] ?? null,
-      strategies: Object.values(d.strategies).filter((s) => s.owner === key).map((s) => strategyCard(d, s, { marks, feeBps, viewer: key })),
-      following: d.follows.filter((f) => f.follower === key).flatMap((f) => {
+      // Signed in: all of its own strategies, as their owner. Otherwise: only the published ones, as anyone sees them.
+      strategies: Object.values(d.strategies).filter((s) => s.owner === key && (signedIn || s.publishedAt)).map((s) => strategyCard(d, s, { marks, feeBps, viewer: signedIn ? key : undefined })),
+      following: !signedIn ? [] : d.follows.filter((f) => f.follower === key).flatMap((f) => {
         const s = d.strategies[f.strategyId];
         return s ? [{ ...strategyCard(d, s, { marks, feeBps, viewer: key }), paidUntil: f.paidUntil ?? null, active: activeFollow(f) }] : [];
       }),
     };
-    const pro = { usdPerMonth: PRO.usdPerMonth, joined: d.waitlist.some((w) => w.wallet === key), count: d.waitlist.length };
-    return { wallet: key, member, positions, copies, matches, autopilot, limits: MEMBER_LIMITS, geo, pro, practice, social };
+    const pro = { usdPerMonth: PRO.usdPerMonth, joined: signedIn && d.waitlist.some((w) => w.wallet === key), count: d.waitlist.length };
+    return { wallet: key, session: signedIn, member, positions, copies, matches, autopilot, limits: MEMBER_LIMITS, geo, pro, practice, social };
   });
+  // Per-wallet answers must never sit in a shared cache.
+  res.headers.set("cache-control", "private, no-store");
+  return res;
 }
 
 /** Save favorites and strategy. Only the wallet itself can: the body carries its signature over the exact payload. */
@@ -111,6 +123,8 @@ export async function POST(req: Request) {
     if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > MEMBER_LIMITS.maxAgeMs) throw new Error("that signature is too old: sign again");
     if (!b.payload || typeof b.signature !== "string") throw new Error("missing payload or signature");
     if (!v.verifySignedMessage(key, memberMessage(key, ts, b.payload), b.signature)) throw new Error("the signature does not match this wallet");
+    // A save replaces the stored settings: it must come from a page that loaded them, i.e. one signed in as this wallet.
+    if (sessionsOn() && sessionWallet(req) !== key) throw new Error("sign in with this wallet first, so your saved settings load before you change them");
     const d = load();
     const clean = cleanPayload(b.payload, new Set(d.sources.map((s) => s.id)));
     const prev = d.members[key];
