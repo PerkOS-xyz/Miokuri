@@ -164,7 +164,8 @@ export const pmAmmVenue: Venue = {
     await assertNetwork();
     const { conn, kp } = solWallet();
     const dest = new PublicKey(address);
-    if ((await conn.getBalance(dest)) >= 0.003 * LAMPORTS_PER_SOL) throw new Error("wallet already has fee money");
+    // A second guard under the route's budget: a wallet that can already pay its fees and the Autopilot setup gets nothing.
+    if ((await conn.getBalance(dest)) >= 0.02 * LAMPORTS_PER_SOL) throw new Error("wallet already has fee money");
     const ix = SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: dest, lamports: Math.round(amount * LAMPORTS_PER_SOL) });
     return sendAndConfirmTransaction(conn, new Transaction().add(ix), [kp], { commitment: "confirmed" });
   },
