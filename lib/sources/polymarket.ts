@@ -110,6 +110,24 @@ export const polymarketSource: MarketSource = {
     return [...by.values()].sort((a, b) => b.usdc - a.usdc)[0] ?? null;
   },
 
+  async fromLink({ event, market }) {
+    const rows: Raw[] = market
+      ? await get<Raw[]>(`${GAMMA}/markets?slug=${encodeURIComponent(market)}`)
+      : ((await get<Raw[]>(`${GAMMA}/events?slug=${encodeURIComponent(event ?? "")}`))[0]?.markets as Raw[] | undefined) ?? [];
+    return rows.filter((m) => yesIndex(m) >= 0 && list(m.clobTokenIds).length === 2 && m.closed !== true).map(toQuote);
+  },
+
+  async book(ref, side) {
+    const m = await get<Raw>(`${GAMMA}/markets/${ref.id}`);
+    const yes = yesIndex(m);
+    if (yes < 0) throw new Error("not a binary YES/NO market");
+    const token = list(m.clobTokenIds)[side === "yes" ? yes : 1 - yes];
+    const b = await get<{ asks?: { price: string; size: string }[] }>(`${CLOB}/book?token_id=${token}`);
+    const sch = m.feeSchedule as { rate?: number; exponent?: number } | undefined;
+    const fee = m.feesEnabled === true && sch && Number(sch.rate) > 0 ? { rate: Number(sch.rate), exponent: Number(sch.exponent ?? 1) || 1 } : null;
+    return { asks: (b.asks ?? []).map((l) => ({ price: Number(l.price), size: Number(l.size) })), fee };
+  },
+
   marketUrl: (m: SourceMarketRef) => (m.eventSlug ? `https://polymarket.com/event/${m.eventSlug}/${m.slug}` : `https://polymarket.com/market/${m.slug}`),
   walletUrl: (wallet) => `https://polymarket.com/profile/${wallet}`,
   tradeUrl: (tx) => `https://polygonscan.com/tx/${tx}`,

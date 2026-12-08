@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { StaticIntro } from "./ui/static-intro";
 import { DecisionGraph } from "./ui/decision-graph";
 import { NET } from "@/lib/network";
@@ -383,6 +384,7 @@ export default function Page() {
           <div>
             <p className="font-display text-[30px] leading-[1.22] sm:text-[42px]">It tells you when <em className="text-sol not-italic">not</em> to copy a signal, and proves it.</p>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-mute">{s.brand.tagline} Each one is hashed and written to Solana {NET.label}, so a no is as verifiable as a trade.</p>
+            <Link href="/x" className="mt-4 inline-block rounded-xl border border-line px-4 py-2.5 text-[13.5px] text-paper hover:border-paper/60">Copy X-ray: paste a trade you saw, see what copying it costs now →</Link>
           </div>
           <div className="lg:justify-self-end">
             <p className="font-display text-[22px] leading-none text-mute">

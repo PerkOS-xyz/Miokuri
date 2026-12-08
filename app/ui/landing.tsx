@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Faq } from "./faq";
 import { DecisionGraph } from "./decision-graph";
 import { NET } from "@/lib/network";
@@ -68,6 +69,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
             <button onClick={start} className="rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink hover:opacity-90">{NET.testMoney ? "Start with free test money" : "Connect your wallet"}</button>
             {NET.testMoney && onTest && <button onClick={onTry} className="text-[14px] text-mute hover:text-paper">or connect Phantom / Solflare</button>}
+            <Link href="/x" className="rounded-xl border border-line px-4 py-3 text-[14px] text-paper hover:border-paper/60">X-ray a trade you saw</Link>
             <button onClick={() => document.getElementById("track-record")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="text-[14px] text-mute hover:text-paper">See its record ↓</button>
             <button onClick={onWatch} className="text-[14px] text-mute hover:text-paper">Watch it work ↓</button>
           </div>

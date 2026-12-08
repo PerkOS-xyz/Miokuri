@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
 import { receiptPage, receiptSummary } from "@/lib/receipt-page";
 import { Verify } from "@/app/ui/extras";
+import { copyNow } from "@/lib/xray";
 
 /** Rendered per request with the desk's live data (what X fetches when the link is shared), so it may block. */
 export const instant = false;
@@ -46,7 +47,9 @@ export default async function DecisionPage({ params }: Props) {
   const share = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(`${origin}/r/${p.id}`)}&via=${BRAND.x}`;
   const tone = p.verdict === "Bought" ? "text-go" : p.verdict === "Said no" ? "text-paper" : p.verdict === "Practice" ? "text-hold" : "text-wash";
   const m = p.math;
-  const canCopy = (p.verdict === "Bought" || p.verdict === "Practice") && p.limit != null;
+  // Copy X-ray: the same trade, priced at this moment against the limit a copy must respect.
+  const xr = await copyNow(p.id).catch(() => null);
+  const canCopy = (p.verdict === "Bought" || p.verdict === "Practice") && p.limit != null && xr?.verdict === "worth";
   return (
     <main className="mx-auto max-w-[760px] px-5 pb-24 pt-10">
       <Link href="/" className="text-[13px] text-mute hover:text-paper">← {BRAND.name} · {BRAND.descriptor}</Link>
@@ -54,6 +57,8 @@ export default async function DecisionPage({ params }: Props) {
       <h1 className="mt-2 font-display text-[34px] leading-tight sm:text-[40px]">{shortQ(p.question)}?</h1>
       <p className={`mt-4 text-[22px] font-medium ${tone}`}>{p.verdict === "Said no" ? `${BRAND.kanji} ` : ""}{p.word}<span className="text-[16px] font-normal text-mute"> · {p.action}{p.usdc != null ? ` · $${p.usdc.toFixed(2)}${NET.isMainnet ? " USDC" : " of test money"}` : ""}</span></p>
       {p.why && <p className="mt-1 text-[15px] text-mute">Because {p.why}.</p>}
+
+      {xr && <CopyNowPanel id={p.id} x={xr} />}
 
       <section className="mt-8 rounded-2xl border border-line p-5">
         <p className="text-[12.5px] text-mute">The math</p>
@@ -86,12 +91,39 @@ export default async function DecisionPage({ params }: Props) {
       </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        {canCopy && <a href={`/?copy=${p.id}`} className="rounded-xl bg-go px-5 py-2.5 text-[14px] font-medium text-ink hover:opacity-90">Copy this trade</a>}
         <a href={share} target="_blank" rel="noreferrer" className={`rounded-xl px-5 py-2.5 text-[14px] font-medium ${canCopy ? "border border-line text-paper hover:border-paper/60" : "bg-paper text-ink hover:opacity-90"}`}>Share on X</a>
         <Link href="/#track-record" className="rounded-xl border border-line px-4 py-2.5 text-[13.5px] text-paper hover:border-paper/60">See the whole record</Link>
       </div>
-      {canCopy && <p className="mt-2 text-[12.5px] text-dim">Copying uses your own wallet and the same price limit Miokuri set ({cents(p.limit!)} a share). If the price has moved past it, nothing is bought.</p>}
+      <p className="mt-4 text-[13px] text-mute">Saw a trade somewhere else? <Link href="/x" className="link text-paper">X-ray any Polymarket link</Link> to see what copying it costs now.</p>
       <footer className="mt-12 border-t border-line pt-5 text-[12px] leading-relaxed text-dim">{NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} {BRAND.name} explains what it does; it doesn&apos;t give financial advice, and past decisions don&apos;t predict future ones.</footer>
     </main>
+  );
+}
+
+/** "Copy now?": the live answer. A green button only while the price is inside Miokuri's own limit; never a plain buy. */
+function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType<typeof copyNow>>> }) {
+  const S = x.side.toUpperCase();
+  const crowd = x.crowd != null ? ` The crowd gives it ${Math.round(x.crowd * 100)}%.` : "";
+  const box = x.verdict === "worth" ? "border-go/50 bg-go/5" : "border-line";
+  const head = { worth: "Still worth copying", late: `${BRAND.kanji} Too late to copy`, "still-no": `${BRAND.kanji} Still a no`, "clears-now": "The gap clears the bar now", closed: "This market has closed" }[x.verdict];
+  return (
+    <section className={`mt-6 rounded-2xl border p-5 ${box}`} aria-label="Copy now">
+      <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">Copy X-ray · right now</p>
+      <p className={`mt-1 text-[20px] font-medium ${x.verdict === "worth" ? "text-go" : "text-paper"}`}>{head}</p>
+      <p className="mt-2 text-[14px] leading-relaxed text-mute">
+        {x.verdict === "worth" && <>${x.stake} of {S} costs <b className="text-paper">{cents(x.allIn)} a share, all in</b>: the market price {cents(x.spot)} plus {pts(x.cost)} of costs (Miokuri&apos;s copy fee, the market&apos;s fee and the price moving as you buy). That is inside the {cents(x.limit!)} limit Miokuri set.{crowd}</>}
+        {x.verdict === "late" && <>{S} costs {cents(x.allIn)} a share all in now{x.limit != null ? `, past the ${cents(x.limit)} limit Miokuri set` : ""}. Copying now would pay more than the trade was worth to the desk, so there is no copy button.{crowd}</>}
+        {x.verdict === "still-no" && <>Today {S} would cost {cents(x.allIn)} a share all in{x.edge != null ? `, ${pts(x.edge)} against the crowd's chance` : ""}{x.bar != null ? `, under the ${pts(x.bar)} bar` : ""}. The costs still eat the gap.</>}
+        {x.verdict === "clears-now" && <>Today {S} would cost {cents(x.allIn)} a share all in, {x.edge != null ? pts(x.edge) : ""} under the crowd&apos;s chance, above the {x.bar != null ? pts(x.bar) : ""} bar. Miokuri re-checks on its next turn and only buys after its own checks.</>}
+        {x.verdict === "closed" && <>Nothing can be bought here any more.</>}
+      </p>
+      {x.verdict === "worth" && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <a href={`/?copy=${id}`} className="rounded-xl bg-go px-5 py-2.5 text-[14px] font-medium text-ink hover:opacity-90">Copy this trade · ${x.stake}{NET.isMainnet ? "" : " of test money"}</a>
+          <span className="text-[12px] text-dim">Your wallet signs. If the price passes {cents(x.limit!)} before you do, nothing is bought.</span>
+        </div>
+      )}
+      <p className="mt-3 text-[11.5px] text-dim">Priced {new Date(x.at).toUTCString().slice(17, 22)} UTC on the live market. Not financial advice.</p>
+    </section>
   );
 }

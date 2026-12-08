@@ -124,6 +124,11 @@ export interface MarketSource {
   walletTrades(wallet: string, ref: SourceMarketRef, limit: number): Promise<SourceTrade[]>;
   mostActiveBuyer(ref: SourceMarketRef, hours: number): Promise<{ wallet: string; name: string; usdc: number } | null>;
 
+  /** Copy X-ray: the binary markets a pasted link points to (an event can hold several). Optional. */
+  fromLink?(link: { event?: string; market?: string }): Promise<SourceQuote[]>;
+  /** Copy X-ray: the asks for one side and the taker fee schedule (null when the market charges none). Optional. */
+  book?(ref: SourceMarketRef, side: "yes" | "no"): Promise<{ asks: { price: number; size: number }[]; fee: { rate: number; exponent: number } | null }>;
+
   marketUrl(ref: SourceMarketRef): string;
   walletUrl(wallet: string): string;
   tradeUrl(tx: string): string;
