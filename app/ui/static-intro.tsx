@@ -1,4 +1,5 @@
 import { NET } from "@/lib/network";
+import { seatTitle } from "@/lib/crew";
 import { Faq } from "./faq";
 
 /**
@@ -7,11 +8,11 @@ import { Faq } from "./faq";
  * No hooks and no live numbers, so it renders on the server.
  */
 const SEATS: [string, string][] = [
-  ["Scout", "turns outside signals into structured ones: a Polymarket price, a tracked wallet's fills, a post from X"],
-  ["Strategist", "decides which sources to follow and how much edge to require"],
-  ["Risk", "five fixed gates, no model: fresh, worth it after costs, size, room left, allowed"],
-  ["Trader", "the only seat that can spend, and only inside the mandate Risk issued"],
-  ["Auditor", "writes a receipt for every decision and anchors its SHA-256 root on Solana"],
+  [seatTitle("scout"), "turns outside signals into structured ones: a Polymarket price, a tracked wallet's fills, a post from X"],
+  [seatTitle("strategist"), "decides which sources to follow and how much edge to require"],
+  [seatTitle("risk"), "five fixed gates, no model: fresh, worth it after costs, size, room left, allowed"],
+  [seatTitle("trader"), "the only seat that can spend, and only inside the mandate Risk issued"],
+  [seatTitle("auditor"), "writes a receipt for every decision and anchors its SHA-256 root on Solana"],
 ];
 
 export function StaticIntro({ err }: { err?: string }) {

@@ -1,0 +1,20 @@
+/**
+ * The crew's names (brand decision, 8 Dec 2026). Miokuri is the lead character and the product; each seat has a
+ * member of the shared PerkOS cast. Display only: code, receipts, IDs and contracts keep the seat key ("trader").
+ * Public and Pro write "Name · Seat"; Simple, for people new to trading, puts the seat first: "Seat (Name)".
+ */
+export type Seat = "scout" | "strategist" | "risk" | "trader" | "auditor";
+
+export const CREW: Record<Seat, { name: string; kanji: string; seat: string }> = {
+  scout: { name: "Hikari", kanji: "光", seat: "Scout" },
+  strategist: { name: "Kenji", kanji: "賢治", seat: "Strategist" },
+  // The stone komainu: never a person, never uses a model.
+  risk: { name: "Aun", kanji: "阿吽", seat: "Risk" },
+  trader: { name: "Rin", kanji: "凛", seat: "Trader" },
+  auditor: { name: "Tadashi", kanji: "正", seat: "Auditor" },
+};
+
+/** "Rin · Trader": the public site and Pro. */
+export const seatTitle = (s: Seat) => `${CREW[s].name} · ${CREW[s].seat}`;
+/** "Trader (Rin)": Simple mode, where the job matters more than the name. */
+export const seatPlain = (s: Seat) => `${CREW[s].seat} (${CREW[s].name})`;

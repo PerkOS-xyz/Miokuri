@@ -66,7 +66,7 @@ export function Pass({ fleet, receipt, live, working, seal, sources, onDone }: {
                 {active && <span className="pass-ping absolute inset-0 rounded-full border border-go" />}
                 <span className="absolute -bottom-1 -right-1 rounded-full border border-line bg-ink px-1 text-[9px] leading-[14px] text-mute">0{i + 1}</span>
               </span>
-              <span className={`mt-1.5 text-[11px] tracking-wide ${active ? "text-paper" : skip ? "text-dim line-through" : "text-mute"}`}>{st.title}</span>
+              <span className={`mt-1.5 text-center text-[11px] leading-tight tracking-wide ${active ? "text-paper" : skip ? "text-dim line-through" : "text-mute"}`}>{st.title.split(" · ")[0]}<span className="block text-[9.5px] text-dim">{st.title.split(" · ")[1]}</span></span>
             </div>
           );
         })}
@@ -155,7 +155,7 @@ export function Pass({ fleet, receipt, live, working, seal, sources, onDone }: {
           return (
             <div key={f.role} className={`flex items-center gap-3 px-3 py-2 transition-colors duration-500 ${active ? "bg-ink-3" : ""}`}>
               <span className={`num w-5 shrink-0 text-[10px] ${active ? "text-paper" : "text-dim"}`}>0{i + 1}</span>
-              <span className="w-[74px] shrink-0 font-display text-[14px]">{SEATS[i].title}</span>
+              <span className="w-[112px] shrink-0 font-display text-[14px]">{SEATS[i].title}</span>
               <span className="min-w-0 flex-1 truncate text-[11px] text-mute" title={f.lastAction}>{f.lastAction}</span>
               <span className="num hidden w-[96px] shrink-0 truncate text-right text-[10px] text-dim xl:block" title={f.model}>{f.live ? String(f.model).split("/").pop() : "rule-based"}</span>
               <span className={`w-[62px] shrink-0 whitespace-nowrap text-right text-[9px] uppercase tracking-[0.1em] ${f.spendsFunds ? "text-go" : "text-dim"}`}>{f.spendsFunds ? "spends" : "no wallet"}</span>

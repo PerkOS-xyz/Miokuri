@@ -1,5 +1,6 @@
 "use client";
 
+import { seatTitle } from "@/lib/crew";
 import Link from "next/link";
 import { StaticIntro } from "./ui/static-intro";
 import { DecisionGraph } from "./ui/decision-graph";
@@ -475,9 +476,9 @@ export default function Page() {
         {/* The crew: one face per seat, Miokuri in the middle */}
         <section className="panel mt-4 overflow-hidden"><div className="bg-[#3e0376]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/miokuri-crew-1200.webp" alt="The Miokuri crew: Scout with a spyglass, Strategist with a go board, Miokuri, Trader with the key card, Auditor with ledger and stamp, and Risk, a stone komainu at five gate posts" width={1200} height={800} loading="lazy" className="mx-auto block aspect-[3/2] max-h-[460px] w-full object-contain" /></div>
+          <img src="/brand/miokuri-crew-1200.webp" alt="The Miokuri crew: Hikari the Scout with a spyglass, Kenji the Strategist with a go board, Miokuri, Rin the Trader with the key card, Tadashi the Auditor with ledger and stamp, and Aun, the Risk seat, a stone komainu at five gate posts" width={1200} height={800} loading="lazy" className="mx-auto block aspect-[3/2] max-h-[460px] w-full object-contain" /></div>
           <div className="grid grid-cols-3 gap-x-4 gap-y-1.5 px-4 py-3 text-[11.5px] text-mute sm:grid-cols-6 sm:px-5">
-            {[["Scout", "reads the sources", "#03E1FF"], ["Strategist", "sets who to follow", "#9945FF"], [s.brand.name, "the desk itself", "#9945FF"], ["Trader", "only one who spends", "#14F195"], ["Auditor", "stamps every receipt", "#DC1FFF"], ["Risk", "five gates, no model", "#a8a29e"]].map(([n, j, c]) => (
+            {[[seatTitle("scout"), "reads the sources", "#03E1FF"], [seatTitle("strategist"), "sets who to follow", "#9945FF"], [s.brand.name, "the desk itself", "#9945FF"], [seatTitle("trader"), "only one who spends", "#14F195"], [seatTitle("auditor"), "stamps every receipt", "#DC1FFF"], [seatTitle("risk"), "five gates, no model", "#a8a29e"]].map(([n, j, c]) => (
               <div key={n}><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: c }} /><span className="text-paper">{n}</span> · {j}</div>
             ))}
           </div>

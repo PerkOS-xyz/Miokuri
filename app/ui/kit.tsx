@@ -1,5 +1,6 @@
 "use client";
 
+import { seatTitle } from "@/lib/crew";
 import { NET } from "@/lib/network";
 
 import { useEffect, useState } from "react";
@@ -29,12 +30,13 @@ export const kindOf = (t: string) => (t === "market_prob" ? "market price" : t =
 /** Each seat's colour, from the brand kit: used for its portrait ring and its lines in activity lists. */
 export const SEAT_COLOR: Record<string, string> = { scout: "#03E1FF", strategist: "#9945FF", risk: "#a8a29e", trader: "#14F195", auditor: "#DC1FFF" };
 
+/** Each seat with its crew member: `title` is "Name · Seat" (see lib/crew). */
 export const SEATS: { role: string; title: string; job: string }[] = [
-  { role: "scout", title: "Scout", job: "Turns outside sources into structured signals" },
-  { role: "strategist", title: "Strategist", job: "Decides what to follow and how hard" },
-  { role: "risk", title: "Risk", job: "Five fixed gates. No model, no discretion" },
-  { role: "trader", title: "Trader", job: "Executes the strategy inside the mandate" },
-  { role: "auditor", title: "Auditor", job: "Writes and anchors a receipt per decision" },
+  { role: "scout", title: seatTitle("scout"), job: "Turns outside sources into structured signals" },
+  { role: "strategist", title: seatTitle("strategist"), job: "Decides what to follow and how hard" },
+  { role: "risk", title: seatTitle("risk"), job: "Five fixed gates. No model, no discretion" },
+  { role: "trader", title: seatTitle("trader"), job: "Executes the strategy inside the mandate" },
+  { role: "auditor", title: seatTitle("auditor"), job: "Writes and anchors a receipt per decision" },
 ];
 
 /** A number that eases to its new value instead of jumping. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { seatTitle } from "@/lib/crew";
 import Link from "next/link";
 import { Faq } from "./faq";
 import { DecisionGraph } from "./decision-graph";
@@ -206,11 +207,11 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
         <div>
           <h2 className="font-display text-[28px]">Who does what</h2>
           <ol className="mt-6 space-y-5">
-            <Step n="Scout" title="Reads the crowd">The odds on Polymarket, the wallets that trade them, and calls posted on X.</Step>
-            <Step n="Strategist" title="Works out the gap">How far the price here is from the crowd&apos;s chance, and what copying would cost.</Step>
-            <Step n="Risk" title="Five checks, no AI">Fresh, worth it after costs, a sensible size, inside the limits, a trusted source. One no stops the trade.</Step>
-            <Step n="Trader" title="The only one who spends">Buys only after every check passes. For you, it only prepares the move: you sign it.</Step>
-            <Step n="Auditor" title="Writes the receipt">Hashes every decision and anchors it on Solana, including every no.</Step>
+            <Step n={seatTitle("scout")} title="Reads the crowd">The odds on Polymarket, the wallets that trade them, and calls posted on X.</Step>
+            <Step n={seatTitle("strategist")} title="Works out the gap">How far the price here is from the crowd&apos;s chance, and what copying would cost.</Step>
+            <Step n={seatTitle("risk")} title="Five checks, no AI">Fresh, worth it after costs, a sensible size, inside the limits, a trusted source. One no stops the trade.</Step>
+            <Step n={seatTitle("trader")} title="The only one who spends">Buys only after every check passes. For you, it only prepares the move: you sign it.</Step>
+            <Step n={seatTitle("auditor")} title="Writes the receipt">Hashes every decision and anchors it on Solana, including every no.</Step>
           </ol>
         </div>
       </section>

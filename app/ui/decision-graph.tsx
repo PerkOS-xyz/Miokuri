@@ -1,5 +1,6 @@
 "use client";
 
+import { CREW, seatTitle } from "@/lib/crew";
 import { NET } from "@/lib/network";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GATE_NAME, GATE_ORDER, columns, counts, type Column } from "@/lib/graph";
@@ -40,10 +41,10 @@ export function DecisionGraph({ s, compact = false }: { s: Any; compact?: boolea
   const selIdx = selected ? cols.indexOf(selected) : -1;
 
   const rows: Row[] = detail
-    ? [{ key: "scout", label: "Scout" }, { key: "strategist", label: "Strategist" },
-      ...(["freshness", "edge", "sizing", "exposure", "mandate"] as const).map((g, i) => ({ key: g, label: i === 0 ? "Risk" : "", sub: GATE_NAME[g] })),
-      { key: "trader", label: "Trader" }, { key: "auditor", label: "Auditor" }]
-    : [{ key: "scout", label: "Scout" }, { key: "strategist", label: "Strategist" }, { key: "risk", label: "Risk", sub: "5 gates" }, { key: "trader", label: "Trader" }, { key: "auditor", label: "Auditor", sub: "receipt" }];
+    ? [{ key: "scout", label: CREW.scout.name, sub: "Scout" }, { key: "strategist", label: CREW.strategist.name, sub: "Strategist" },
+      ...(["freshness", "edge", "sizing", "exposure", "mandate"] as const).map((g, i) => ({ key: g, label: i === 0 ? seatTitle("risk") : "", sub: GATE_NAME[g] })),
+      { key: "trader", label: CREW.trader.name, sub: "Trader" }, { key: "auditor", label: CREW.auditor.name, sub: "Auditor" }]
+    : [{ key: "scout", label: CREW.scout.name, sub: "Scout" }, { key: "strategist", label: CREW.strategist.name, sub: "Strategist" }, { key: "risk", label: CREW.risk.name, sub: "Risk · 5 gates" }, { key: "trader", label: CREW.trader.name, sub: "Trader" }, { key: "auditor", label: CREW.auditor.name, sub: "Auditor · receipt" }];
   const ROW_H = detail ? 26 : 40;
   const H = TOP * 2 + ROW_H * (rows.length - 1);
   const COL_W = Math.max(MIN_COL, Math.min(MAX_COL, boxW ? (boxW - LEFT_PAD - RIGHT_PAD) / Math.max(cols.length, 1) : 18));
@@ -241,11 +242,11 @@ const traderText = (c: Column) => ({
 function PhonePath({ c }: { c: Column }) {
   const stop = c.gates.find((g) => g.primary);
   const steps: [string, string, string][] = [
-    ["Scout", `Read a ${kindOf(c.sourceType)} signal.`, "text-src"],
-    ["Strategist", "Applied the current strategy.", "text-accent"],
-    ["Risk", c.riskGo ? "All 5 gates passed." : `Stopped at "${GATE_NAME[stop?.id ?? "edge"]}".`, c.riskGo ? "text-go" : "text-wash"],
-    ["Trader", traderText(c), c.trader === "bought" ? "text-go" : "text-dim"],
-    ["Auditor", c.anchored ? "Wrote the receipt and put its fingerprint on Solana." : "Wrote the receipt.", "text-paper"],
+    [seatTitle("scout"), `Read a ${kindOf(c.sourceType)} signal.`, "text-src"],
+    [seatTitle("strategist"), "Applied the current strategy.", "text-accent"],
+    [seatTitle("risk"), c.riskGo ? "All 5 gates passed." : `Stopped at "${GATE_NAME[stop?.id ?? "edge"]}".`, c.riskGo ? "text-go" : "text-wash"],
+    [seatTitle("trader"), traderText(c), c.trader === "bought" ? "text-go" : "text-dim"],
+    [seatTitle("auditor"), c.anchored ? "Wrote the receipt and put its fingerprint on Solana." : "Wrote the receipt.", "text-paper"],
   ];
   return (
     <ol className="mt-1 space-y-2 border-l border-line pl-3 text-[13px]">
@@ -276,7 +277,7 @@ function ReceiptCard({ c, market, idx, total, move }: { c: Column; market: strin
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[12.5px] text-mute"><span className="text-paper/90">Trader</span> · {traderText(c)}{c.txUrl && <> <a className="link" href={c.txUrl} target="_blank" rel="noreferrer">trade ↗</a></>}</p>
+      <p className="mt-3 text-[12.5px] text-mute"><span className="text-paper/90">{seatTitle("trader")}</span> · {traderText(c)}{c.txUrl && <> <a className="link" href={c.txUrl} target="_blank" rel="noreferrer">trade ↗</a></>}</p>
       <div className="mt-3 border-t border-line pt-3 text-[12px]">
         <p className="text-mute">Receipt <span className="num text-paper/90">{c.id}</span> · fingerprint <span className="num">{c.root.slice(0, 8)}…{c.root.slice(-6)}</span></p>
         <div className="mt-2 flex flex-wrap items-center gap-2">

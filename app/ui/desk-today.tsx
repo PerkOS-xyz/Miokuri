@@ -1,5 +1,6 @@
 "use client";
 
+import { seatTitle, type Seat } from "@/lib/crew";
 import { NET } from "@/lib/network";
 import { useEffect, useState } from "react";
 import type { Me } from "../visitor";
@@ -87,7 +88,7 @@ export function DeskToday({ wallet, me, desk, onPractice, onAutopilot }: { walle
         <div className="flex items-center gap-2 border-t border-line px-5 py-3 lg:hidden" aria-label="The crew">
           {SEATS.map((r) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={r} src={`/brand/seats/${r}.webp`} alt={r} width={36} height={36} className="h-9 w-9 rounded-full object-cover" style={{ boxShadow: `0 0 0 2px ${SEAT_COLOR[r]}66` }} />
+            <img key={r} src={`/brand/seats/${r}.webp`} alt={seatTitle(r as Seat)} width={36} height={36} className="h-9 w-9 rounded-full object-cover" style={{ boxShadow: `0 0 0 2px ${SEAT_COLOR[r]}66` }} />
           ))}
           <span className="ml-1 text-[12px] leading-snug text-dim">Your crew · a receipt for every decision</span>
         </div>

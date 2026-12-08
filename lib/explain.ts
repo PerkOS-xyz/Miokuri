@@ -1,3 +1,4 @@
+import { seatPlain } from "./crew";
 import { NET } from "./network";
 /**
  * Plain-English explanations for people who have never traded. Deterministic templates over the receipt's own
@@ -85,27 +86,27 @@ export function crewForReceipt(
   // Risk stops at the first no: count only the checks it passed on the way there.
   const passed = failed ? gates.indexOf(failed) : gates.length;
   const scout: CrewLine = {
-    role: "scout", name: "Scout", state: "info",
+    role: "scout", name: seatPlain("scout"), state: "info",
     text: r.signal.sourceType === "market_prob" ? `${who} gives ${side} a ${pc(chance)} chance. Here ${side} costs ${cents(price)}.` : `${who} pointed to ${side}. Here it costs ${cents(price)}.`,
   };
   const strategist: CrewLine = {
-    role: "strategist", name: "Strategist", state: "info",
+    role: "strategist", name: seatPlain("strategist"), state: "info",
     text: c.gapGross > 0 ? `The gap is ${pts(c.gapGross)}. Copying costs ${pts(c.totalCost)} in fees and price impact.` : `${side} already costs more than its chance. No gap to take.`,
   };
   const risk: CrewLine = failed
-    ? { role: "risk", name: "Risk", state: "fail", text: `${passed} of ${gates.length} checks passed. Stopped at "${GATE_WORDS[failed.id]?.name ?? failed.id}": ${(GATE_WORDS[failed.id]?.fail ?? "a safety check said no").toLowerCase()}.` }
+    ? { role: "risk", name: seatPlain("risk"), state: "fail", text: `${passed} of ${gates.length} checks passed. Stopped at "${GATE_WORDS[failed.id]?.name ?? failed.id}": ${(GATE_WORDS[failed.id]?.fail ?? "a safety check said no").toLowerCase()}.` }
     : r.signal.promo
-      ? { role: "risk", name: "Risk", state: "fail", text: "The source looked like an advert. Never copied." }
-      : { role: "risk", name: "Risk", state: "pass", text: `All ${gates.length} checks passed, ${pts(c.edgeNet)} left after costs.` };
+      ? { role: "risk", name: seatPlain("risk"), state: "fail", text: "The source looked like an advert. Never copied." }
+      : { role: "risk", name: seatPlain("risk"), state: "pass", text: `All ${gates.length} checks passed, ${pts(c.edgeNet)} left after costs.` };
   const ex = r.execution;
   const trader: CrewLine = risk.state === "fail"
-    ? { role: "trader", name: "Trader", state: "skip", text: "Not reached: Risk said no, so no money moved." }
+    ? { role: "trader", name: seatPlain("trader"), state: "skip", text: "Not reached: Risk said no, so no money moved." }
     : r.outcome === "COPIED"
-      ? { role: "trader", name: "Trader", state: "pass", text: `Bought ${side}${ex ? ` with $${ex.amountInUsdc.toFixed(2)} ${NET.isMainnet ? "USDC" : "test USDC"}` : ""} on Solana ${NET.label}.` }
+      ? { role: "trader", name: seatPlain("trader"), state: "pass", text: `Bought ${side}${ex ? ` with $${ex.amountInUsdc.toFixed(2)} ${NET.isMainnet ? "USDC" : "test USDC"}` : ""} on Solana ${NET.label}.` }
       : r.outcome === "PAPER"
-        ? { role: "trader", name: "Trader", state: "info", text: "Practice copy only: this source hasn't earned real money yet." }
-        : { role: "trader", name: "Trader", state: "fail", text: "The buy didn't go through. Nothing was spent." };
-  const auditor: CrewLine = { role: "auditor", name: "Auditor", state: "pass", text: `Wrote receipt ${r.id}, hashed it and anchored it on Solana. Anyone can check it.` };
+        ? { role: "trader", name: seatPlain("trader"), state: "info", text: "Practice copy only: this source hasn't earned real money yet." }
+        : { role: "trader", name: seatPlain("trader"), state: "fail", text: "The buy didn't go through. Nothing was spent." };
+  const auditor: CrewLine = { role: "auditor", name: seatPlain("auditor"), state: "pass", text: `Wrote receipt ${r.id}, hashed it and anchored it on Solana. Anyone can check it.` };
   return [scout, strategist, risk, trader, auditor];
 }
 
@@ -122,9 +123,9 @@ export function crewForMove(m: {
   const gap = chance - m.avgPrice;
   const need = m.minEdgeBps / 10000;
   const who = m.sourceName ?? "Polymarket";
-  const scout: CrewLine = { role: "scout", name: "Scout", state: "info", text: `${who} gives ${S} a ${pc(chance)} chance.` };
+  const scout: CrewLine = { role: "scout", name: seatPlain("scout"), state: "info", text: `${who} gives ${S} a ${pc(chance)} chance.` };
   const strategist: CrewLine = {
-    role: "strategist", name: "Strategist", state: "info",
+    role: "strategist", name: seatPlain("strategist"), state: "info",
     text: m.amount > 0 ? `$${m.amount.toFixed(2)} buys ${S} at about ${cents(m.avgPrice)} a share, fees included.` : "Pick an amount to see the price you'd pay.",
   };
   let why = "";
@@ -136,13 +137,13 @@ export function crewForMove(m: {
     ? `You'd pay ${cents(m.avgPrice)} for a ${pc(chance)} chance: no edge. Miokuri would let this go.`
     : `Only ${pts(gap)} of edge; Miokuri wants at least ${pts(need)} before it copies.`;
   const risk: CrewLine = why
-    ? { role: "risk", name: "Risk", state: "fail", text: why }
-    : { role: "risk", name: "Risk", state: "pass", text: `${pts(gap)} of edge, inside your limits. Miokuri would take this too.` };
+    ? { role: "risk", name: seatPlain("risk"), state: "fail", text: why }
+    : { role: "risk", name: seatPlain("risk"), state: "pass", text: `${pts(gap)} of edge, inside your limits. Miokuri would take this too.` };
   const blocked = !m.open || m.amount <= 0 || m.amount > m.balance + 1e-9;
   const trader: CrewLine = blocked
-    ? { role: "trader", name: "Trader", state: "skip", text: "Waiting: nothing to send yet." }
-    : { role: "trader", name: "Trader", state: risk.state === "pass" ? "pass" : "info", text: risk.state === "pass" ? "Ready. Nothing moves until you sign in your wallet." : "You can still buy, it's your call. Nothing moves until you sign." };
-  const auditor: CrewLine = { role: "auditor", name: "Auditor", state: "info", text: `Your buy lands on Solana ${NET.label} with its own transaction you can open.` };
+    ? { role: "trader", name: seatPlain("trader"), state: "skip", text: "Waiting: nothing to send yet." }
+    : { role: "trader", name: seatPlain("trader"), state: risk.state === "pass" ? "pass" : "info", text: risk.state === "pass" ? "Ready. Nothing moves until you sign in your wallet." : "You can still buy, it's your call. Nothing moves until you sign." };
+  const auditor: CrewLine = { role: "auditor", name: seatPlain("auditor"), state: "info", text: `Your buy lands on Solana ${NET.label} with its own transaction you can open.` };
   return [scout, strategist, risk, trader, auditor];
 }
 
