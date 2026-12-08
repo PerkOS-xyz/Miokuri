@@ -695,7 +695,7 @@ export default function Page() {
 
         <footer className="mt-14 border-t border-line pt-5 text-[11.5px] leading-relaxed text-dim">
           {NET.fine} {s.brand.name} · {s.brand.descriptor}. {s.brand.builtBy}.{" "}
-          <a className="link" href={`https://x.com/${s.brand.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">Follow @{s.brand.x ?? "MiokuriMarket"} on X ↗</a>
+          <a className="link" href={`https://x.com/${s.brand.x ?? "PerkOS_Miokuri"}`} target="_blank" rel="noreferrer">Follow @{s.brand.x ?? "PerkOS_Miokuri"} on X ↗</a>
           {!s.adminOpen && !owner && (
             <span className="ml-2">
               {ownerBox ? (

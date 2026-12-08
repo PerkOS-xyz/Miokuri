@@ -245,7 +245,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
       <div className="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line px-6 py-5">
         <div>
           <p className="text-[15px] text-paper">{NET.testMoney ? "Ready to try? No wallet needed: a test wallet in this browser, funded in seconds." : "Ready to try? It takes a wallet and about a minute."}</p>
-          <a className="link mt-1 inline-block text-[12.5px] text-mute" href={`https://x.com/${s.brand?.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">Follow @{s.brand?.x ?? "MiokuriMarket"} on X for every decision ↗</a>
+          <a className="link mt-1 inline-block text-[12.5px] text-mute" href={`https://x.com/${s.brand?.x ?? "PerkOS_Miokuri"}`} target="_blank" rel="noreferrer">Follow @{s.brand?.x ?? "PerkOS_Miokuri"} on X for every decision ↗</a>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {NET.testMoney && onTest && <button onClick={onTry} className="text-[13px] text-mute hover:text-paper">Connect Phantom / Solflare</button>}

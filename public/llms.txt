@@ -2,7 +2,7 @@
 
 > An AI copy-trading desk for prediction markets and perps on Solana. It buys on prediction markets only when what's left after fees and price impact clears its bar (perps are checked on paper only), and writes a receipt for every yes and every no, anchored on Solana. Built by PerkOS.
 
-Site: https://www.miokuri.xyz · X: https://x.com/MiokuriMarket
+Site: https://www.miokuri.xyz · X: https://x.com/PerkOS_Miokuri
 
 ## What it does
 - Prediction markets (live): Polymarket questions mirrored on pm-AMM on Solana. Five seats check each signal's price gap against fees, price impact, slippage and delay. Two are AI models (Strategist, Auditor); the Scout reads prices with plain code; Risk is five fixed gates and the Trader, the only seat that spends, runs on a fixed rule. Neither uses a model. Many signals are let go, and every no is recorded; the ones that clear the bar are bought.

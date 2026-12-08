@@ -5,7 +5,7 @@ or get the desk to sign something it shouldn't, please tell us privately first.
 
 ## Reporting
 
-- Send a direct message to [@MiokuriMarket](https://x.com/MiokuriMarket) on X asking for a private channel, or open a
+- Send a direct message to [@PerkOS_Miokuri](https://x.com/PerkOS_Miokuri) on X asking for a private channel, or open a
   [private security advisory](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)
   on this repository.
 - Include what you did, what happened, and on which network (devnet or mainnet). Never test with other people's

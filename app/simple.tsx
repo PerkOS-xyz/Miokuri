@@ -375,7 +375,7 @@ export default function SimpleDesk(p: Props) {
         </>
       )}
 
-      <footer className="mt-auto pt-10 text-[12px] text-dim">{NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number. <a className="link" href={`https://x.com/${s.brand?.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">@{s.brand?.x ?? "MiokuriMarket"} on X ↗</a></footer>
+      <footer className="mt-auto pt-10 text-[12px] text-dim">{NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number. <a className="link" href={`https://x.com/${s.brand?.x ?? "PerkOS_Miokuri"}`} target="_blank" rel="noreferrer">@{s.brand?.x ?? "PerkOS_Miokuri"} on X ↗</a></footer>
     </div>
   );
 }

@@ -9,7 +9,7 @@ export const BRAND = {
   builtBy: "Built by PerkOS",
   tagline: "Copy trading for prediction markets on Solana that tells you what copying costs right now, buys only when what's left after costs clears its bar, and writes a receipt for every yes and every no.",
   /** The official X account. */
-  x: process.env.NEXT_PUBLIC_AGENT_X || "MiokuriMarket",
+  x: process.env.NEXT_PUBLIC_AGENT_X || "PerkOS_Miokuri",
   /**
    * The canonical site, for link previews. Set NEXT_PUBLIC_SITE_URL=https://miokuri.xyz once that domain serves this
    * app (until then previews keep using the deployment's own URL).

@@ -1,6 +1,6 @@
 # Miokuri — copy trading for Solana prediction markets & perps
 
-Built by PerkOS · [www.miokuri.xyz](https://www.miokuri.xyz) · [@MiokuriMarket](https://x.com/MiokuriMarket)
+Built by PerkOS · [www.miokuri.xyz](https://www.miokuri.xyz) · [@PerkOS_Miokuri](https://x.com/PerkOS_Miokuri)
 
 **An AI desk that buys prediction-market trades on Solana only when what's left after fees and price impact clears its bar (perps on paper only),
 and writes a receipt for every yes and every no.**
