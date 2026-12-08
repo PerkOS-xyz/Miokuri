@@ -64,6 +64,15 @@ export function Practice({ s, me, wallet, reloadMe }: { s: Any; me: Me; wallet: 
               ? "Nothing yet: it only counts decisions Miokuri makes after you started, once they are 10 minutes old."
               : rank >= 0 ? `You're #${rank + 1} in the practice ranking.` : `It enters the ranking at ${p.minTrades} trades with a price.`}
           </p>
+          {rank < 0 && mine.result.trades > 0 && (
+            // How close it is to being ranked: priced trades out of the minimum.
+            <div className="mt-2" role="meter" aria-valuemin={0} aria-valuemax={p.minTrades} aria-valuenow={Math.min(mine.result.priced, p.minTrades)} aria-label="Priced trades towards the ranking">
+              <div className="flex gap-1">
+                {Array.from({ length: p.minTrades }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < mine.result.priced ? "bg-hold" : "bg-ink-3"}`} />)}
+              </div>
+              <p className="num mt-1 text-[11.5px] text-dim">{Math.min(mine.result.priced, p.minTrades)} / {p.minTrades} priced trades</p>
+            </div>
+          )}
           {mine.result.recent.length > 0 && (
             <ul className="mt-3 space-y-1 border-t border-line pt-3 text-[12px] text-mute">
               {mine.result.recent.map((t: Any) => (

@@ -1,5 +1,6 @@
 "use client";
 
+import { CrewActivity } from "./ui/crew-activity";
 import { DeskToday } from "./ui/desk-today";
 import { NET } from "@/lib/network";
 
@@ -122,7 +123,7 @@ export default function SimpleDesk(p: Props) {
       <StartHere s={s} me={me} conn={conn} usdc={conn ? wallet.balances?.usdc ?? 0 : 0} t={t} connect={() => p.connect("stay")}
         open={(i, sd, a) => { setMarketIdx(i); setSide(sd); setAmt(a); setAsk(null); document.getElementById("your-move")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
 
-      {conn && me && <DeskToday wallet={wallet} me={me} onPractice={() => goTo("practice-card")} onAutopilot={() => goTo("autopilot-card")} />}
+      {conn && me && <DeskToday wallet={wallet} me={me} desk={{ turn: s.turn, lastTs: s.receipts[0]?.ts ?? null }} onPractice={() => goTo("practice-card")} onAutopilot={() => goTo("autopilot-card")} />}
 
       {markets.length > 1 && (
         <nav className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1 text-[13px]" aria-label="Markets">
@@ -187,6 +188,16 @@ export default function SimpleDesk(p: Props) {
               {last && <button onClick={() => setShowReceipt(!showReceipt)} className="ml-auto text-mute hover:text-paper">Receipt {showReceipt ? "▴" : "▾"}</button>}
             </div>
             <p className="mt-2 text-[16px] leading-relaxed">{story ? <>&ldquo;{story.line}&rdquo;</> : "Miokuri hasn't decided anything on this market yet."}</p>
+            {last && last.risk?.costs && (
+              // The whole decision in one bar: the price gap Miokuri saw, against what copying would cost.
+              <div className="mt-3" aria-label={`Gap ${(last.risk.costs.gapGross * 100).toFixed(1)} points against cost ${(last.risk.costs.totalCost * 100).toFixed(1)} points`}>
+                <div className="num flex h-7 overflow-hidden rounded-lg border border-line text-[11.5px]">
+                  <span className="grid min-w-[86px] place-items-center whitespace-nowrap bg-paper/85 px-2 text-ink" style={{ flexGrow: Math.max(last.risk.costs.gapGross, 0.004) * 1000, flexBasis: 0 }}>gap {(last.risk.costs.gapGross * 100).toFixed(1)} pts</span>
+                  <span className="cost-hatch grid min-w-[86px] place-items-center whitespace-nowrap px-2 text-paper" style={{ flexGrow: Math.max(last.risk.costs.totalCost, 0.004) * 1000, flexBasis: 0 }}>cost {(last.risk.costs.totalCost * 100).toFixed(1)} pts</span>
+                </div>
+                <p className="mt-1 text-[12px] text-dim">{last.risk.costs.edgeNet > 0 ? `${(last.risk.costs.edgeNet * 100).toFixed(1)} pts left after costs` : "Costs ate the whole gap"} · fees, price impact, slippage and delay all counted</p>
+              </div>
+            )}
             {last && showReceipt && (
               <div className="num mt-3 space-y-0.5 border-l border-line pl-3 text-[12px] text-mute">
                 <p>Receipt {last.id} · {new Date(last.ts).toLocaleString()}</p>
@@ -257,22 +268,22 @@ export default function SimpleDesk(p: Props) {
             </div>
 
             <div className="mt-5 border-t border-line pt-4">
-              <p className="text-[10.5px] uppercase tracking-wider text-dim">Possible outcomes</p>
+              <p className="text-[11.5px] uppercase tracking-wider text-mute">Possible outcomes</p>
               <div className="mt-2 space-y-2 text-[15px]">
                 <p className="flex justify-between gap-3 text-go"><span><span aria-hidden>↗ </span>If {S} happens</span><span className="num">{deal ? `${usd(deal.back)} back (+${usd(deal.profit)})` : "…"}</span></p>
                 <p className="flex justify-between gap-3 text-wash"><span><span aria-hidden>↘ </span>If {O} happens</span><span className="num">$0 back (−{usd(amt)})</span></p>
               </div>
             </div>
             <p className="mt-3 text-[12.5px] leading-relaxed text-mute">
-              {deal && crowd != null ? <>It&apos;s worth it if {S} happens more than {pc(deal.breakEven)} of the time. The crowd says {pc(crowd)}. {worth ? <span className="text-go">That&apos;s a good deal.</span> : <span className="text-wash">That&apos;s not enough.</span>} </> : null}
+              {deal && crowd != null ? <>It&apos;s worth it if {S} happens more than {pc(deal.breakEven)} of the time. The crowd says {pc(crowd)}. {worth ? <span className="text-go">The crowd&apos;s chance is above this price&apos;s break-even.</span> : <span className="text-wash">The crowd&apos;s chance isn&apos;t clearly above the break-even.</span>} </> : null}
               Fee included{fee != null ? ` (${usd(fee)})` : ""}. Numbers can move before you sign.
             </p>
 
             {deal && crowdYes != null && (
               <div className="mt-5 border-t border-line pt-4">
-                <p className="text-[10.5px] uppercase tracking-wider text-dim">The crew checks your move</p>
+                <p className="text-[11.5px] uppercase tracking-wider text-mute">The crew checks your move</p>
                 <div className="mt-3">
-                  <AgentGraph compact runKey={`${m.pda}:${pick}:${amt}`} steps={crewForMove({
+                  <AgentGraph compact runKey={`${m.pda}:${pick}`} steps={crewForMove({
                     side: pick, amount: amt, crowd: crowdYes, avgPrice: deal.breakEven,
                     minEdgeBps: me?.member.strategy?.minEdgeBps ?? DEFAULT_STRATEGY.minEdgeBps,
                     balance: conn ? wallet.balances?.usdc ?? 0 : amt, open: daysLeft(m.endTs) !== "closed",
@@ -313,6 +324,7 @@ export default function SimpleDesk(p: Props) {
         <>
           <div className="mt-10 grid items-start gap-5 lg:grid-cols-2">
             <div className="min-w-0 space-y-5">
+              <div className="desk-cell"><CrewActivity me={me} /></div>
               <div className="desk-cell" id="positions-card">
                 <section className="rounded-2xl border border-line p-5" aria-label="Your positions">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">

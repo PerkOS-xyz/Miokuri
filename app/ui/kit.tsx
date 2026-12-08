@@ -26,6 +26,9 @@ export const OUTCOME: Record<string, { name: string; tone: string; text: string;
 };
 export const kindOf = (t: string) => (t === "market_prob" ? "market price" : t === "wallet" ? "wallet fill" : "X call");
 
+/** Each seat's colour, from the brand kit: used for its portrait ring and its lines in activity lists. */
+export const SEAT_COLOR: Record<string, string> = { scout: "#03E1FF", strategist: "#9945FF", risk: "#a8a29e", trader: "#14F195", auditor: "#DC1FFF" };
+
 export const SEATS: { role: string; title: string; job: string }[] = [
   { role: "scout", title: "Scout", job: "Turns outside sources into structured signals" },
   { role: "strategist", title: "Strategist", job: "Decides what to follow and how hard" },

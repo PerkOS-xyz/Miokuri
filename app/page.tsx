@@ -133,7 +133,7 @@ export default function Page() {
   }, [connected, setView]);
   const reloadMe = useCallback(async () => {
     if (!addr) { setMe(null); return; }
-    try { const r = await fetch(`/api/me?wallet=${addr}`, { cache: "no-store" }); if (r.ok) setMe(await r.json()); } catch { /* next tick */ }
+    try { const r = await fetch(`/api/me?wallet=${addr}`, { cache: "no-store" }); if (r.ok) setMe({ ...(await r.json()), fetchedAt: Date.now() }); } catch { /* next tick */ }
   }, [addr]);
   useEffect(() => { const first = setTimeout(reloadMe, 0); const t = setInterval(reloadMe, 20_000); return () => { clearTimeout(first); clearInterval(t); }; }, [reloadMe]);
 

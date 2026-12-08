@@ -1,8 +1,9 @@
 "use client";
 
 import { NET } from "@/lib/network";
+import { useEffect, useState } from "react";
 import type { Me } from "../visitor";
-import { type Any, ago } from "./kit";
+import { type Any, SEAT_COLOR, ago } from "./kit";
 
 /**
  * "Your desk today": the first thing a signed-in visitor sees. Their own state, from their own data only: money in the
@@ -14,7 +15,11 @@ const usd = (x: number) => `$${Math.abs(x).toFixed(2)}`;
 const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${usd(x)}`;
 const SEATS = ["scout", "strategist", "risk", "trader", "auditor"] as const;
 
-export function DeskToday({ wallet, me, onPractice, onAutopilot }: { wallet: Any; me: Me; onPractice?: () => void; onAutopilot?: () => void }) {
+export function DeskToday({ wallet, me, desk, onPractice, onAutopilot }: { wallet: Any; me: Me; desk?: { turn: number; lastTs: number | null }; onPractice?: () => void; onAutopilot?: () => void }) {
+  // Re-render every few seconds so "updated 12s ago" stays true.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
+  const secs = me.fetchedAt ? Math.max(0, Math.round((now - me.fetchedAt) / 1000)) : null;
   const cash: number = wallet?.balances?.usdc ?? 0;
   const held = me.positions.filter((x) => x.yes + x.no > 0);
   const priced = held.filter((x) => (x.valueAtSource ?? x.valueAtAmm) != null);
@@ -40,7 +45,12 @@ export function DeskToday({ wallet, me, onPractice, onAutopilot }: { wallet: Any
         <div className="min-w-0 p-5 sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-[26px] leading-tight sm:text-[30px]">Your desk today</h2>
-            <span className="text-[12px] text-dim">{NET.testMoney ? "Test money on Solana devnet" : "Real USDC on Solana mainnet"}</span>
+            <span className="flex flex-wrap items-center gap-x-2 text-[12px] text-dim">
+              <span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-go" aria-hidden />
+              {secs != null ? `updated ${secs < 5 ? "just now" : `${secs}s ago`}` : "live"}
+              {desk && <span>· desk turn {desk.turn}{desk.lastTs ? `, last decision ${ago(desk.lastTs)}` : ""}</span>}
+              <span>· {NET.testMoney ? "test money, devnet" : "real USDC, mainnet"}</span>
+            </span>
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
@@ -77,7 +87,7 @@ export function DeskToday({ wallet, me, onPractice, onAutopilot }: { wallet: Any
         <div className="flex items-center gap-2 border-t border-line px-5 py-3 lg:hidden" aria-label="The crew">
           {SEATS.map((r) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={r} src={`/brand/seats/${r}.webp`} alt={r} width={36} height={36} className="h-9 w-9 rounded-full border border-line object-cover" />
+            <img key={r} src={`/brand/seats/${r}.webp`} alt={r} width={36} height={36} className="h-9 w-9 rounded-full object-cover" style={{ boxShadow: `0 0 0 2px ${SEAT_COLOR[r]}66` }} />
           ))}
           <span className="ml-1 text-[12px] leading-snug text-dim">Your crew · a receipt for every decision</span>
         </div>
