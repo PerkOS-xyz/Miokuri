@@ -3,6 +3,7 @@ import { llmLive } from "./llm";
 import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOnly, writerOk } from "./store";
 import { receiptRoot } from "./receipt";
 import { trackRecord } from "./record";
+import { perpView } from "./two-markets";
 import { dailyReset, repeatOf } from "./caps";
 import { feeConfig, feeSensitivity } from "./fees";
 import { owedTotal, reassignClosed, recordDeposit, reinvestPlan, REINVEST_MIN_USDC } from "./liquidity";
@@ -539,9 +540,11 @@ export async function snapshot() {
     if (from) { try { pm = await pmQuote(mk); marks.set(mk.pda, pm.pYes); } catch { warnings.push(`${from.name} quote unavailable`); } }
     const st = accts[i];
     const sourceUrl = from ? from.marketUrl(mk.source) : "", venueUrl = v.marketUrl({ ref: mk.pda, marketId: mk.marketId });
+    // Two markets, one question: for a price question, the chance the perp market implies (null for anything else).
+    const perp = await perpView(mk.source.question || mk.name, Date.parse(mk.source.endDate) || mk.endTs * 1000, pm?.pYes ?? null);
     return { ...mk, polymarket: mk.polymarket ?? mk.source, pAmm: st?.price ?? null, secondsLeft: st?.secondsLeft ?? null, pSource: pm?.pYes ?? null, volume24h: pm?.volume24h ?? null,
       sourceUrl, sourceName: from?.name ?? mk.sourceId, venueUrl, venueName: v.name,
-      polymarketUrl: sourceUrl, ammUrl: venueUrl, explorer: v.accountUrl(mk.pda), solana: d.execQuotes[mk.pda] ?? null };
+      polymarketUrl: sourceUrl, ammUrl: venueUrl, explorer: v.accountUrl(mk.pda), solana: d.execQuotes[mk.pda] ?? null, perp };
   }));
   const live = llmLive();
   const fleet: FleetStatus[] = ([

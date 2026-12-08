@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
 import { getCheck } from "@/lib/xray";
+import { TwoMarketsBlock } from "@/app/ui/two-markets";
 import { LINK_WORDS, XRAY_LATE, XRAY_LATE_SHARE, XRAY_MAX_COST, XRAY_MAX_SHARE } from "@/lib/xray-math";
 
 export const instant = false;
@@ -72,6 +73,8 @@ export default async function CheckPage({ params }: Props) {
         </ul>
         {partial && <p className="mt-3 text-[12.5px] text-mute">Only {usd(k.filledUsdc)} of the {usd(k.usdc)} could be filled from the sellers on the book.</p>}
       </section>
+
+      {k.perp && <TwoMarketsBlock t={k.perp} side={k.side} />}
 
       <section className="mt-4 rounded-2xl border border-line p-5 text-[14px] leading-relaxed text-mute">
         {k.mirror ? (

@@ -4,6 +4,8 @@ import { canonical } from "./receipt";
 import { findReceipt, hydrate, load } from "./store";
 import { redisFromEnv, type RedisClient } from "./stores/redis";
 import { source, sourceById, venue } from "./wiring";
+import type { TwoMarkets } from "./implied";
+import { perpView } from "./two-markets";
 import { fillBook, judgeCopyNow, judgeLink, parsePolymarketLink, type CopyNowVerdict, type LinkVerdict } from "./xray-math";
 
 /**
@@ -31,7 +33,7 @@ async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Prom
   return v;
 }
 
-export interface CopyNow { verdict: CopyNowVerdict; allIn: number; cost: number; edge: number | null; stake: number; side: "yes" | "no"; spot: number; crowd: number | null; limit: number | null; bar: number | null; copyFee: number; at: number }
+export interface CopyNow { perp: TwoMarkets | null; verdict: CopyNowVerdict; allIn: number; cost: number; edge: number | null; stake: number; side: "yes" | "no"; spot: number; crowd: number | null; limit: number | null; bar: number | null; copyFee: number; at: number }
 
 /** One receipt, priced now. Null when it cannot be (unknown id, failed trade, market gone or unreadable). */
 export async function copyNow(id: string): Promise<CopyNow | null> {
@@ -60,7 +62,9 @@ export async function copyNow(id: string): Promise<CopyNow | null> {
   const bar = Number.isFinite(barPts) ? barPts / 100 : null;
   const limit = r.risk.mandate?.maxAvgPrice ?? null;
   const j = judgeCopyNow({ kind, stake: XRAY_STAKE, sharesOut: q.sharesOut, spot, crowd, limit, bar, closed: acct.resolved || acct.expired });
-  return { ...j, stake: XRAY_STAKE, side, spot, crowd, limit, bar, copyFee: fee.fee, at: Date.now() };
+  // Two markets, one question: for a price question, what the perp market implies for the same thing.
+  const perp = await perpView(mk.source.question || mk.name, Date.parse(mk.source.endDate) || mk.endTs * 1000, crowd == null ? null : side === "yes" ? crowd : 1 - crowd);
+  return { ...j, perp, stake: XRAY_STAKE, side, spot, crowd, limit, bar, copyFee: fee.fee, at: Date.now() };
 }
 
 export interface LinkCheck {
@@ -71,6 +75,8 @@ export interface LinkCheck {
   share?: number | null;
   /** Set when Miokuri mirrors this market: its latest decision there. */
   mirror: { pda: string; receiptId: string | null; outcome: string | null; side: "yes" | "no" | null } | null;
+  /** For a price question: the chance the perp market implies, saved with the check (older checks don't have it). */
+  perp?: TwoMarkets | null;
 }
 
 let redis: RedisClient | null | undefined;
@@ -120,6 +126,7 @@ export async function checkLink(input: { url: string; side: "yes" | "no"; usdc: 
     v: 1, at: Date.now(), url: src.marketUrl(m), question: m.question, side: input.side, usdc: input.usdc, theirPrice: input.theirPrice ?? null,
     mid, best: fill.best, avg: fill.avg, shares: fill.shares, filledUsdc: fill.filledUsdc, feeUsdc: fill.feeUsdc, feeRate: book.fee?.rate ?? 0,
     verdict: j.verdict, cost: j.cost, share: j.share, late: j.late,
+    perp: await perpView(m.question, Date.parse(m.endDate), m.pYes),
     mirror: mk ? { pda: mk.pda, receiptId: last?.id ?? null, outcome: last?.outcome ?? null, side: last?.signal.side ?? null } : null,
   };
   const root = createHash("sha256").update(canonical(check)).digest("hex");

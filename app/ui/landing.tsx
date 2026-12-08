@@ -1,5 +1,6 @@
 "use client";
 
+import { TwoMarketsBlock } from "./two-markets";
 import { seatTitle } from "@/lib/crew";
 import Link from "next/link";
 import { Faq } from "./faq";
@@ -302,6 +303,13 @@ function TwoMarkets({ s }: { s: Any }) {
     <section className="mt-14 scroll-mt-6" id="two-markets" aria-label="Two markets, one crew">
       <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Two markets, one crew</h2>
       <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-mute">Prediction markets run through the crew and Aun&apos;s fixed Risk gates, with real (test) trades. Perps are on paper only: a simple rule, not validated yet, checks a move against fees and funding, and no money moves.</p>
+      {/* Where the two halves meet: the same price question, priced by the crowd and by the perp market. */}
+      {(s.markets ?? []).filter((m: Any) => m.perp).slice(0, 3).map((m: Any) => (
+        <div key={m.pda}>
+          <TwoMarketsBlock t={m.perp} />
+          <p className="mt-1.5 px-1 text-[12px] text-dim">{m.name} · <a className="link" href={m.sourceUrl} target="_blank" rel="noreferrer">on {m.sourceName ?? "Polymarket"} ↗</a> · mirrored on Solana, where the desk can trade it</p>
+        </div>
+      ))}
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <article className="rounded-2xl border border-go/30 bg-ink-2/60 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">

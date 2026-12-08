@@ -1,5 +1,6 @@
 "use client";
 
+import { TwoMarketsBlock } from "./ui/two-markets";
 import { seatTitle } from "@/lib/crew";
 import Link from "next/link";
 import { StaticIntro } from "./ui/static-intro";
@@ -484,6 +485,7 @@ export default function Page() {
           </div>
         </section>
 
+        {(s.markets ?? []).filter((m: Any) => m.perp).slice(0, 3).map((m: Any) => <TwoMarketsBlock key={m.pda} t={m.perp} />)}
         <PerpsPaper perps={s.perps} />
 
         {s.receipts.length > 0 && (

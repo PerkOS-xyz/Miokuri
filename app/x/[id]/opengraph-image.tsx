@@ -34,6 +34,22 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         </div>
         <div style={{ display: "flex", fontSize: 40, lineHeight: 1.2, marginTop: 16, maxWidth: 1060 }}>{q.length > 90 ? `${q.slice(0, 88)}…` : q}?</div>
         <div style={{ display: "flex", fontSize: 28, color: MUTE, marginTop: 28 }}>{math}</div>
+        {k?.perp && (() => {
+          const perp = k.side === "yes" ? k.perp.perpYes : 1 - k.perp.perpYes, crowd = k.mid;
+          const row = (label: string, p: number, color: string) => (
+            <div style={{ display: "flex", alignItems: "center", marginTop: 10 }}>
+              <div style={{ display: "flex", width: 330, fontSize: 24, color: MUTE }}>{label}</div>
+              <div style={{ display: "flex", width: 560, height: 16, borderRadius: 8, background: "#1E1B2B" }}><div style={{ display: "flex", width: Math.max(6, Math.round(p * 560)), height: 16, borderRadius: 8, background: color }} /></div>
+              <div style={{ display: "flex", marginLeft: 18, fontSize: 26, color: PAPER }}>{Math.round(p * 100)}%</div>
+            </div>
+          );
+          return (
+            <div style={{ display: "flex", flexDirection: "column", marginTop: 18 }}>
+              {row(`The crowd says ${S}`, crowd, SOL_GREEN)}
+              {row(`The ${k.perp.asset} perp implies`, perp, SOL_PURPLE)}
+            </div>
+          );
+        })()}
         <div style={{ display: "flex", marginTop: "auto", fontSize: 24, color: MUTE }}>Paste any Polymarket link · miokuri.xyz/x · @{BRAND.x}</div>
       </div>
     ),

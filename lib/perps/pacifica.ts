@@ -15,3 +15,15 @@ export async function pacificaQuotes(symbols: string[]): Promise<PerpQuote[]> {
     takerBps: TAKER_BPS, url: `https://app.pacifica.fi/trade/${r.symbol}`, at: Number(r.timestamp) || Date.now(),
   })).filter((q) => q.mark > 0 && q.prev24h > 0 && Number.isFinite(q.fundingHourly));
 }
+
+/** Daily closes for one perp (oldest first) from Pacifica's public candles, and its mark now. No key, nothing signed. */
+export async function pacificaDaily(symbol: string, days = 31): Promise<{ closes: number[]; mark: number }> {
+  const end = Date.now(), start = end - (days + 1) * 86_400_000;
+  const res = await fetch(`${BASE}/kline?symbol=${encodeURIComponent(symbol)}&interval=1d&start_time=${start}&end_time=${end}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+  if (!res.ok) throw new Error(`Pacifica ${res.status}`);
+  const body = (await res.json()) as { data?: { t: number; c: string }[] };
+  const rows = (body.data ?? []).filter((r) => Number(r.c) > 0).sort((a, b) => a.t - b.t);
+  const closes = rows.map((r) => Number(r.c));
+  if (!closes.length) throw new Error(`Pacifica has no candles for ${symbol}`);
+  return { closes, mark: closes[closes.length - 1] };
+}

@@ -8,6 +8,7 @@ import { BRAND } from "@/lib/config";
 import { archivedPage, receiptPage, receiptSummary } from "@/lib/receipt-page";
 import { Verify } from "@/app/ui/extras";
 import { copyNow } from "@/lib/xray";
+import { TwoMarketsBlock } from "@/app/ui/two-markets";
 
 /** Rendered per request with the desk's live data (what X fetches when the link is shared), so it may block. */
 export const instant = false;
@@ -73,6 +74,7 @@ export default async function DecisionPage({ params }: Props) {
       {p.why && <p className="mt-1 text-[15px] text-mute">Because {p.why}.</p>}
 
       {xr && <CopyNowPanel id={p.id} x={xr} />}
+      {xr?.perp && <TwoMarketsBlock t={xr.perp} side={p.side} />}
 
       <section className="mt-8 rounded-2xl border border-line p-5">
         <p className="text-[12.5px] text-mute">The math</p>
