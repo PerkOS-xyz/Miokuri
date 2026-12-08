@@ -31,6 +31,13 @@ export function redisClient(url: string, token: string, fetchImpl: typeof fetch 
   };
 }
 
+/** The Redis configured for this deployment (Upstash / Vercel KV variables), or null when there is none. */
+export function redisFromEnv(): RedisClient | null {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "";
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
+  return url && token ? redisClient(url, token) : null;
+}
+
 const UNLOCK = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 
 /** The writer lease, shared by every adapter that keeps its lock in Redis. */

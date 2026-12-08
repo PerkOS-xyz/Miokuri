@@ -202,6 +202,8 @@ export interface StateStore {
   lock(key: string, ttlSec: number, owner: string): Promise<boolean>;
   /** Releases the lease only if `owner` still holds it: a writer whose lease expired cannot drop the next writer's. */
   unlock(key: string, owner: string): Promise<void>;
+  /** Stores with a durable copy behind a cache say whether that copy has caught up (for health checks). */
+  status?(key: string): Promise<{ version: string | null; durable: string | null; error: string | null }>;
   /** Local stores may also answer synchronously. */
   getSync?(key: string): string | null;
   setSync?(key: string, value: string): void;

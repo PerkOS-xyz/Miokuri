@@ -34,6 +34,8 @@ const LEDGER_MAX = 5_000;
 
 /** True when the store is shared by every server instance. */
 export const remote = () => stateStore().shared;
+/** The key the desk's state document is stored under (devnet and mainnet desks have their own). */
+export const deskKey = () => KEY;
 
 /** Hosts where each request may land on a fresh, short-lived instance with a throwaway disk. Override with DESK_EPHEMERAL=1|0. */
 function ephemeralHost(): boolean {

@@ -1,5 +1,5 @@
 import { sessionWallet, sessionsOn } from "@/lib/session";
-import { allow, tooMany } from "@/lib/rate";
+import { allowShared, tooMany } from "@/lib/rate";
 import { NET } from "@/lib/network";
 import { load, log, save, withLock } from "@/lib/store";
 import { venue } from "@/lib/wiring";
@@ -22,7 +22,7 @@ export const maxDuration = 60;
  *  subscribe    {id, tx}                                 a paid follow for 30 days
  */
 export async function POST(req: Request) {
-  if (!allow(req, "social", 30)) return tooMany();
+  if (!(await allowShared(req, "social", 30))) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string; ts?: number; action?: string; payload?: Record<string, unknown>; signature?: string; tx?: string };
   // A paid follow is checked on the chain first, outside the writer lock (the chain may be slow), then recorded under it.
   if (b.action === "subscribe") return handle(() => subscribe(venue().normalizeAddress(String(b.wallet)), String((b.payload ?? {}).id), String(b.tx)), { write: true });

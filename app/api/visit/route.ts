@@ -1,4 +1,4 @@
-import { allow, tooMany } from "@/lib/rate";
+import { allowShared, tooMany } from "@/lib/rate";
 import { feeConfig } from "@/lib/fees";
 import { load, log, save, withLock } from "@/lib/store";
 import { venue } from "@/lib/wiring";
@@ -11,7 +11,7 @@ export const maxDuration = 60;
  * the venue is asked whether that transaction is confirmed, was signed by that wallet and traded that market.
  */
 export async function POST(req: Request) {
-  if (!allow(req, "visit", 20)) return tooMany();
+  if (!(await allowShared(req, "visit", 20))) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string; tx?: string; side?: string; usdc?: number; marketPda?: string; copyOf?: string };
   return handle(async () => {
     const v = venue();

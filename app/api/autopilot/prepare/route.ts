@@ -1,4 +1,4 @@
-import { allow, tooMany } from "@/lib/rate";
+import { allowShared, tooMany } from "@/lib/rate";
 import { NET } from "@/lib/network";
 import { geoOf } from "@/lib/geo";
 import { feeConfig } from "@/lib/fees";
@@ -25,7 +25,7 @@ const plain = (ix: { programId: PublicKey; keys: { pubkey: PublicKey; isSigner: 
  * ask, but only the owner's wallet can sign what comes back. Grant uses the daily limit the owner already signed.
  */
 export async function POST(req: Request) {
-  if (!allow(req, "prepare", 30)) return tooMany();
+  if (!(await allowShared(req, "prepare", 30))) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string; action?: string; amount?: number };
   return handle(async () => {
     const v = venue();

@@ -1,4 +1,4 @@
-import { allow, tooMany } from "@/lib/rate";
+import { allowShared, tooMany } from "@/lib/rate";
 import { runAutopilot } from "@/lib/autopilot-run";
 import { handle } from "@/lib/http";
 import { load } from "@/lib/store";
@@ -14,7 +14,7 @@ export const maxDuration = 60;
  * wallet and reserves each buy under the writer lock, so parallel requests cannot buy twice.
  */
 export async function POST(req: Request) {
-  if (!allow(req, "check-now", 10)) return tooMany();
+  if (!(await allowShared(req, "check-now", 10))) return tooMany();
   const { wallet } = (await req.json().catch(() => ({}))) as { wallet?: string };
   return handle(async () => {
     const key = venue().normalizeAddress(String(wallet));
