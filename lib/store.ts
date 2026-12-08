@@ -164,7 +164,11 @@ export async function hydrate(): Promise<DeskData> {
       if (raw) g.__desk = parse(raw);
       g.__hydratedAt = Date.now();
     }
-  } catch { /* store unreachable: a read shows what this instance has; nothing is written from it */ }
+  } catch (e) {
+    // Store unreachable. An instance that has read the real desk before keeps showing that copy; one that never has
+    // would only have the bundled seed, and must not present it as the live desk: say the store is down instead.
+    if (!g.__hydratedAt) throw new Error(`the desk's data store isn't answering right now (${(e as Error).message.split("\n")[0].slice(0, 80)})`);
+  }
   return load();
 }
 
@@ -174,7 +178,12 @@ async function authoritative(): Promise<void> {
   try { raw = await stateStore().get(KEY); }
   catch (e) { throw new Error(`the desk could not read its shared state, so nothing was done (${(e as Error).message.split("\n")[0].slice(0, 80)})`); }
   if (raw) { g.__desk = parse(raw); g.__dirty = false; }
-  else { load(); g.__dirty = true; } // first run against an empty store: start from the recorded history
+  else {
+    // An empty answer from a shared store is only a first run when someone says so: otherwise it may be a wrong key,
+    // a wrong database or a store that answered badly, and writing the seed there would bury the real desk.
+    if (process.env.DESK_INIT !== "1") throw new Error("the desk's shared state is empty under its key, so nothing was written (set DESK_INIT=1 once to start a new desk)");
+    load(); g.__dirty = true;
+  }
   g.__hydratedAt = Date.now();
   const d = load();
   const missing = (g.__unsaved ?? []).filter((e) => !d.ledger.some((x) => x.tx === e.tx));
