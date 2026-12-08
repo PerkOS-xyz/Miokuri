@@ -1,6 +1,6 @@
 /**
  * The crew's names (brand decision, 8 Dec 2026). Miokuri is the lead character and the product; each seat has a
- * member of the shared PerkOS cast. Display only: code, receipts, IDs and contracts keep the seat key ("trader").
+ * member of PerkOS's Solana crew (the Solana lore, shared by PerkOS products on Solana only). Display only: code, receipts, IDs and contracts keep the seat key ("trader").
  * Public and Pro write "Name · Seat"; Simple, for people new to trading, puts the seat first: "Seat (Name)".
  */
 export type Seat = "scout" | "strategist" | "risk" | "trader" | "auditor";
