@@ -1,0 +1,19 @@
+/**
+ * A wallet or RPC error as one line a visitor can act on. A failed send's first line is often only
+ * "Simulation failed." and the reason sits in the lines and logs after it; this finds it.
+ */
+export function txErrorText(e: unknown): string {
+  const raw = e instanceof Error ? e.message : String(e);
+  const extra = e as { logs?: string[]; transactionLogs?: string[] } | null;
+  const all = [raw, ...(extra?.logs ?? extra?.transactionLogs ?? [])].join("\n");
+  if (/user rejected|rejected the request|declined/i.test(all)) return "you declined it in your wallet: nothing was sent";
+  if (/blockhash not found|block height exceeded|has expired/i.test(all)) return "the network moved on before it landed: nothing was sent. Try again";
+  if (/SlippageExceeded|slippage tolerance/i.test(all)) return "the price moved while you were signing: nothing was sent. Try again at the new price";
+  if (/insufficient (funds|lamports)|custom program error: 0x1\b/i.test(all)) return "not enough balance for this trade and its network fee: nothing was sent";
+  const first = raw.split("\n")[0].trim().replace(/\.$/, "");
+  const reason = all.match(/Error Message: ([^\n]+?)\.?(\n|$)/)?.[1] ?? all.match(/custom program error: 0x[0-9a-f]+/i)?.[0] ?? all.match(/Message: ([^\n]+?)\.?(\n|$)/)?.[1];
+  return reason && !first.includes(reason) ? `${first}: ${reason}` : first;
+}
+
+/** Only the RPC node's pre-check could not find the blockhash (a node a little behind): the chain may still take it. */
+export const onlyBlockhashMissing = (e: unknown) => /blockhash not found/i.test(e instanceof Error ? e.message : String(e));

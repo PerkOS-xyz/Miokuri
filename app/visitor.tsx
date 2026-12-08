@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import type { MarketAccount } from "@pm-amm/sdk";
 import { copyWithFeeIxs } from "@/lib/copy-fee";
+import { txErrorText } from "@/lib/tx-error";
 import { feeConfig, feeParts, splitFee } from "@/lib/fees";
 import { CHAIN, createBurnerClient, getBalances } from "@/lib/burner/burner";
 import { fetchMarkets, marketState, minOutput, quoteSwap } from "@/lib/solana/pm-amm-helpers";
@@ -126,7 +127,7 @@ export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () 
       if (fee.fee > 0) {
         // Part of the fee goes to the liquidity fund, which the desk puts back into this market's pool.
         const parts = feeParts(fee.fee, FEE.poolShare);
-        tx = await client.sendIxs(await copyWithFeeIxs({ client, signer: publicKey, market: new PublicKey(pda), acct: now, direction: dir,
+        tx = await wallet.sendInstructions(await copyWithFeeIxs({ client, signer: publicKey, market: new PublicKey(pda), acct: now, direction: dir,
           tradeRaw: Math.round(fee.trade * 1e6), minOutput: minOut, feeRaw: Math.round(parts.treasury * 1e6), feeWallet: new PublicKey(FEE.wallet),
           ...(parts.pool > 0 && FEE.poolWallet ? { poolRaw: Math.round(parts.pool * 1e6), poolWallet: new PublicKey(FEE.poolWallet) } : {}) }));
       } else {
@@ -142,7 +143,7 @@ export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () 
       await Promise.all([wallet.refresh(), read()]);
       onTrade();
       ok = true;
-    } catch (e) { setMsg({ text: `${copyOf ? "Copy" : "Trade"} not sent: ${(e as Error).message.split("\n")[0].slice(0, 160)}` }); }
+    } catch (e) { setMsg({ text: `${copyOf ? "Copy" : "Trade"} not sent: ${txErrorText(e).slice(0, 180)}` }); }
     setBusy("");
     return ok;
   };

@@ -1,3 +1,4 @@
+import { onlyBlockhashMissing } from "../tx-error";
 import { NET } from "../network";
 /**
  * Burner wallets for pm-AMM devnet apps: your users trade in one tap, with no
@@ -190,7 +191,13 @@ export async function sendInstructionsWith(
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer, blockhash, lastValidBlockHeight }).add(...ixs);
   const signed = await sign(tx);
-  const sig = await connection.sendRawTransaction(signed.serialize());
+  const raw = signed.serialize();
+  // A load-balanced RPC can run the pre-check on a node a slot or two behind, which does not know the blockhash
+  // yet. The same signed bytes can go again without that check: nothing new to sign, and the chain still decides.
+  const sig = await connection.sendRawTransaction(raw).catch((e) => {
+    if (onlyBlockhashMissing(e)) return connection.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 3 });
+    throw e;
+  });
   const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
   if (res.value.err) throw new Error(`transaction failed: ${JSON.stringify(res.value.err)}`);
   return sig;
