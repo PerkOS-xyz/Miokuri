@@ -1,10 +1,12 @@
 import { NET } from "@/lib/network";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
 import { receiptPage, receiptSummary } from "@/lib/receipt-page";
+import { Verify } from "@/app/ui/extras";
 
 /** Rendered per request with the desk's live data (what X fetches when the link is shared), so it may block. */
 export const instant = false;
@@ -41,7 +43,7 @@ export default async function DecisionPage({ params }: Props) {
   const m = p.math;
   return (
     <main className="mx-auto max-w-[760px] px-5 pb-24 pt-10">
-      <a href="/" className="text-[13px] text-mute hover:text-paper">← {BRAND.name} · {BRAND.descriptor}</a>
+      <Link href="/" className="text-[13px] text-mute hover:text-paper">← {BRAND.name} · {BRAND.descriptor}</Link>
       <p className="mt-8 text-[12.5px] uppercase tracking-[0.14em] text-sol">Decision {p.id} · {new Date(p.ts).toUTCString().replace(/:\d\d GMT/, " UTC")}</p>
       <h1 className="mt-2 font-display text-[34px] leading-tight sm:text-[40px]">{shortQ(p.question)}?</h1>
       <p className={`mt-4 text-[22px] font-medium ${tone}`}>{p.action}{p.usdc != null ? ` · $${p.usdc.toFixed(2)}${NET.isMainnet ? " USDC" : " of test money"}` : ""}</p>
@@ -68,6 +70,8 @@ export default async function DecisionPage({ params }: Props) {
       <section className="mt-4 rounded-2xl border border-line p-5">
         <p className="text-[12.5px] text-mute">Check it yourself</p>
         <p className="num mt-2 break-all text-[12px] text-paper">SHA-256 {p.root}</p>
+        <div className="mt-3 text-[13px]"><Verify id={p.id} root={p.root} anchorUrl={p.anchorUrl ?? null} /></div>
+        <p className="mt-2 text-[12px] text-dim">Your browser downloads this receipt, hashes it with SHA-256 and compares the result with the hash written on Solana. Nothing to trust but the math.</p>
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
           {p.anchorUrl && <a className="link text-mute" href={p.anchorUrl} target="_blank" rel="noreferrer">The same hash on Solana ↗</a>}
           <a className="link text-mute" href={`/api/receipt/${p.id}?raw=1`} download>Download the receipt (run shasum -a 256)</a>
@@ -77,7 +81,7 @@ export default async function DecisionPage({ params }: Props) {
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <a href={share} target="_blank" rel="noreferrer" className="rounded-xl bg-paper px-5 py-2.5 text-[14px] font-medium text-ink hover:opacity-90">Share on X</a>
-        <a href="/#track-record" className="rounded-xl border border-line px-4 py-2.5 text-[13.5px] text-paper hover:border-paper/60">See the whole record</a>
+        <Link href="/#track-record" className="rounded-xl border border-line px-4 py-2.5 text-[13.5px] text-paper hover:border-paper/60">See the whole record</Link>
       </div>
       <footer className="mt-12 border-t border-line pt-5 text-[12px] leading-relaxed text-dim">{NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} {BRAND.name} explains what it does; it doesn&apos;t give financial advice, and past decisions don&apos;t predict future ones.</footer>
     </main>
