@@ -396,7 +396,7 @@ function StartHere({ s, me, conn, usdc, t, connect, open }: {
   const holds = (me?.positions ?? []).some((x) => x.yes + x.no > 0);
   const copied = (me?.copies.length ?? 0) > 0;
   const steps = [
-    { done: conn, label: "Connect a wallet", hint: "Phantom or any Solana wallet. Nothing moves without your signature.", act: conn ? null : { label: "Connect", go: connect } },
+    { done: conn, label: "Connect a wallet", hint: "Phantom or any Solana wallet. Nothing moves without your signature, or the Autopilot limits you sign.", act: conn ? null : { label: "Connect", go: connect } },
     { done: conn && usdc >= 1, label: NET.testMoney ? "Get free test money" : "Add USDC to your wallet", hint: NET.testMoney ? "Free devnet test money from the faucet (about 1,000 test USDC), plus a little SOL for fees." : "Send USDC and a little SOL (for fees) to your wallet.", act: conn && usdc < 1 ? { label: t.busy === "funds" ? "Sending…" : "Get it", go: t.getFunds } : null },
     { done: holds, label: "Try $1 on a deal", hint: picks[0] ? `${shortQ(picks[0].m.name)}: ${picks[0].side.toUpperCase()} looks cheap.` : "Pick any market and a side. $1 is enough to learn.", act: !holds && picks[0] ? { label: "Set it up", go: () => open(picks[0].i, picks[0].side, 1) } : null },
     { done: copied, label: "Copy one of Miokuri's buys", hint: "Same trade the agent made, never above the price it paid.", act: !copied && boughtIdx >= 0 ? { label: "Show me", go: () => open(boughtIdx, boughtSide, 1) } : null },

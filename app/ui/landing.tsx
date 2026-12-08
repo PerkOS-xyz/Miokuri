@@ -71,7 +71,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
             <button onClick={() => document.getElementById("track-record")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="text-[14px] text-mute hover:text-paper">See its record ↓</button>
             <button onClick={onWatch} className="text-[14px] text-mute hover:text-paper">Watch it work ↓</button>
           </div>
-          <p className="mt-3 text-[12.5px] text-dim">{NET.isMainnet ? "Solana mainnet · real USDC from your own wallet · nothing moves without your signature or the limits you sign" : "Solana devnet test money · nothing moves without your signature · no real funds, ever"}</p>
+          <p className="mt-3 text-[12.5px] text-dim">{NET.isMainnet ? "Solana mainnet · real USDC from your own wallet · nothing moves without your signature or the limits you sign" : "Solana devnet test money · nothing moves without your signature or the limits you sign · no real funds, ever"}</p>
         </div>
 
         {/* The crew, replaying a real decision */}
@@ -311,6 +311,9 @@ function TwoMarkets({ s }: { s: Any }) {
             <Mini v={s.totals?.copied ?? 0} k="bought" tone="text-go" />
             <Mini v={s.totals?.refused ?? 0} k="said no" tone="text-wash" />
           </div>
+          {(s.totals?.paper ?? 0) + (s.totals?.failed ?? 0) > 0 && (
+            <p className="num mt-1.5 text-[11.5px] text-dim">The rest: {s.totals?.paper ?? 0} paper {s.totals?.paper === 1 ? "copy" : "copies"} (a yes it couldn&apos;t place){s.totals?.failed ? `, ${s.totals.failed} failed to send` : ""}.</p>
+          )}
           <ul className="num mt-4 space-y-1.5 text-[12.5px]">
             {topMarkets.map((m: Any) => {
               const g = m.pSource - m.pAmm;

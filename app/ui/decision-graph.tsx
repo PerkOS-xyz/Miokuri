@@ -149,7 +149,7 @@ export function DecisionGraph({ s, compact = false }: { s: Any; compact?: boolea
       {!cols.length ? (
         <p className="mt-4 rounded-xl border border-line px-4 py-6 text-[13.5px] text-mute">{scope === "trades" ? "None of the stored decisions reached the Trader yet." : "No decisions recorded yet."}</p>
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
           {/* Desktop and tablet: the graph */}
           <div className="hidden min-w-0 rounded-2xl border border-line bg-ink-2/60 p-3 sm:block">
             <div className="flex">

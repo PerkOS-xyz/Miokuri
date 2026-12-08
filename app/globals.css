@@ -142,3 +142,7 @@ body > [id^="dynamic-"] { position: relative; z-index: 2147483000; }
   .desk-overview { animation: none; }
   .desk .rounded-2xl.border { transition: none; }
 }
+
+/* A grid item's default min-width is its content, so one long line or wide child can push a one-column
+   phone layout past the screen. Let items shrink to the track; wide content scrolls or wraps inside. */
+.grid > * { min-width: 0; }

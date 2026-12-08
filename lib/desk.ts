@@ -592,7 +592,7 @@ export async function snapshot() {
     trades: d.receipts.filter((r) => r.outcome !== "NOT_COPIED").slice(-20).reverse().map(withLinks),
     stored: { receipts: d.receipts.length, since: d.receipts[0]?.ts ?? null },
     totals: { receipts: d.receipts.length, copied: d.receipts.filter((r) => r.outcome === "COPIED").length, paper: d.receipts.filter((r) => r.outcome === "PAPER").length,
-      refused: d.receipts.filter((r) => r.outcome === "NOT_COPIED").length, visitorTrades: d.visitorTrades.length, visitors: new Set(d.visitorTrades.map((v) => v.wallet)).size, spentUsdc: Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2)), ledgerEntries: d.ledger.length, inferenceUsd: Number(d.inferenceUsdTotal.toFixed(5)) },
+      refused: d.receipts.filter((r) => r.outcome === "NOT_COPIED").length, failed: d.receipts.filter((r) => r.outcome === "FAILED").length, visitorTrades: d.visitorTrades.length, visitors: new Set(d.visitorTrades.map((v) => v.wallet)).size, spentUsdc: Number(d.ledger.reduce((a, e) => a + e.usdc, 0).toFixed(2)), ledgerEntries: d.ledger.length, inferenceUsd: Number(d.inferenceUsdTotal.toFixed(5)) },
     // Confirmed buys, newest first: the record the spending caps are computed from.
     // How Miokuri earns and what a decision costs it, in the open: test money on devnet.
     economics: {

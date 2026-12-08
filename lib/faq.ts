@@ -6,11 +6,11 @@
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "What is Miokuri?",
-    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. A crew of five reads signals (Polymarket prices, top wallets, posts from X) and checks each one against its full cost: AI agents read, plan, trade and audit, and Risk is fixed rules no model can bend. It copies a trade only when the edge survives fees and funding. Every decision, including every no, gets a receipt anchored on Solana.",
+    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. A crew of five reads signals (Polymarket prices, top wallets, posts from X) and checks each one against its full cost: AI models plan, trade and audit; the Scout reads price feeds with plain code (and X posts with a small model), and Risk is fixed rules no model can bend. It copies a trade only when the edge survives fees and funding. Every decision, including every no, gets a receipt anchored on Solana.",
   },
   {
     q: "How is it different from copying top traders or a Polymarket copy trading bot?",
-    a: "By the time you copy a trader, the price has moved and fees take the rest. Miokuri prices that first: the gap against fees, price impact, slippage and delay. Most of the time it says no, and the noes are on the public record too, so the results can't be cherry-picked.",
+    a: "By the time you copy a trader, the price has moved and fees take the rest. Miokuri prices that first: the gap against fees, price impact, slippage and delay. It says no to a large share of them, and the noes are on the public record too, so the results can't be cherry-picked.",
   },
   {
     q: "Does Miokuri trade perps?",
@@ -26,6 +26,6 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What does it cost?",
-    a: "Your own trades are free, and practicing a strategy with pretend money is free. Copying a Miokuri decision costs 1% of the trade, paid in the same transaction: half goes to Miokuri and half goes back into that market's pool as liquidity. Not financial advice; no promise of returns.",
+    a: "Your own trades are free, and practicing a strategy with pretend money is free. Copying a Miokuri decision costs 1% of the trade, paid in the same transaction: half goes to Miokuri and half is set aside for that market's pool, deposited as liquidity once it adds up to 0.10 test USDC on devnet (1 USDC on mainnet). Not financial advice; no promise of returns.",
   },
 ];

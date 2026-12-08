@@ -283,7 +283,7 @@ function MyDesk({ wallet, me, reloadMe, markets, sources, onTrade, connect }: Pr
       <section className="mx-auto mt-6 max-w-md rounded-2xl border border-go/30 bg-ink-2/80 px-6 py-8 text-center">
         <p className="label text-go">Your desk</p>
         <h2 className="mt-2 font-display text-2xl">Copy Miokuri’s decisions, on your own rules</h2>
-        <p className="mb-5 mt-2 text-[13px] text-mute">Connect a wallet to see what is ready to copy, what you hold, and the sources you follow. Nothing moves without your signature.</p>
+        <p className="mb-5 mt-2 text-[13px] text-mute">Connect a wallet to see what is ready to copy, what you hold, and the sources you follow. Nothing moves without your signature, or the Autopilot limits you sign.</p>
         <ConnectBox wallet={wallet} then="me" connect={connect} />
       </section>
     );
