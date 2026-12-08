@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PublicKey } from "@solana/web3.js";
-import { hydrate, load } from "@/lib/store";
+import { findReceipt, hydrate, load } from "@/lib/store";
 
 /**
  * A real 404 for creator and decision pages that don't exist. Those pages stream (Next 16 cache components), so the
@@ -14,7 +14,8 @@ export async function proxy(request: NextRequest) {
     await hydrate();
     const d = load();
     if (kind === "c") { try { exists = !!d.profiles[new PublicKey(id).toBase58()]; } catch { exists = false; } }
-    else if (kind === "r") exists = /^r\d{1,7}-\d{1,9}$/.test(id) && d.receipts.some((r) => r.id === id);
+    // In the window, kept whole under its own key after leaving it, or (early decisions) only in the compact archive.
+    else if (kind === "r") exists = /^r\d{1,7}-\d{1,9}$/.test(id) && (d.receipts.some((r) => r.id === id) || (d.archive ?? []).some((a) => a.id === id) || !!(await findReceipt(id)));
   } catch {
     // The store didn't answer: let the page render and decide.
     return NextResponse.next();
