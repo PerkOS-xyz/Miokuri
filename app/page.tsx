@@ -18,6 +18,7 @@ import { Landing } from "./ui/landing";
 import type { CopyRequest, Me } from "./visitor";
 import type { PageWallet } from "./wallet-root";
 import { WalletMenu } from "./ui/wallet-menu";
+import { usePoll } from "./ui/use-poll";
 
 const Visitor = dynamic(() => import("./visitor"), { ssr: false, loading: () => <p className="text-sm text-mute">Loading…</p> });
 // One wallet connection for the whole page, loaded in the browser only.
@@ -132,11 +133,21 @@ export default function Page() {
     if (afterConnect.current === "me") { const t = setTimeout(() => setView("me"), 0); afterConnect.current = null; return () => clearTimeout(t); }
     afterConnect.current = null;
   }, [connected, setView]);
-  const reloadMe = useCallback(async () => {
-    if (!addr) { setMe(null); return; }
-    try { const r = await fetch(`/api/me?wallet=${addr}`, { cache: "no-store" }); if (r.ok) setMe({ ...(await r.json()), fetchedAt: Date.now() }); } catch { /* next tick */ }
+  const lastMe = useRef("");
+  /** Returns whether anything changed, so an idle page asks less often. */
+  const reloadMe = useCallback(async (): Promise<boolean> => {
+    if (!addr) { setMe(null); lastMe.current = ""; return false; }
+    try {
+      const r = await fetch(`/api/me?wallet=${addr}`, { cache: "no-store" });
+      if (!r.ok) return false;
+      const text = await r.text();
+      if (text === lastMe.current) return false;
+      lastMe.current = text;
+      setMe({ ...JSON.parse(text), fetchedAt: Date.now() });
+      return true;
+    } catch { return false; }
   }, [addr]);
-  useEffect(() => { const first = setTimeout(reloadMe, 0); const t = setInterval(reloadMe, 20_000); return () => { clearTimeout(first); clearInterval(t); }; }, [reloadMe]);
+  usePoll(reloadMe, 20_000, 60_000);
 
   // Sign in with the wallet: one signature (it can't move funds) so the desk shows this wallet's private data to this
   // browser only. Asked once when a wallet connects; if declined, a small prompt stays until the visitor signs.
@@ -185,11 +196,16 @@ export default function Page() {
     setTimeout(() => setFlash(null), 1800);
   }, []);
 
-  const refresh = useCallback(async () => {
+  const lastState = useRef("");
+  /** Returns whether the desk changed (a turn, a receipt, a price), so an idle page asks less often. */
+  const refresh = useCallback(async (): Promise<boolean> => {
     try {
       const res = await fetch("/api/state", { cache: "no-store" });
       const json = await res.json();
-      if (json.error) { setErr(json.error); return; }
+      if (json.error) { setErr(json.error); return false; }
+      const mark = [json.turn, json.killSwitch, json.receipts?.length, json.receipts?.[0]?.id, ...(json.markets ?? []).map((m: Any) => `${m.pAmm}/${m.pSource}`)].join("|");
+      const changed = mark !== lastState.current;
+      lastState.current = mark;
       setS(json);
       const t = Date.now();
       setTicks((prev) => {
@@ -213,7 +229,8 @@ export default function Page() {
         }
       }
       if (!playing.current && queue.current.length) next();
-    } catch (e) { setErr((e as Error).message); }
+      return changed;
+    } catch (e) { setErr((e as Error).message); return false; }
   }, [next]);
 
   const act = useCallback(async (label: string, fn: () => Promise<unknown>) => {
@@ -231,7 +248,8 @@ export default function Page() {
     setOwner(true); setOwnerBox(false); setOwnerMsg("");
   };
 
-  useEffect(() => { const first = setTimeout(refresh, 0); const t = setInterval(refresh, 6000); return () => { clearTimeout(first); clearInterval(t); }; }, [refresh]);
+  // Every 8 s while the desk is moving, easing to 30 s while it is quiet; paused in a hidden tab.
+  usePoll(refresh, 8000, 30_000);
   useEffect(() => { const t = setTimeout(() => {
     try {
       if (localStorage.getItem("perkos-agent-admin")) setOwner(true);
@@ -257,7 +275,7 @@ export default function Page() {
       } catch { /* the chart falls back to what the receipts recorded */ }
     };
     const first = setTimeout(load, 0);
-    const t = setInterval(load, 45_000);
+    const t = setInterval(() => { if (document.visibilityState !== "hidden") void load(); }, 45_000);
     return () => { off = true; clearTimeout(first); clearInterval(t); };
   }, [pda, turn]);
 

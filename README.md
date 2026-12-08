@@ -68,7 +68,7 @@ plugs in behind a port (`lib/ports.ts`) and is chosen in one place (`lib/wiring.
 | `Venue` | where the desk trades: balances, markets, quotes, buys, market creation | `lib/venues/pmamm.ts` (pm-AMM, Solana devnet) | `VENUE` |
 | `MarketSource` | outside prices, price history, holders, wallet fills | `lib/sources/polymarket.ts` | `SOURCE` |
 | `LlmProvider` | one JSON completion per role | `lib/llm/openai-compatible.ts` (OpenRouter by default) | `LLM`, `LLM_BASE_URL` |
-| `StateStore` | the desk's state document and its writer lease | `lib/stores/{file,redis,postgres}.ts` | `STORE` |
+| `StateStore` | the desk's state document and its writer lease | `lib/stores/{file,redis,postgres,tiered,firestore}.ts` | `STORE` |
 | `Anchor` | where receipt roots are written | `lib/anchors/solana-memo.ts` | `ANCHOR` |
 | `Judge` | typed judgments with probabilities (side, on topic, promotional) for calls pasted from X | `lib/judges/typesafe.ts` (TypeSafe Jev) | `JUDGE` |
 

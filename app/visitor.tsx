@@ -11,6 +11,7 @@ import { fetchMarkets, marketState, minOutput, quoteSwap } from "@/lib/solana/pm
 import { memberMessage, type MemberPayload } from "@/lib/member";
 import type { AutopilotRules, MemberStrategy } from "@/lib/types";
 import type { PageWallet } from "./wallet-root";
+import { usePoll } from "./ui/use-poll";
 
 interface Mk { pda: string; name: string; pSource: number | null }
 export interface Src { id: string; label: string; type: string; url?: string; signals?: number }
@@ -80,7 +81,7 @@ export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () 
   const reader = useMemo(() => client ?? createBurnerClient(new Connection(CHAIN.rpc, "confirmed"), Keypair.generate()), [client]);
 
   const read = useCallback(async () => {
-    if (!pdas || document.visibilityState === "hidden") return;
+    if (!pdas) return;
     try {
       const list = pdas.split(",");
       const rows = await fetchMarkets(reader, list.map((p) => new PublicKey(p)));
@@ -89,7 +90,7 @@ export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () 
       setAccts(next);
     } catch { /* RPC rate limit: next tick */ }
   }, [reader, pdas]);
-  useEffect(() => { const first = setTimeout(read, 0); const t = setInterval(read, 20_000); return () => { clearTimeout(first); clearInterval(t); }; }, [read]);
+  usePoll(read, 20_000);
 
   // The public faucet sometimes has no SOL to give: the agent covers the visitor's fees once.
   useEffect(() => {
