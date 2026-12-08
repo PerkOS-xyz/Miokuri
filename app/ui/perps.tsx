@@ -15,7 +15,7 @@ export function PerpsPaper({ perps }: { perps: Any }) {
   const apr = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(0)}%`;
 
   return (
-    <section className="panel mt-4 px-4 py-4 sm:px-5" aria-label="Perps on paper">
+    <section className="panel mt-4 scroll-mt-6 px-4 py-4 sm:px-5" aria-label="Perps on paper" id="perps">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-lg">Perps, on paper</h2>
         <span className="rounded border border-hold/50 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-hold">paper only · never traded</span>

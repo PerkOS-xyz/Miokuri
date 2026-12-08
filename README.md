@@ -1,13 +1,47 @@
-# Miokuri — The Solana Trading Agent
+# Miokuri — copy trading for Solana prediction markets & perps
 
-Built by PerkOS. Solana devnet, on the pm-AMM (Paradigm) prediction-market program.
+Built by PerkOS · [www.miokuri.xyz](https://www.miokuri.xyz) · [@MiokuriMarket](https://x.com/MiokuriMarket)
 
-An autonomous agent that copies outside signals into pm-AMM **only when copying still pays after
-costs**, and writes a verifiable receipt for every decision, including the ones it refuses.
+**An AI desk that copies prediction-market and perp trades on Solana only when the edge survives fees and funding,
+and writes a receipt for every yes and every no.**
 
-Live on devnet: https://miokuri-sooty.vercel.app. A turn runs on its own every 5 minutes.
+Copy trading usually fails the same way: by the time you copy, the price has moved and fees take the rest, and the
+leaderboard only shows the winners. Miokuri's five agents check every signal against its full cost before anything
+is bought, say no most of the time, and anchor a SHA-256 receipt of each decision on Solana, refusals included, so
+the record can't be edited or cherry-picked.
 
 ![The Miokuri crew](public/brand/miokuri-crew-1200.webp)
+
+## What's live, and what's on paper
+
+| | Prediction markets | Perps |
+|---|---|---|
+| Markets | Polymarket questions mirrored on **pm-AMM** on Solana | SOL, BTC, ETH, NVDA, TSLA on **Pacifica** and **Bullet** |
+| What the crew checks | price gap vs fees, price impact, slippage and delay | the day's move vs fees in and out and the funding |
+| Trades | **Live**: the desk buys on-chain; you copy any decision by hand or with Autopilot | **On paper**: the desk writes "would copy long/short" or "let go", never trades |
+| Receipts | every decision, anchored on Solana | every verdict change, anchored the same way |
+| Network today | devnet (test money); mainnet-ready behind one switch | public price and funding APIs |
+
+Also live: a **decision graph** of every receipt, a **strategy library** with forward-only records (pretend money,
+no backtests), a **creator marketplace**, and **Autopilot**, which copies from a Swig smart wallet you own, inside
+limits you sign; its daily cap is enforced on-chain and one signature revokes it.
+
+## Why Solana
+
+- **Receipts cost a fraction of a cent**, so the desk can anchor every decision, including the thousands of noes.
+- **Swig smart-wallet roles** give Autopilot a narrow, revocable permission: one program (pm-AMM), a daily cap the
+  chain enforces, and a separate fee role that can only pay Miokuri's fee account. The user is the root and can
+  revoke or withdraw at any time.
+- **pm-AMM** makes a prediction market an on-chain AMM anyone can price against, and the copy fee settles in the
+  same transaction as the trade.
+- Perp venues with on-chain settlement (Pacifica, Bullet) are where the next step, live perp copies, goes.
+
+## Verify it yourself
+
+1. Open any decision on the site and press **Verify in your browser**: it fetches the receipt's canonical JSON,
+   hashes it with SHA-256 in your browser and compares it with the root.
+2. Follow **On Solana** to the Memo transaction that carries that root.
+3. Or download it (`/api/receipt/<id>?raw=1`) and run `shasum -a 256` yourself.
 
 ## How a turn works
 
@@ -123,7 +157,8 @@ The agent wallet also needs a little devnet SOL for fees.
 
 ## Honest limits
 
-- Devnet only. Test tokens, no value. Not financial advice, no promise of returns.
+- Runs on devnet today: test tokens, no value. Mainnet is one setting away and stays off until it is funded and reviewed. Not financial advice, no promise of returns.
+- Perps are decided on paper only: nothing is traded on a perp venue.
 - Mirror markets are resolved manually by the agent wallet (pm-AMM has no oracle), following the Polymarket rule.
 - Source PnL is unrealised, marked at the current Polymarket price.
 - Calls pasted from X are evidence level 1: paper only until they earn a record.

@@ -48,12 +48,21 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
       {/* Hero */}
       <section className="mt-10 grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-start">
         <div className="lg:pt-6">
-          <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets</p>
+          <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets &amp; perps</p>
           <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-mute">
-            Miokuri&apos;s five AI agents watch {sourceName} and copy a trade only when the price gap still clears its bar after fees, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
+            Miokuri&apos;s five AI agents watch {sourceName} and leveraged perp markets, and copy a trade only when the edge still clears its bar after fees and funding, never above the price that was paid. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
           </p>
-          <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+          {/* The two markets, and exactly what is live in each */}
+          <div className="mt-5 flex flex-wrap gap-2 text-[12.5px]">
+            <button onClick={() => document.getElementById("two-markets")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-2 rounded-full border border-go/40 bg-go/10 px-3 py-1.5 text-paper hover:border-go">
+              <span className="h-1.5 w-1.5 rounded-full bg-go" aria-hidden />Prediction markets <span className="text-go">· live on pm-AMM</span>
+            </button>
+            <button onClick={() => document.getElementById("two-markets")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-2 rounded-full border border-hold/40 bg-hold/10 px-3 py-1.5 text-paper hover:border-hold">
+              <span className="h-1.5 w-1.5 rounded-full bg-hold" aria-hidden />Perps <span className="text-hold">· on paper, Pacifica &amp; Bullet</span>
+            </button>
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
             <button onClick={onTry} className="rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink hover:opacity-90">{NET.testMoney ? "Start with free test money" : "Connect your wallet"}</button>
             <button onClick={() => document.getElementById("track-record")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="text-[14px] text-mute hover:text-paper">See its record ↓</button>
             <button onClick={onWatch} className="text-[14px] text-mute hover:text-paper">Watch it work ↓</button>
@@ -97,6 +106,7 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
         <Stat v={<Counter value={s.totals.receipts + (s.perps?.receipts?.length ?? 0)} />} k="Receipts anyone can check" />
       </section>
 
+      <TwoMarkets s={s} />
       <DecisionGraph s={s} />
       <TrackRecord s={s} />
       <StrategyLibrary s={s} onPractice={onTry} />
@@ -259,4 +269,82 @@ function Step({ n, title, children }: { n: string; title: string; children: Reac
       <div><p className="text-[16px] text-paper">{title}</p><p className="mt-0.5 text-[13.5px] leading-relaxed text-mute">{children}</p></div>
     </li>
   );
+}
+
+/**
+ * The two markets Miokuri works on, side by side, with what is actually live in each. Prediction markets: real trades
+ * on pm-AMM mirrors (test money on devnet), copyable by hand or by Autopilot. Perps: the same crew decides, with fees
+ * and funding counted, and writes a receipt, but on paper: nothing is traded. Numbers come from the desk, live.
+ */
+function TwoMarkets({ s }: { s: Any }) {
+  const rows: Any[] = s.perps?.rows ?? [];
+  const wouldCopy = rows.filter((r) => r.verdict.verdict === "paper_copy").length;
+  const symbols = new Set(rows.map((r) => r.quote.symbol)).size;
+  const venues = [...new Set(rows.map((r) => r.quote.venue))];
+  const topPerps = [...rows].sort((a, b) => Math.abs(b.verdict.movePct) - Math.abs(a.verdict.movePct)).slice(0, 3);
+  const topMarkets = [...(s.markets ?? [])].filter((m: Any) => m.pSource != null && m.pAmm != null)
+    .sort((a: Any, b: Any) => Math.abs(b.pSource - b.pAmm) - Math.abs(a.pSource - a.pAmm)).slice(0, 3);
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  return (
+    <section className="mt-14 scroll-mt-6" id="two-markets" aria-label="Two markets, one crew">
+      <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Two markets, one crew</h2>
+      <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-mute">The same five seats and the same fixed Risk gates on both. What changes is the cost they check: fees and price impact on prediction markets, fees and funding on perps.</p>
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        <article className="rounded-2xl border border-go/30 bg-ink-2/60 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-[22px]">Prediction markets</h3>
+            <span className="rounded-full bg-go/15 px-2.5 py-0.5 text-[12px] text-go">Live · {NET.testMoney ? "test money, devnet" : "real USDC"}</span>
+          </div>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">Polymarket questions mirrored on pm-AMM on Solana. The crew buys when the gap survives costs; you copy any decision by hand or let Autopilot do it from a wallet you own.</p>
+          <div className="num mt-4 grid grid-cols-4 gap-2 text-center">
+            <Mini v={s.markets?.length ?? 0} k="markets" />
+            <Mini v={s.totals?.receipts ?? 0} k="decisions" />
+            <Mini v={s.totals?.copied ?? 0} k="bought" tone="text-go" />
+            <Mini v={s.totals?.refused ?? 0} k="said no" tone="text-wash" />
+          </div>
+          <ul className="num mt-4 space-y-1.5 text-[12.5px]">
+            {topMarkets.map((m: Any) => {
+              const g = m.pSource - m.pAmm;
+              return (
+                <li key={m.pda} className="flex items-center justify-between gap-3 border-t border-line pt-1.5">
+                  <span className="truncate font-sans text-paper/90">{String(m.name).replace(/^Will /, "").replace(/\?$/, "")}</span>
+                  <span className="shrink-0 text-mute">pm-AMM {(m.pAmm * 100).toFixed(0)}% · {sourceShort(m)} {(m.pSource * 100).toFixed(0)}% · <span className={Math.abs(g) >= 0.03 ? "text-go" : ""}>{g >= 0 ? "+" : "−"}{Math.abs(g * 100).toFixed(1)} pts</span></span>
+                </li>
+              );
+            })}
+          </ul>
+          <button onClick={() => go("track-record")} className="mt-4 text-[13px] text-go hover:underline">See every decision and its receipt ↓</button>
+        </article>
+
+        <article className="rounded-2xl border border-hold/30 bg-ink-2/60 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-[22px]">Perps</h3>
+            <span className="rounded-full bg-hold/15 px-2.5 py-0.5 text-[12px] text-hold">On paper · never traded</span>
+          </div>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">Leveraged markets on {venues.length ? venues.join(" and ") : "Solana perp venues"}. For each, the crew asks whether copying the crowd&apos;s side for a day would pay for getting in, getting out and the funding, and writes the answer as a receipt. No money moves yet.</p>
+          <div className="num mt-4 grid grid-cols-4 gap-2 text-center">
+            <Mini v={symbols} k="markets" />
+            <Mini v={rows.length} k="venue reads" />
+            <Mini v={wouldCopy} k="would copy" tone="text-hold" />
+            <Mini v={rows.length - wouldCopy} k="let go" tone="text-wash" />
+          </div>
+          <ul className="num mt-4 space-y-1.5 text-[12.5px]">
+            {topPerps.map((r: Any) => (
+              <li key={`${r.quote.venue}:${r.quote.symbol}`} className="flex items-center justify-between gap-3 border-t border-line pt-1.5">
+                <span className="font-sans text-paper/90">{r.quote.symbol} <span className="text-dim">· {r.quote.venue}</span></span>
+                <span className="shrink-0 text-mute"><span className={r.verdict.movePct >= 0 ? "text-go" : "text-alert"}>{r.verdict.movePct >= 0 ? "+" : "−"}{Math.abs(r.verdict.movePct).toFixed(1)}%</span> 24h · <span className={r.verdict.verdict === "paper_copy" ? "text-hold" : "text-wash"}>{r.verdict.verdict === "paper_copy" ? `would copy ${r.verdict.side}` : "let go"}</span></span>
+              </li>
+            ))}
+            {topPerps.length === 0 && <li className="font-sans text-mute">Reading the perp venues…</li>}
+          </ul>
+          <button onClick={() => go("perps")} className="mt-4 text-[13px] text-hold hover:underline">See every perp verdict ↓</button>
+        </article>
+      </div>
+    </section>
+  );
+}
+
+const sourceShort = (m: Any) => (m.sourceName ?? "Polymarket").split(" ")[0];
+function Mini({ v, k, tone = "text-paper" }: { v: number; k: string; tone?: string }) {
+  return <div className="rounded-xl border border-line bg-ink/40 px-2 py-2"><p className={`text-[20px] leading-none ${tone}`}>{v}</p><p className="mt-1 font-sans text-[11px] text-dim">{k}</p></div>;
 }

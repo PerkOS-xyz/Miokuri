@@ -5,9 +5,9 @@ export const BRAND = {
   kanji: process.env.NEXT_PUBLIC_AGENT_KANJI || "見送り",
   seal: process.env.NEXT_PUBLIC_AGENT_SEAL || "見",
   meaning: process.env.NEXT_PUBLIC_AGENT_MEANING || "miokuri (mi-o-ku-ri): to watch the market and let a trade go by",
-  descriptor: "The Solana Trading Agent",
+  descriptor: "Copy trading for prediction markets & perps",
   builtBy: "Built by PerkOS",
-  tagline: "Copies an outside signal only when the edge still clears the cost of copying, and keeps a receipt for every decision, including every no.",
+  tagline: "An AI desk that copies prediction-market and perp trades on Solana only when the edge survives fees and funding, and writes a receipt for every yes and every no.",
   /** The official X account. */
   x: process.env.NEXT_PUBLIC_AGENT_X || "MiokuriMarket",
   /**
