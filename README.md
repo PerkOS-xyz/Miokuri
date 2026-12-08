@@ -127,3 +127,11 @@ The agent wallet also needs a little devnet SOL for fees.
 - Mirror markets are resolved manually by the agent wallet (pm-AMM has no oracle), following the Polymarket rule.
 - Source PnL is unrealised, marked at the current Polymarket price.
 - Calls pasted from X are evidence level 1: paper only until they earn a record.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+
+## License
+
+[MIT](LICENSE)
