@@ -16,10 +16,10 @@ import { SEED } from "@/data/seed";
  */
 // The desk's data is kept apart per network, whatever DESK_KEY says: on mainnet the key always carries ":mainnet:",
 // so a mainnet desk can never read or overwrite devnet history (local, preview or production).
-// The production desk's data lives under the default key on the deployed host only. Anywhere else (a developer's
-// machine running `next dev` or `next start`, even with the shared database configured) the default is a separate
-// local namespace, so a local run can never read or write production's desk by accident.
-const BASE_KEY = process.env.DESK_KEY || (process.env.VERCEL ? "perkos-agent:desk:v1" : "perkos-agent:desk:local");
+// The production desk's data lives under the default key. A developer's machine sets DESK_KEY (.env.development.local)
+// to its own namespace. Do not infer "deployed" from host env vars here: they are not set in every runtime (the proxy
+// and some functions run without VERCEL), and a wrong guess splits production's data across two keys.
+const BASE_KEY = process.env.DESK_KEY || "perkos-agent:desk:v1";
 const KEY = NET.isMainnet && !BASE_KEY.includes(":mainnet:") ? `${BASE_KEY.replace(/:v1$/, "")}:mainnet:v1` : BASE_KEY;
 /**
  * Writer lease. It is not renewed: every route that writes sets `maxDuration = 60`, so the lease (90 s)
