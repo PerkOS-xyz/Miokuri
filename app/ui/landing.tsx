@@ -34,7 +34,9 @@ const VERDICT: Record<string, { word: string; tone: string }> = {
  * is (with a live example), what they can do here, the crew replaying its last real decisions seat by seat, and
  * what it is watching. One primary action: try it with test money.
  */
-export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: () => void; onWatch: () => void; onOpenMarket: (i: number) => void }) {
+export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; onTry: () => void; onTest?: () => void; onWatch: () => void; onOpenMarket: (i: number) => void }) {
+  // On devnet the first button gives a throwaway wallet in this browser, funded with test money: no extension, no sign-up.
+  const start = NET.testMoney && onTest ? onTest : onTry;
   const recent: Any[] = s.receipts.slice(0, 5);
   const [pick, setPick] = useState(0);
   const r = recent[Math.min(pick, recent.length - 1)];
@@ -64,7 +66,8 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
             </button>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <button onClick={onTry} className="rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink hover:opacity-90">{NET.testMoney ? "Start with free test money" : "Connect your wallet"}</button>
+            <button onClick={start} className="rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink hover:opacity-90">{NET.testMoney ? "Start with free test money" : "Connect your wallet"}</button>
+            {NET.testMoney && onTest && <button onClick={onTry} className="text-[14px] text-mute hover:text-paper">or connect Phantom / Solflare</button>}
             <button onClick={() => document.getElementById("track-record")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="text-[14px] text-mute hover:text-paper">See its record ↓</button>
             <button onClick={onWatch} className="text-[14px] text-mute hover:text-paper">Watch it work ↓</button>
           </div>
@@ -236,10 +239,13 @@ export function Landing({ s, onTry, onWatch, onOpenMarket }: { s: Any; onTry: ()
 
       <div className="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line px-6 py-5">
         <div>
-          <p className="text-[15px] text-paper">Ready to try? It takes a wallet and about a minute.</p>
+          <p className="text-[15px] text-paper">{NET.testMoney ? "Ready to try? No wallet needed: a test wallet in this browser, funded in seconds." : "Ready to try? It takes a wallet and about a minute."}</p>
           <a className="link mt-1 inline-block text-[12.5px] text-mute" href={`https://x.com/${s.brand?.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">Follow @{s.brand?.x ?? "MiokuriMarket"} on X for every decision ↗</a>
         </div>
-        <button onClick={onTry} className="rounded-xl border border-paper/40 px-4 py-2.5 text-[14px] text-paper hover:bg-paper hover:text-ink">{NET.testMoney ? "Start with free test money" : "Connect your wallet"}</button>
+        <div className="flex flex-wrap items-center gap-3">
+          {NET.testMoney && onTest && <button onClick={onTry} className="text-[13px] text-mute hover:text-paper">Connect Phantom / Solflare</button>}
+          <button onClick={start} className="rounded-xl border border-paper/40 px-4 py-2.5 text-[14px] text-paper hover:bg-paper hover:text-ink">{NET.testMoney ? "Start with free test money" : "Connect your wallet"}</button>
+        </div>
       </div>
 
       <div className="mt-16 flex items-center gap-4">

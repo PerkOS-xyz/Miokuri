@@ -360,7 +360,7 @@ export default function Page() {
 
 
         {!connected ? (
-          <Landing s={s} onTry={() => connect("me")} onWatch={() => document.getElementById("desk-live")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          <Landing s={s} onTry={() => connect("me")} onTest={() => { afterConnect.current = "me"; wallet?.useBrowser?.(); }} onWatch={() => document.getElementById("desk-live")?.scrollIntoView({ behavior: "smooth", block: "start" })}
             onOpenMarket={(i) => { setMarketIdx(i); setView("me"); }} />
         ) : (
         /* What it is, and the number that says it */
