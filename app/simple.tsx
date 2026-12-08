@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskToday } from "./ui/desk-today";
 import { NET } from "@/lib/network";
 
 import { useMemo, useState } from "react";
@@ -95,6 +96,8 @@ export default function SimpleDesk(p: Props) {
     && deal && deal.breakEven <= last.risk.mandate.maxAvgPrice && !me?.copies.some((c) => c.receiptId === last.id);
   const held = me?.positions.filter((x) => x.yes + x.no > 0) ?? [];
 
+  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
   const buy = async () => {
     setPassed(false);
     if (copyable) await t.buy(m.pda, pick, amt, { receiptId: last.id, marketPda: m.pda, side: pick, maxAvgPrice: last.risk.mandate.maxAvgPrice, headline: last.headline } as CopyRequest);
@@ -102,7 +105,7 @@ export default function SimpleDesk(p: Props) {
   };
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] max-w-[1120px] flex-col px-4 pb-10 pt-4 sm:px-6">
+    <div className="desk mx-auto flex min-h-[100dvh] max-w-[1240px] flex-col px-4 pb-10 pt-4 sm:px-6 lg:px-8">
       <header className="flex flex-wrap items-center gap-3">
         <button onClick={p.goDesk} className="flex items-center gap-2" title="Miokuri's public desk">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -118,6 +121,8 @@ export default function SimpleDesk(p: Props) {
 
       <StartHere s={s} me={me} conn={conn} usdc={conn ? wallet.balances?.usdc ?? 0 : 0} t={t} connect={() => p.connect("stay")}
         open={(i, sd, a) => { setMarketIdx(i); setSide(sd); setAmt(a); setAsk(null); document.getElementById("your-move")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
+
+      {conn && me && <DeskToday wallet={wallet} me={me} onPractice={() => goTo("practice-card")} onAutopilot={() => goTo("autopilot-card")} />}
 
       {markets.length > 1 && (
         <nav className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1 text-[13px]" aria-label="Markets">
@@ -294,35 +299,60 @@ export default function SimpleDesk(p: Props) {
             </div>
           </section>
 
-          <section className="mt-6" aria-label="Your money">
-            <h2 className="font-display text-[22px]">Your money</h2>
-            {!conn ? <p className="mt-2 text-[14px] text-mute">{NET.testMoney ? "Connect a wallet and get free test money to try it." : "Connect your wallet with some USDC to try it."}</p> : (
-              <>
-                <p className="num mt-1 text-2xl">{usd(wallet.balances?.usdc ?? 0)} <span className="text-[13px] text-mute">{NET.money}</span></p>
-                {held.length === 0 ? <p className="mt-2 text-[14px] text-mute">You don&apos;t hold anything yet.</p> : (
-                  <ul className="mt-3 space-y-3">
-                    {held.map((x) => {
-                      const sideHeld = x.no > x.yes ? "NO" : "YES", n = Math.max(x.no, x.yes);
-                      const now = x.valueAtSource ?? x.valueAtAmm ?? 0, diff = now - x.spentHere;
-                      return (
-                        <li key={x.pda} className="border-t border-line pt-3 text-[14px] leading-relaxed">
-                          <p className="text-paper">{x.name.replace(/\?$/, "")}: <b className="font-medium">{sideHeld}</b></p>
-                          <p className="text-mute">If {sideHeld} happens you get <span className="num text-paper">{usd(n)}</span>. You put in <span className="num">{usd(x.spentHere)}</span>; it&apos;s worth <span className="num">{usd(now)}</span> today <span className={`num ${diff >= 0 ? "text-go" : "text-wash"}`}>({diff >= 0 ? "+" : "−"}{usd(Math.abs(diff))})</span>.</p>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </>
-            )}
-          </section>
-
-          {conn && me && <Autopilot wallet={wallet} me={me} reloadMe={p.reloadMe} />}
-          {conn && me && wallet?.publicKey && <Practice s={s} me={me} wallet={wallet} reloadMe={p.reloadMe} />}
-          {conn && me && wallet?.publicKey && <CreatorStudio s={s} me={me} wallet={wallet} reloadMe={p.reloadMe} />}
-          {conn && me && wallet?.publicKey && <ProPlan me={me} wallet={wallet.publicKey.toBase58()} reloadMe={p.reloadMe} />}
+          {!conn && (
+            <section className="mt-6" aria-label="Your money">
+              <h2 className="font-display text-[22px]">Your money</h2>
+              <p className="mt-2 text-[14px] text-mute">{NET.testMoney ? "Connect a wallet and get free test money to try it." : "Connect your wallet with some USDC to try it."}</p>
+            </section>
+          )}
         </aside>
       </div>
+
+      {/* Your side of the desk: what you hold, practice and costs on the left; the autopilot on the right; publishing below. */}
+      {conn && me && (
+        <>
+          <div className="mt-10 grid items-start gap-5 lg:grid-cols-2">
+            <div className="min-w-0 space-y-5">
+              <div className="desk-cell" id="positions-card">
+                <section className="rounded-2xl border border-line p-5" aria-label="Your positions">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <h2 className="whitespace-nowrap font-display text-[22px]">Your positions</h2>
+                    <span className="text-[12px] text-dim">valued at {sourceName}&apos;s price now</span>
+                  </div>
+                  {held.length === 0 ? (
+                    <p className="mt-3 text-[14px] leading-relaxed text-mute">No open positions yet. Pick a side above to see what you could get back before you sign anything.</p>
+                  ) : (
+                    <ul className="mt-3 divide-y divide-line">
+                      {held.map((x) => {
+                        const sideHeld = x.no > x.yes ? "NO" : "YES", n = Math.max(x.no, x.yes);
+                        const now = x.valueAtSource ?? x.valueAtAmm;
+                        const diff = now == null ? null : now - x.spentHere;
+                        return (
+                          <li key={x.pda} className="py-3 text-[14px]">
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="min-w-0 text-paper">{x.name.replace(/\?$/, "")}</p>
+                              <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11.5px] ${sideHeld === "YES" ? "border-src/40 text-src" : "border-accent/40 text-[var(--src)]"}`}>{sideHeld}</span>
+                            </div>
+                            <div className="num mt-2 grid grid-cols-3 gap-2 text-[13px]">
+                              <div><p className="font-sans text-[11px] text-dim">Put in</p><p className="text-mute">{usd(x.spentHere)}</p></div>
+                              <div><p className="font-sans text-[11px] text-dim">Worth now</p><p className="text-paper">{now == null ? "—" : usd(now)}{diff != null && <span className={`ml-1 text-[12px] ${diff >= 0 ? "text-go" : "text-paper/70"}`}>{diff >= 0 ? "+" : "−"}{usd(Math.abs(diff))}</span>}</p></div>
+                              <div><p className="font-sans text-[11px] text-dim">If {sideHeld} happens</p><p className="text-paper">{usd(n)}</p></div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              </div>
+              {wallet?.publicKey && <div className="desk-cell" id="practice-card"><Practice s={s} me={me} wallet={wallet} reloadMe={p.reloadMe} /></div>}
+              {wallet?.publicKey && <div className="desk-cell"><ProPlan me={me} wallet={wallet.publicKey.toBase58()} reloadMe={p.reloadMe} /></div>}
+            </div>
+            <div className="desk-cell min-w-0" id="autopilot-card"><Autopilot wallet={wallet} me={me} reloadMe={p.reloadMe} /></div>
+          </div>
+          {wallet?.publicKey && <div className="desk-cell mt-5"><CreatorStudio s={s} me={me} wallet={wallet} reloadMe={p.reloadMe} /></div>}
+        </>
+      )}
 
       <footer className="mt-auto pt-10 text-[12px] text-dim">{NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number. <a className="link" href={`https://x.com/${s.brand?.x ?? "MiokuriMarket"}`} target="_blank" rel="noreferrer">@{s.brand?.x ?? "MiokuriMarket"} on X ↗</a></footer>
     </div>

@@ -175,7 +175,7 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
               <Safety rows={[
                 ["Worst case", `${usd(worst)}: the ${usd(ap.spent.total)} already in trades could end at $0, plus the most it can still spend`],
                 ["Can still spend", `${usd(leftToday)} today, ${usd(leftTotal)} in total`],
-                ["Never", "your own wallet, other apps, or withdrawing to anyone but you"],
+                ["Never", "your own wallet, or any app but pm-AMM. Even with Miokuri's key, at most the daily cap can leave this wallet in a day"],
                 ["Stop it", "Pause here, or Revoke on Solana below: one signature"],
               ]} />
             );

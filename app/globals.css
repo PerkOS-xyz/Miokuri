@@ -117,3 +117,28 @@ body > [id^="dynamic-"] { position: relative; z-index: 2147483000; }
 
 /* The PerkOS mark (two shapes that read as a P), drawn from the real logo file as a mask and filled with the theme gradient. */
 .perkos-mark { display: inline-block; aspect-ratio: 284 / 239; background: var(--sol); -webkit-mask: url(/brand/perkos-mark.svg) center / contain no-repeat; mask: url(/brand/perkos-mark.svg) center / contain no-repeat; }
+
+/* ── My desk (Simple): a personal dashboard with depth, not flat boxes on a flat page ─────────────── */
+.desk-overview {
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--go) 6%, transparent), transparent 55%),
+    var(--ink-2);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 18px 40px rgb(0 0 0 / 0.25);
+  animation: desk-enter 220ms ease-out both;
+}
+.desk-signature { height: 2px; background: var(--sol); opacity: 0.9; }
+/* Every card on the desk: a lifted surface with a soft top highlight. */
+.desk .rounded-2xl.border {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ink-3) 60%, var(--ink-2)), var(--ink-2) 62%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 12px 32px rgb(0 0 0 / 0.18);
+  transition: border-color 160ms ease;
+}
+.desk .rounded-2xl.border:hover { border-color: color-mix(in srgb, var(--src) 35%, var(--line)); }
+/* Cards placed in the grid size to their row, not to the margins they had when stacked. */
+.desk-cell > section { margin-top: 0; height: 100%; }
+@keyframes desk-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .desk-overview { animation: none; }
+  .desk .rounded-2xl.border { transition: none; }
+}
