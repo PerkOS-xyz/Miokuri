@@ -27,3 +27,11 @@ export async function pacificaDaily(symbol: string, days = 31): Promise<{ closes
   if (!closes.length) throw new Error(`Pacifica has no candles for ${symbol}`);
   return { closes, mark: closes[closes.length - 1] };
 }
+
+/** Hourly candles (open time and open price, oldest first) from `startMs` to now. Public, no key. */
+export async function pacificaHourly(symbol: string, startMs: number): Promise<{ t: number; o: number }[]> {
+  const res = await fetch(`${BASE}/kline?symbol=${encodeURIComponent(symbol)}&interval=1h&start_time=${Math.floor(startMs)}&end_time=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+  if (!res.ok) throw new Error(`Pacifica ${res.status}`);
+  const body = (await res.json()) as { data?: { t: number; o: string }[] };
+  return (body.data ?? []).map((r) => ({ t: Number(r.t), o: Number(r.o) })).filter((r) => r.o > 0).sort((a, b) => a.t - b.t);
+}

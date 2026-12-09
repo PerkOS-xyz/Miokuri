@@ -251,6 +251,8 @@ export interface DeskData {
   /** Paper perps: the latest read of every watched market, and a receipt each time a verdict changes (or hourly). */
   perps: { at: number; rows: { quote: import("./perps/gate").PerpQuote; verdict: import("./perps/gate").PerpVerdict }[]; failed: string[] } | null;
   perpReceipts: PerpReceipt[];
+  /** Every paper perps call in compact form, graded once its hold period is over (lib/perps/score.ts). */
+  perpCalls?: import("./perps/score").PerpCall[];
   perpSeq: number;
   stakeToday: { day: string; n: number };
   visitorTrades: { wallet: string; tx: string; side: string; usdc: number; marketPda: string; ts: number; /** Receipt id, when the visitor copied a decision. */ copyOf?: string; /** Placed by the autopilot with the visitor's delegated permission. */ auto?: boolean; /** Miokuri's fee paid in the same transaction, read from the chain (treasury part). */ fee?: number; /** The fee's liquidity-fund part, read from the chain. */ pool?: number; /** What the autopilot was following: "desk" or "strategy:<id>". */ via?: string }[];

@@ -1,4 +1,6 @@
 import { BRAND, MODELS, RAILS, SOLANA } from "./config";
+import { due as duePerps, grade as gradePerp, perpRecord, priceAt as perpPriceAt } from "./perps/score";
+import { pacificaHourly } from "./perps/pacifica";
 import { llmLive } from "./llm";
 import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOnly, writerOk } from "./store";
 import { receiptRoot } from "./receipt";
@@ -487,8 +489,42 @@ async function perpsTurn() {
   }));
   d.perpReceipts.push(...made);
   if (d.perpReceipts.length > 200) d.perpReceipts = d.perpReceipts.slice(-200);
+  await gradePerpCalls(d, made);
   if (made.length) { bust("bal"); log("risk", `Perps (paper): ${made.map((p) => `${p.quote.venue} ${p.quote.symbol} ${p.verdict.verdict === "paper_copy" ? "would copy" : "let go"}`).join(", ")}${failed.length ? ` · unreachable: ${failed.join(", ")}` : ""}`); }
   save();
+}
+
+/**
+ * Keep every paper call in compact form (the full receipts only last about a day) and grade the ones whose hold is
+ * over with the price at that moment, from the venue's public hourly candles. A grade failing to load waits for the
+ * next turn.
+ */
+async function gradePerpCalls(d: ReturnType<typeof load>, made: PerpReceipt[]) {
+  const calls = (d.perpCalls ??= []);
+  const have = new Set(calls.map((c) => c.id));
+  for (const p of [...d.perpReceipts.filter((x) => !have.has(x.id)), ...made.filter((x) => !have.has(x.id))]) {
+    if (have.has(p.id)) continue;
+    have.add(p.id);
+    calls.push({ id: p.id, ts: p.ts, venue: p.quote.venue, symbol: p.quote.symbol, side: p.verdict.side, verdict: p.verdict.verdict, mark: p.quote.mark,
+      feesBps: p.verdict.feesBps, fundingBps: p.verdict.fundingBps, holdHours: p.assumptions?.holdHours ?? PERP_GATE.holdHours });
+  }
+  calls.sort((a, b) => a.ts - b.ts);
+  const pending = duePerps(calls);
+  const bySymbol = new Map<string, typeof pending>();
+  for (const c of pending) bySymbol.set(c.symbol, [...(bySymbol.get(c.symbol) ?? []), c]);
+  let n = 0;
+  for (const [symbol, cs] of bySymbol) {
+    try {
+      const candles = await pacificaHourly(symbol, Math.min(...cs.map((c) => c.ts)) + 3_600_000);
+      for (const c of cs) {
+        const exit = perpPriceAt(candles, c.ts + c.holdHours * 3_600_000);
+        if (exit == null) continue;
+        calls[calls.indexOf(c)] = gradePerp(c, exit); n++;
+      }
+    } catch (e) { log("risk", `Perps grading: ${symbol} prices unavailable (${short(e, 80)})`); }
+  }
+  if (calls.length > 3000) d.perpCalls = calls.slice(-3000);
+  if (n) log("risk", `Perps (paper): graded ${n} call${n === 1 ? "" : "s"} after their ${PERP_GATE.holdHours} h hold`);
 }
 
 /** Autolearning step: read the desk's own receipts, move at most one bounded setting per source, anchor each lesson. */
@@ -630,7 +666,7 @@ export async function snapshot() {
         minEdgeBps: set ? (set.minEdgeBps ?? d.strategy!.minEdgeBps) : null, weight: set?.weight ?? null, learned: d.learned[s.id] ?? null };
     }),
     judge: { id: j.id, name: j.name, live: j.live() },
-    perps: d.perps ? { at: d.perps.at, failed: d.perps.failed, rows: d.perps.rows,
+    perps: d.perps ? { at: d.perps.at, failed: d.perps.failed, rows: d.perps.rows, record: perpRecord(d.perpCalls ?? []),
       receipts: d.perpReceipts.slice(-30).reverse().map((p) => ({ ...p, anchorUrl: p.anchor?.tx ? anc.url(p.anchor.tx) : null })) } : null,
     learning: { on: learningOn(), total: d.lessons.length,
       lessons: d.lessons.slice(-20).reverse().map((l) => ({ ...l, sourceLabel: d.sources.find((x) => x.id === l.sourceId)?.label ?? l.sourceId, anchorUrl: l.anchor?.tx ? anc.url(l.anchor.tx) : null })) },

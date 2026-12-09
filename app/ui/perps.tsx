@@ -23,6 +23,7 @@ export function PerpsPaper({ perps }: { perps: Any }) {
       <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-mute">
         On paper only, no money moves. The question: if a day&apos;s move kept going, would it pay for getting in, getting out and the funding? The rule assumes half of yesterday&apos;s move repeats, and <span className="text-paper">it isn&apos;t validated yet</span>: daily moves rarely carry over. Each row says how big a move it would take just to cover the costs. Prices and funding are read from public APIs.
       </p>
+      <PerpsRecord r={perps.record} />
       <div className="mt-3 overflow-x-auto">
         <table className="num w-full min-w-[520px] text-[12.5px]">
           <thead className="text-[10.5px] uppercase tracking-wider text-dim">
@@ -67,5 +68,26 @@ export function PerpsPaper({ perps }: { perps: Any }) {
       )}
       {perps.failed?.length ? <p className="mt-2 text-[11.5px] text-dim">Unreachable this turn: {perps.failed.join(", ")}.</p> : null}
     </section>
+  );
+}
+
+/** The rule's own report card: every call graded with the price after its 24 h hold, after its own fees and funding. */
+function PerpsRecord({ r }: { r: Any }) {
+  if (!r) return null;
+  const bps = (x: number | null) => (x == null ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)} bps`);
+  const hrs: number | null = r.nextInHours ?? null;
+  return (
+    <div className="mt-3 rounded-lg border border-line px-4 py-3 text-[12.5px] leading-relaxed">
+      <p className="text-paper">How the rule is doing, graded after 24 h</p>
+      {r.graded > 0 ? (
+        <p className="num mt-1 text-mute">
+          &ldquo;Would copy&rdquo;: {r.wouldCopy.n} graded, average <span className={r.wouldCopy.avgBps > 0 ? "text-go" : "text-hold"}>{bps(r.wouldCopy.avgBps)}</span> after costs, {r.wouldCopy.positive} of {r.wouldCopy.n} positive.
+          {" "}&ldquo;Let go&rdquo;: {r.letGo.n} graded, a position would have averaged {bps(r.letGo.avgBps)}.
+        </p>
+      ) : (
+        <p className="mt-1 text-mute">No call is graded yet: each one is checked 24 h after it was made, against the price then.{hrs != null ? ` The first grades land in about ${hrs} h.` : ""}</p>
+      )}
+      <p className="mt-1 text-[11.5px] text-dim">A 1x position on the call&apos;s side, from the price at the call to the price 24 h later (Pacifica hourly candles), minus the fees and funding the call quoted. Nothing was traded.</p>
+    </div>
   );
 }
