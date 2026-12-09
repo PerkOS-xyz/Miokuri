@@ -61,9 +61,12 @@ export async function copyNow(id: string): Promise<CopyNow | null> {
   const barPts = Number(r.risk.gates.find((x) => x.id === "edge")?.detail.match(/needs ([\d.]+) pts/)?.[1] ?? NaN);
   const bar = Number.isFinite(barPts) ? barPts / 100 : null;
   const limit = r.risk.mandate?.maxAvgPrice ?? null;
-  const j = judgeCopyNow({ kind, stake: XRAY_STAKE, sharesOut: q.sharesOut, spot, crowd, limit, bar, closed: acct.resolved || acct.expired });
-  // Two markets, one question: for a price question, what the perp market implies for the same thing.
+  // Two markets, one question: for a price question, what the perp market implies for the same thing. Judged like
+  // Risk judges: against the lower of the crowd's and the perp's chance for this side.
   const perp = await perpView(mk.source.question || mk.name, Date.parse(mk.source.endDate) || mk.endTs * 1000, crowd == null ? null : side === "yes" ? crowd : 1 - crowd);
+  const perpSide = perp ? (side === "yes" ? perp.perpYes : 1 - perp.perpYes) : null;
+  const fair = crowd == null ? null : perpSide == null ? crowd : Math.min(crowd, perpSide);
+  const j = judgeCopyNow({ kind, stake: XRAY_STAKE, sharesOut: q.sharesOut, spot, crowd: fair, limit, bar, closed: acct.resolved || acct.expired });
   return { ...j, perp, stake: XRAY_STAKE, side, spot, crowd, limit, bar, copyFee: fee.fee, at: Date.now() };
 }
 

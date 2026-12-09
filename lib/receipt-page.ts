@@ -1,3 +1,4 @@
+import { exitFn } from "./exit";
 import { findReceipt, hydrate, load } from "./store";
 import { anchor, venue } from "./wiring";
 
@@ -29,13 +30,26 @@ export async function receiptPage(id: string) {
   let then: number | null = null;
   if (r.outcome === "COPIED" && ex && !ex.error) { verdict = "Bought"; then = ex.amountInUsdc / Math.max(ex.sharesOut, 1e-9); }
   else if (r.outcome === "PAPER" && ex && !ex.error) { verdict = "Practice"; then = ex.avgPrice; }
-  else if (r.outcome === "NOT_COPIED") { verdict = "Said no"; if (failed?.id === "edge" && r.risk.pAmm != null) then = tok(r.signal.side, r.risk.pAmm) + c.totalCost; }
+  // A no is judged by how the crowd moved since (its price for that side then, and now), never by a what-if gain.
+  else if (r.outcome === "NOT_COPIED") { verdict = "Said no"; if (failed?.id === "edge") then = tok(r.signal.side, r.signal.pSource); }
   else verdict = "Failed";
-  const perShare = then != null && now != null ? now - then : null;
+  // A buy is valued at what selling it back into the pool would pay now, like the record (not at the crowd's price).
+  let sellNow: number | null = null;
+  if ((verdict === "Bought" || verdict === "Practice") && then != null && market) {
+    const shares = ex && ex.sharesOut > 0 ? ex.sharesOut : 5 / then;
+    const x = (await exitFn(d))(market.pda, r.signal.side, shares);
+    sellNow = x == null || shares <= 0 ? null : x / shares;
+  }
+  const nowFor = verdict === "Said no" ? now : sellNow;
+  const perShare = then != null && nowFor != null ? nowFor - then : null;
   const judged = perShare != null && Date.now() - r.ts >= 10 * 60_000;
+  const c0 = (x: number) => `${Math.abs(Math.round(x * 100))}¢`;
   const result = !judged ? null
-    : verdict === "Said no" ? (perShare! < 0 ? { good: true, text: `Saying no avoided a ${Math.abs(Math.round(perShare! * 100))}¢-a-share loss so far` } : { good: false, text: `Saying no missed ${Math.round(perShare! * 100)}¢ a share so far` })
-    : { good: perShare! >= 0, text: `${perShare! >= 0 ? "Up" : "Down"} ${Math.abs(Math.round(perShare! * 100))}¢ a share at today's price` };
+    : verdict === "Said no"
+      ? (Math.abs(perShare!) < 0.005 ? { good: true, text: "Since then, the crowd's price for that side has barely moved" }
+        : perShare! < 0 ? { good: true, text: `Since then, the crowd moved ${c0(perShare!)} away from that side: the no looks right so far` }
+        : { good: false, text: `Since then, the crowd moved ${c0(perShare!)} toward that side: the no looks wrong so far` })
+      : { good: perShare! >= 0, text: `${perShare! >= 0 ? "Up" : "Down"} ${c0(perShare!)} a share at what selling would pay now` };
 
   return {
     id: r.id, ts: r.ts, outcome: r.outcome, verdict, side: r.signal.side,
@@ -52,7 +66,7 @@ export async function receiptPage(id: string) {
     fair: r.signal.perp ? Math.min(tok(r.signal.side, r.signal.pSource), tok(r.signal.side, r.signal.perp.perpYes)) : tok(r.signal.side, r.signal.pSource),
     math: { gap: c.gapGross, cost: c.totalCost, net: c.edgeNet, bar: Number(r.risk.gates.find((g) => g.id === "edge")?.detail.match(/needs ([\d.]+) pts/)?.[1] ?? NaN) / 100 },
     why: r.outcome === "NOT_COPIED" ? (failed ? GATE[failed.id] ?? failed.label : "the trader passed") : null,
-    headline: r.headline, then, now, result,
+    headline: r.headline, then, now: nowFor, result,
     /** The most Miokuri would pay a share, which a copy also respects. */
     limit: r.risk.mandate?.maxAvgPrice ?? null,
     usdc: ex && !ex.error && r.outcome === "COPIED" ? ex.amountInUsdc : null,

@@ -100,7 +100,7 @@ export default async function DecisionPage({ params }: Props) {
         <section className="mt-4 rounded-2xl border border-line p-5">
           <p className="text-[12.5px] text-mute">At today&apos;s price</p>
           {p.result ? <p className={`mt-2 text-[17px] ${p.result.good ? "text-go" : "text-hold"}`}>{p.result.text}.</p> : <p className="mt-2 text-[14px] text-mute">Judged once it&apos;s 10 minutes old.</p>}
-          {p.then != null && p.now != null && <p className="num mt-1 text-[13px] text-dim">{p.verdict === "Said no" ? "Would have cost" : "Paid"} {cents(p.then)} a share, costs included · the crowd&apos;s price now {cents(p.now)}. Markets haven&apos;t resolved: this moves with the price.</p>}
+          {p.then != null && p.now != null && <p className="num mt-1 text-[13px] text-dim">{p.verdict === "Said no" ? <>The crowd gave {p.side.toUpperCase()} {cents(p.then)} then · {cents(p.now)} now</> : <>Paid {cents(p.then)} a share, costs included · selling would pay {cents(p.now)} now</>}. Markets haven&apos;t resolved: this moves with the price.</p>}
         </section>
       )}
 
@@ -130,6 +130,8 @@ export default async function DecisionPage({ params }: Props) {
 function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType<typeof copyNow>>> }) {
   const S = x.side.toUpperCase();
   const crowd = x.crowd != null ? ` The crowd gives it ${Math.round(x.crowd * 100)}%.` : "";
+  // With a perp second opinion, the edge is measured against the lower of the two chances, as Risk does.
+  const ref = x.perp ? "the fair price (the lower of the crowd's and the perp's chance)" : "the crowd's chance";
   const box = x.verdict === "worth" ? "border-go/50 bg-go/5" : "border-line";
   const head = { worth: "Still worth copying", late: `${BRAND.kanji} Too late to copy`, "still-no": `${BRAND.kanji} Still a no`, "clears-now": "The gap clears the bar now", "gap-gone": `${BRAND.kanji} The gap is gone`, "no-reference": "Can't check it right now", closed: "This market has closed" }[x.verdict];
   return (
@@ -141,8 +143,8 @@ function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType
         {x.verdict === "late" && <>{S} costs {cents(x.allIn)} a share all in now{x.limit != null ? `, past the ${cents(x.limit)} limit Miokuri set` : ""}. Copying now would pay more than the trade was worth to the desk, so there is no copy button.{crowd}</>}
         {x.verdict === "gap-gone" && <>{S} costs {cents(x.allIn)} a share all in now, inside the {x.limit != null ? cents(x.limit) : ""} limit, but the crowd has moved: it gives {S} {x.crowd != null ? `${Math.round(x.crowd * 100)}%` : "less"}. Copying would no longer beat its costs, so there is no copy button.</>}
         {x.verdict === "no-reference" && <>{S} costs {cents(x.allIn)} a share all in now, but the crowd&apos;s price can&apos;t be read right now, so there&apos;s nothing to check the copy against. No copy button until it can.</>}
-        {x.verdict === "still-no" && <>Today {S} would cost {cents(x.allIn)} a share all in{x.edge != null ? `, ${pts(x.edge)} against the crowd's chance` : ""}{x.bar != null ? `, under the ${pts(x.bar)} bar` : ""}. {x.edge != null && x.edge > 0 ? "It beats its costs, but not by enough to clear the bar." : "The costs still eat the gap."}</>}
-        {x.verdict === "clears-now" && <>Today {S} would cost {cents(x.allIn)} a share all in, {x.edge != null ? pts(x.edge) : ""} under the crowd&apos;s chance, above the {x.bar != null ? pts(x.bar) : ""} bar. Miokuri re-checks on its next turn and only buys after its own checks.</>}
+        {x.verdict === "still-no" && <>Today {S} would cost {cents(x.allIn)} a share all in{x.edge != null ? `, ${pts(x.edge)} under ${ref}` : ""}{x.bar != null ? `, under the ${pts(x.bar)} bar` : ""}. {x.edge != null && x.edge > 0 ? "It beats its costs, but not by enough to clear the bar." : "The costs still eat the gap."}</>}
+        {x.verdict === "clears-now" && <>Today {S} would cost {cents(x.allIn)} a share all in, {x.edge != null ? pts(x.edge) : ""} under {ref}, above the {x.bar != null ? pts(x.bar) : ""} bar. Miokuri re-checks on its next turn and only buys after its own checks.</>}
         {x.verdict === "closed" && <>Nothing can be bought here any more.</>}
       </p>
       {x.verdict === "worth" && (
