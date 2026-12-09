@@ -1,4 +1,5 @@
 import { NET } from "@/lib/network";
+import { Track, TrackedLink } from "@/app/ui/track";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -71,6 +72,7 @@ export default async function DecisionPage({ params }: Props) {
   const canCopy = (p.verdict === "Bought" || p.verdict === "Practice") && p.limit != null && xr?.verdict === "worth";
   return (
     <main className="mx-auto max-w-[760px] px-5 pb-24 pt-10">
+      <Track e="receipt_view" />
       <Link href="/" className="text-[13px] text-mute hover:text-paper">← {BRAND.name} · {BRAND.descriptor}</Link>
       <p className="mt-8 text-[12.5px] uppercase tracking-[0.14em] text-sol">Decision {p.id} · {new Date(p.ts).toUTCString().replace(/:\d\d GMT/, " UTC")}</p>
       <h1 className="mt-2 font-display text-[34px] leading-tight sm:text-[40px]">{shortQ(p.question)}?</h1>
@@ -117,7 +119,7 @@ export default async function DecisionPage({ params }: Props) {
       </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <a href={share} target="_blank" rel="noreferrer" className={`rounded-xl px-5 py-2.5 text-[14px] font-medium ${canCopy ? "border border-line text-paper hover:border-paper/60" : "bg-paper text-ink hover:opacity-90"}`}>Share on X</a>
+        <TrackedLink e="share_click" external href={share} className={`rounded-xl px-5 py-2.5 text-[14px] font-medium ${canCopy ? "border border-line text-paper hover:border-paper/60" : "bg-paper text-ink hover:opacity-90"}`}>Share on X</TrackedLink>
         <Link href="/#track-record" className="rounded-xl border border-line px-4 py-2.5 text-[13.5px] text-paper hover:border-paper/60">See the whole record</Link>
       </div>
       <p className="mt-4 text-[13px] text-mute">Saw a trade somewhere else? <Link href="/x" className="link text-paper">X-ray any Polymarket link</Link> to see what copying it costs now.</p>
@@ -149,7 +151,7 @@ function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType
       </p>
       {x.verdict === "worth" && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <a href={`/?copy=${id}`} className="rounded-xl bg-go px-5 py-2.5 text-[14px] font-medium text-ink hover:opacity-90">Copy this trade · ${x.stake}{NET.isMainnet ? "" : " of test money"}</a>
+          <TrackedLink e="copy_open" href={`/?copy=${id}`} className="rounded-xl bg-go px-5 py-2.5 text-[14px] font-medium text-ink hover:opacity-90">Copy this trade · ${x.stake}{NET.isMainnet ? "" : " of test money"}</TrackedLink>
           <span className="text-[12px] text-dim">Your wallet signs. If the price passes {cents(x.limit!)} before you do, nothing is bought.</span>
         </div>
       )}

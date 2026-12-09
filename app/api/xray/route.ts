@@ -1,4 +1,5 @@
 import { handle } from "@/lib/http";
+import { countEvent } from "@/lib/funnel";
 import { allowShared, tooMany } from "@/lib/rate";
 import { checkLink, copyNow, getCheck } from "@/lib/xray";
 
@@ -19,7 +20,9 @@ export async function POST(req: Request) {
     const tp = b.theirPrice == null || (b.theirPrice as unknown) === "" ? null : Number(b.theirPrice);
     if (tp != null && !(tp > 0 && tp < 1)) throw new Error("what they paid must be between 1¢ and 99¢");
     const market = typeof b.market === "string" && /^[a-z0-9-]{3,200}$/i.test(b.market) ? b.market : undefined;
-    return checkLink({ url: String(b.url ?? "").slice(0, 400), side, usdc, theirPrice: tp, market });
+    const out = await checkLink({ url: String(b.url ?? "").slice(0, 400), side, usdc, theirPrice: tp, market });
+    if ("id" in out) await countEvent("xray_check").catch(() => undefined);
+    return out;
   });
 }
 

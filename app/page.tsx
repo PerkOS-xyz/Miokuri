@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "./ui/track";
 import { TwoMarketsBlock } from "./ui/two-markets";
 import { seatTitle } from "@/lib/crew";
 import Link from "next/link";
@@ -185,6 +186,11 @@ export default function Page() {
   }, [addr]);
 
   /** "Copy this decision": open the visitor's wallet with this receipt's market, side and price limit ready to sign. */
+  // Funnel: one home view per page load, one "connect" per wallet address.
+  useEffect(() => { track("home_view"); }, []);
+  const trackedAddr = useRef("");
+  useEffect(() => { if (connected && addr && trackedAddr.current !== addr) { trackedAddr.current = addr; track("connect"); } }, [connected, addr]);
+
   const copyDecision = useCallback((r: Any) => {
     setCopyReq({ receiptId: r.id, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate.maxAvgPrice, headline: r.headline });
     // The panel may not be on the page yet (the desk is still loading): try for a few seconds.
@@ -661,7 +667,7 @@ export default function Page() {
                             const mk = s.markets.find((x: Any) => x.pda === r.signal.marketPda);
                             const now = mk?.pAmm == null ? null : r.signal.side === "yes" ? mk.pAmm : 1 - mk.pAmm;
                             if (now != null && now >= r.risk.mandate.maxAvgPrice) return <span className="text-dim" title="A copy keeps the agent's own price limit">Price moved past its {(r.risk.mandate.maxAvgPrice * 100).toFixed(1)}c limit (now {(now * 100).toFixed(1)}c){r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</span>;
-                            return <button onClick={() => copyDecision(r)} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? `Copy · ${stake} ${NET.unit}` : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>;
+                            return <button onClick={() => { track("copy_open"); copyDecision(r); }} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? `Copy · ${stake} ${NET.unit}` : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>;
                           })()}
                           <a className="link" href={`/api/receipt/${r.id}`} target="_blank" rel="noreferrer">raw bytes</a>
                           <span>inference ${r.inferenceUsd.toFixed(5)}</span>

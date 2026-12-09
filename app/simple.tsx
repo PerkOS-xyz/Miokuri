@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "./ui/track";
 import { CrewActivity } from "./ui/crew-activity";
 import { DeskToday } from "./ui/desk-today";
 import { NET } from "@/lib/network";
@@ -108,6 +109,7 @@ export default function SimpleDesk(p: Props) {
 
   const buy = async () => {
     setPassed(false);
+    if (copyable) track("copy_sign");
     if (copyable) await t.buy(m.pda, pick, amt, { receiptId: buyRx.id, marketPda: m.pda, side: pick, maxAvgPrice: buyRx.risk.mandate.maxAvgPrice, headline: buyRx.headline } as CopyRequest);
     else await t.buy(m.pda, pick, amt);
   };

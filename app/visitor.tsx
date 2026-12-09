@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "./ui/track";
 import { NET } from "@/lib/network";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
@@ -219,7 +220,7 @@ function TradeMirrors({ wallet, me, markets, copy, onCopyDone, onTrade, connect,
     <div>
       {t.low(stake) && <FundsCallout t={t} stake={stake} />}
       {copy && <CopyCard copy={copy} stake={stake} busy={t.busy === "copy:" + copy.receiptId} needFunds={t.low(stake)}
-        onCopy={async () => { if (await t.buy(copy.marketPda, copy.side, stake, copy)) onCopyDone(); }} cancel={onCopyDone} />}
+        onCopy={async () => { track("copy_sign"); if (await t.buy(copy.marketPda, copy.side, stake, copy)) onCopyDone(); }} cancel={onCopyDone} />}
       <div className="space-y-3">
         {markets.map((m) => {
           const a = t.accts[m.pda];

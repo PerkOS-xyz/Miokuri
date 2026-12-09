@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Track, TrackedLink } from "@/app/ui/track";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -49,6 +50,7 @@ export default async function CheckPage({ params }: Props) {
   const mirrorBuy = k.mirror?.receiptId && (k.mirror.outcome === "COPIED" || k.mirror.outcome === "PAPER");
   return (
     <main className="mx-auto max-w-[760px] px-5 pb-24 pt-10">
+      <Track e="check_view" />
       <Link href="/x" className="text-[13px] text-mute hover:text-paper">← Copy X-ray · {BRAND.name}</Link>
       <p className="mt-8 text-[12.5px] uppercase tracking-[0.14em] text-sol">Copy X-ray · {new Date(k.at).toUTCString().replace(/:\d\d GMT/, " UTC")}</p>
       <h1 className="mt-2 font-display text-[30px] leading-tight sm:text-[36px]">{k.question.replace(/\?$/, "")}?</h1>
@@ -92,7 +94,7 @@ export default async function CheckPage({ params }: Props) {
       </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <a href={share} target="_blank" rel="noreferrer" className="rounded-xl bg-paper px-5 py-2.5 text-[14px] font-medium text-ink hover:opacity-90">Share on X</a>
+        <TrackedLink e="share_click" external href={share} className="rounded-xl bg-paper px-5 py-2.5 text-[14px] font-medium text-ink hover:opacity-90">Share on X</TrackedLink>
         <Link href={`/x?url=${encodeURIComponent(k.url)}`} className="rounded-xl border border-line px-4 py-2.5 text-[13.5px] text-paper hover:border-paper/60">Check it again now</Link>
         <Link href="/x" className="rounded-xl border border-line px-4 py-2.5 text-[13.5px] text-paper hover:border-paper/60">X-ray another link</Link>
       </div>
