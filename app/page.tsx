@@ -207,7 +207,7 @@ export default function Page() {
     window.history.replaceState(window.history.state, "", url);
     void fetch(`/api/receipt/${id}`).then((x) => x.json()).then((j) => {
       const r = j?.canonical ? JSON.parse(j.canonical) : null;
-      if (r && (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk?.mandate) copyDecision({ ...r, id });
+      if (r && (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk?.mandate && !r.execution?.error) copyDecision({ ...r, id });
     }).catch(() => undefined);
   }, [copyDecision]);
 
@@ -310,7 +310,6 @@ export default function Page() {
   const hasMarkets = s.markets.length > 0;
   const visitorMarkets = s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }));
   const visitorSources = s.sources.map((x: Any) => ({ id: x.id, label: x.label, type: x.type, url: x.url, signals: x.score?.signals ?? 0 }));
-  const stake = me?.member.strategy?.stakeUsdc ?? 5;
   const readyCount = me?.matches.filter((x) => x.open).length ?? 0;
   const canAdmin = s.adminOpen || owner;
   // With real money a turn and a pasted call are the owner's: strangers must not choose when the desk trades or what it reads.
@@ -662,13 +661,10 @@ export default function Page() {
                           {r.anchorUrl ? <a className="link" href={r.anchorUrl} target="_blank" rel="noreferrer">on-chain anchor</a> : <span>not anchored{r.anchor?.error ? `: ${r.anchor.error}` : ""}</span>}
                           <a className="link" href={r.signal.evidenceUrl || undefined} target="_blank" rel="noreferrer">source evidence</a>
                           <Verify id={r.id} root={r.root} anchorUrl={r.anchorUrl} /> <a href={`/r/${r.id}`} target="_blank" rel="noreferrer" className="ml-2 underline underline-offset-2 hover:text-paper" title="A page for this decision, with a card for X">Share ↗</a>
-                          {(r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && s.markets.some((x: Any) => x.pda === r.signal.marketPda) && (() => {
-                            // Only offered while the price is still inside the desk's own limit: past it, a copy would send nothing.
-                            const mk = s.markets.find((x: Any) => x.pda === r.signal.marketPda);
-                            const now = mk?.pAmm == null ? null : r.signal.side === "yes" ? mk.pAmm : 1 - mk.pAmm;
-                            if (now != null && now >= r.risk.mandate.maxAvgPrice) return <span className="text-dim" title="A copy keeps the agent's own price limit">Price moved past its {(r.risk.mandate.maxAvgPrice * 100).toFixed(1)}c limit (now {(now * 100).toFixed(1)}c){r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</span>;
-                            return <button onClick={() => { track("copy_open"); copyDecision(r); }} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? `Copy · ${stake} ${NET.unit}` : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>;
-                          })()}
+                          {(r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && !r.execution?.error && s.markets.some((x: Any) => x.pda === r.signal.marketPda) && (
+                            // Opens the copy card, which runs the one copy rule (lib/copy-check) at the live price before anything is signed.
+                            <button onClick={() => { track("copy_open"); copyDecision(r); }} className="rounded-md border border-go/50 px-2 py-0.5 text-go hover:bg-go hover:text-ink">{connected ? "Check a copy" : "Copy this decision"}{r.copiedBy ? ` · ${r.copiedBy} copied` : ""}</button>
+                          )}
                           <a className="link" href={`/api/receipt/${r.id}`} target="_blank" rel="noreferrer">raw bytes</a>
                           <span>inference ${r.inferenceUsd.toFixed(5)}</span>
                         </div>

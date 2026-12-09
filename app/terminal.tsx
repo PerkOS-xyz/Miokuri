@@ -1,5 +1,7 @@
 "use client";
 
+import { copyCheck } from "@/lib/copy-check";
+import { track } from "./ui/track";
 import { MarketPicker } from "./ui/market-picker";
 import { NET } from "@/lib/network";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -8,7 +10,7 @@ import { memberMessage, type MemberPayload } from "@/lib/member";
 import type { MemberStrategy } from "@/lib/types";
 import { type Any, OUTCOME, ago, clock } from "./ui/kit";
 import { type History, LiveChart, type Tick } from "./ui/LiveChart";
-import { DEFAULT_STAKE, DEFAULT_STRATEGY, ready, useTrader, type CopyRequest, type Me } from "./visitor";
+import { DEFAULT_STAKE, DEFAULT_STRATEGY, FEE, ready, useTrader, type CopyRequest, type Me } from "./visitor";
 import type { PageWallet } from "./wallet-root";
 import { WalletMenu } from "./ui/wallet-menu";
 import { ModeSwitch } from "./simple";
@@ -216,8 +218,11 @@ function OrderForm({ m, t, conn, wallet, book, me, connect, className }: Props &
   const fee = q ? q.fee / 1e6 : null;
   const fair = m.pSource == null ? null : side === "yes" ? m.pSource : 1 - m.pSource;
   const edge = avg != null && fair != null ? fair - avg : null;
-  const last = book.find((r: Any) => (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate);
-  const lastOpen = last && m.pAmm != null ? (last.signal.side === "yes" ? m.pAmm : 1 - m.pAmm) < last.risk.mandate.maxAvgPrice : false;
+  const last = book.find((r: Any) => (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && !r.execution?.error);
+  // The one copy rule every button uses (lib/copy-check), at the amount chosen here.
+  const lastCheck = last ? copyCheck({ acct: a, side: last.signal.side, stake: amt, feeBps: FEE.bps, limit: last.risk.mandate.maxAvgPrice,
+    fair: m.pSource == null ? null : last.signal.side === "yes" ? m.pSource : 1 - m.pSource, already: !!me?.copies.some((x) => x.receiptId === last.id) }) : null;
+  const lastOpen = !!lastCheck?.ok;
   const bal = wallet?.balances?.usdc ?? 0;
   return (
     <Panel className={`min-h-[420px] lg:min-h-0 ${className ?? ""}`} title={<span className="text-paper">Order</span>} right={<span className="text-[11px] text-dim">market · {m.venueName ?? "pm-AMM"}</span>}>
@@ -261,15 +266,16 @@ function OrderForm({ m, t, conn, wallet, book, me, connect, className }: Props &
             {conn && me?.copies.some((x) => x.receiptId === last.id) ? (
               <p className="num mt-1 text-[11.5px] text-go">You copied this decision ✓ · see My copies below</p>
             ) : conn && lastOpen ? (
-              <button disabled={!!t.busy || t.low(amt)} onClick={() => t.buy(m.pda, last.signal.side, amt, { receiptId: last.id, marketPda: m.pda, side: last.signal.side, maxAvgPrice: last.risk.mandate.maxAvgPrice, headline: last.headline } as CopyRequest)}
+              <button disabled={!!t.busy || t.low(amt)} onClick={() => { track("copy_sign"); void t.buy(m.pda, last.signal.side, amt, { receiptId: last.id, marketPda: m.pda, side: last.signal.side, maxAvgPrice: last.risk.mandate.maxAvgPrice, headline: last.headline } as CopyRequest); }}
                 className="num mt-1.5 rounded-md bg-go px-2.5 py-1 text-[11.5px] font-medium text-ink disabled:opacity-50">
                 {t.busy === "copy:" + last.id ? "Signing…" : `Copy ${last.signal.side.toUpperCase()} · ${amt} ${NET.unit} ≤ ${c(last.risk.mandate.maxAvgPrice)}`}
               </button>
-            ) : <p className="num mt-1 text-[11px] text-dim">{lastOpen ? "Connect to copy it." : `Price moved past its ${c(last.risk.mandate.maxAvgPrice)} limit.`}</p>}
+            ) : <p className="num mt-1 text-[11px] text-dim">{lastOpen ? "Connect to copy it." : lastCheck?.text}</p>}
+            {conn && lastOpen && FEE.bps > 0 && <p className="mt-1 text-[10.5px] text-dim">Includes Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% copy fee ({(amt * FEE.bps / 10_000).toFixed(2)} {NET.unit}).</p>}
           </div>
         )}
         {t.msg && <p className="text-[11.5px] text-mute">{t.msg.text} {t.msg.url && <a className="link" href={t.msg.url} target="_blank" rel="noreferrer">tx ↗</a>}</p>}
-        <p className="mt-auto text-[10.5px] text-dim">{NET.isMainnet ? "Real USDC on mainnet." : "Devnet test tokens."} Your wallet signs the swap; slippage limit 1.5%. Copies never pay more per share than the agent allowed itself.</p>
+        <p className="mt-auto text-[10.5px] text-dim">{NET.isMainnet ? "Real USDC on mainnet." : "Devnet test tokens."} Your wallet signs the swap; slippage limit 1.5%. A copy pays Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% fee and is offered only while it stays inside the agent&apos;s limit and under the crowd&apos;s chance.</p>
       </div>
     </Panel>
   );
@@ -326,6 +332,7 @@ function Positions({ me }: { me: Me | null }) {
 }
 
 function ReadyTable({ me, t, markets, sources }: { me: Me | null; t: ReturnType<typeof useTrader>; markets: Any[]; sources: Any[] }) {
+  const fairOf = (pda: string, side: "yes" | "no") => { const p = markets.find((x) => x.pda === pda)?.pSource; return p == null ? null : side === "yes" ? p : 1 - p; };
   if (!me) return <p className="p-4 text-[12px] text-dim">Reading…</p>;
   const stake = me.member.strategy?.stakeUsdc ?? DEFAULT_STAKE;
   const open = me.matches.filter((x) => x.open);
@@ -340,8 +347,13 @@ function ReadyTable({ me, t, markets, sources }: { me: Me | null; t: ReturnType<
           <tr key={x.id} className="border-t border-line">
             <TD className="text-dim">{x.id}</TD><TD className="max-w-[220px] truncate text-paper">{name(x.marketPda)}</TD><TD className="max-w-[160px] truncate text-mute">{x.favorite ? "★ " : ""}{src(x.sourceId)}</TD>
             <TD className={x.side === "yes" ? "text-go" : "text-src"}>{x.side.toUpperCase()}</TD><TD r className="text-go">{(x.edgeNet * 100).toFixed(1)}</TD><TD r>{c(x.priceNow)}</TD><TD r>{c(x.maxAvgPrice)}</TD>
-            <TD r><button disabled={!!t.busy || t.low(stake)} onClick={() => t.buy(x.marketPda, x.side, stake, { receiptId: x.id, marketPda: x.marketPda, side: x.side, maxAvgPrice: x.maxAvgPrice, headline: x.headline })}
-              className="rounded-md bg-go px-2.5 py-0.5 text-[11px] font-medium text-ink disabled:opacity-50">{t.busy === "copy:" + x.id ? "Signing…" : `Copy ${stake}`}</button></TD>
+            <TD r>{(() => {
+              const ck = copyCheck({ acct: t.accts[x.marketPda], side: x.side, stake, feeBps: FEE.bps, limit: x.maxAvgPrice, fair: fairOf(x.marketPda, x.side) });
+              return ck.ok
+                ? <button disabled={!!t.busy || t.low(stake)} title={`Includes Miokuri's ${(FEE.bps / 100).toFixed(1)}% copy fee (${ck.fee.toFixed(2)} ${NET.unit})`} onClick={() => { track("copy_sign"); void t.buy(x.marketPda, x.side, stake, { receiptId: x.id, marketPda: x.marketPda, side: x.side, maxAvgPrice: x.maxAvgPrice, headline: x.headline }); }}
+                    className="rounded-md bg-go px-2.5 py-0.5 text-[11px] font-medium text-ink disabled:opacity-50">{t.busy === "copy:" + x.id ? "Signing…" : `Copy ${stake} +fee`}</button>
+                : <span className="text-[10.5px] text-dim" title={ck.text}>{ck.verdict === "late" ? "too late" : ck.verdict === "gap-gone" ? "gap gone" : "—"}</span>;
+            })()}</TD>
           </tr>
         ))}
       </tbody>
