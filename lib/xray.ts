@@ -6,11 +6,11 @@ import { redisFromEnv, type RedisClient } from "./stores/redis";
 import { source, sourceById, venue } from "./wiring";
 import type { TwoMarkets } from "./implied";
 import { perpView } from "./two-markets";
-import { fillBook, judgeCopyNow, judgeLink, parsePolymarketLink, type CopyNowVerdict, type LinkVerdict } from "./xray-math";
+import { copyLimit, fillBook, judgeCopyNow, judgeLink, parsePolymarketLink, type CopyNowVerdict, type LinkVerdict } from "./xray-math";
 
 /**
  * Copy X-ray: "is this still worth copying, right now?"
- *  - copyNow: one of Miokuri's receipts, re-priced on its own market at this moment, against the same price limit a
+ *  - copyNow: one of Miokuri's receipts, re-priced on its own market at this moment, against the same copy rule a
  *    copy must respect.
  *  - checkLink: any Polymarket market a visitor pastes, priced for a copier (asks walked, taker fee added) against the
  *    crowd's own price, saved with a SHA-256 so the card can be shared at /x/<id>. Opinion only: Miokuri does not
@@ -33,7 +33,7 @@ async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Prom
   return v;
 }
 
-export interface CopyNow { perp: TwoMarkets | null; verdict: CopyNowVerdict; allIn: number; cost: number; edge: number | null; stake: number; side: "yes" | "no"; spot: number; crowd: number | null; limit: number | null; bar: number | null; copyFee: number; at: number }
+export interface CopyNow { perp: TwoMarkets | null; verdict: CopyNowVerdict; allIn: number; cost: number; edge: number | null; stake: number; side: "yes" | "no"; spot: number; crowd: number | null; limit: number | null; bar: number | null; copyFee: number; at: number; /** The most a copier may pay a share (fair − bar), fee included. */ copyLimit: number | null }
 
 /** One receipt, priced now. Null when it cannot be (unknown id, failed trade, market gone or unreadable). */
 export async function copyNow(id: string): Promise<CopyNow | null> {
@@ -67,7 +67,7 @@ export async function copyNow(id: string): Promise<CopyNow | null> {
   const perpSide = perp ? (side === "yes" ? perp.perpYes : 1 - perp.perpYes) : null;
   const fair = crowd == null ? null : perpSide == null ? crowd : Math.min(crowd, perpSide);
   const j = judgeCopyNow({ kind, stake: XRAY_STAKE, sharesOut: q.sharesOut, spot, crowd: fair, limit, bar, closed: acct.resolved || acct.expired });
-  return { ...j, perp, stake: XRAY_STAKE, side, spot, crowd, limit, bar, copyFee: fee.fee, at: Date.now() };
+  return { ...j, perp, stake: XRAY_STAKE, side, spot, crowd, limit, bar, copyFee: fee.fee, at: Date.now(), copyLimit: fair == null ? null : copyLimit(fair, bar) };
 }
 
 export interface LinkCheck {

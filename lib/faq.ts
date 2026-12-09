@@ -18,7 +18,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Does Miokuri trade perps?",
-    a: "Prediction markets are live: the desk trades on pm-AMM on Solana and you can copy one of its buys while the price is still inside its limit. Perps (SOL, BTC, ETH, NVDA, TSLA on Pacifica and Bullet) are on paper only: a simple rule, not validated yet, checks the day's move against fees and funding and writes a receipt, and no money moves.",
+    a: "Prediction markets are live: the desk trades on pm-AMM on Solana and you can copy one of its buys while it still beats its costs at the price you'd pay (by the same bar Miokuri asked of itself). Perps (SOL, BTC, ETH, NVDA, TSLA on Pacifica and Bullet) are on paper only: a simple rule, not validated yet, checks the day's move against fees and funding and writes a receipt, and no money moves.",
   },
   {
     q: "Does Miokuri hold my money?",

@@ -1,5 +1,6 @@
 "use client";
 
+import { barOf } from "@/lib/fees";
 import { track } from "./ui/track";
 import { TwoMarketsBlock } from "./ui/two-markets";
 import { seatTitle } from "@/lib/crew";
@@ -185,14 +186,14 @@ export default function Page() {
     prevAddr.current = addr;
   }, [addr]);
 
-  /** "Copy this decision": open the visitor's wallet with this receipt's market, side and price limit ready to sign. */
+  /** "Copy this decision": open the copy card for this receipt's market and side; the copy check sets the price limit. */
   // Funnel: one home view per page load, one "connect" per wallet address.
   useEffect(() => { track("home_view"); }, []);
   const trackedAddr = useRef("");
   useEffect(() => { if (connected && addr && trackedAddr.current !== addr) { trackedAddr.current = addr; track("connect"); } }, [connected, addr]);
 
   const copyDecision = useCallback((r: Any) => {
-    setCopyReq({ receiptId: r.id, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate.maxAvgPrice, headline: r.headline });
+    setCopyReq({ receiptId: r.id, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate.maxAvgPrice, headline: r.headline, bar: barOf(r) });
     // The panel may not be on the page yet (the desk is still loading): try for a few seconds.
     let tries = 0;
     const go = () => { if (visitorRef.current) visitorRef.current.scrollIntoView({ behavior: "smooth", block: "start" }); else if (++tries < 40) setTimeout(go, 150); };
@@ -308,7 +309,7 @@ export default function Page() {
 
   const noSol = s.wallet.sol < 0.01;
   const hasMarkets = s.markets.length > 0;
-  const visitorMarkets = s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource }));
+  const visitorMarkets = s.markets.map((x: Any) => ({ pda: x.pda, name: x.name, pSource: x.pSource, perp: x.perp ?? null }));
   const visitorSources = s.sources.map((x: Any) => ({ id: x.id, label: x.label, type: x.type, url: x.url, signals: x.score?.signals ?? 0 }));
   const readyCount = me?.matches.filter((x) => x.open).length ?? 0;
   const canAdmin = s.adminOpen || owner;
@@ -518,7 +519,7 @@ export default function Page() {
             {hasMarkets && (
               <section ref={visitorRef} className="panel scroll-mt-6 px-4 py-4 sm:px-5">
                 <h2 className="font-display text-lg">Trade the mirrors</h2>
-                <p className="mt-1 text-[13px] text-mute">Buy a side yourself, or copy one of the agent&apos;s buys while it&apos;s still inside its price limit. {NET.testMoney ? "Test funds" : "Your own USDC"}, and you sign every trade.</p>
+                <p className="mt-1 text-[13px] text-mute">Buy a side yourself, or copy one of the agent&apos;s buys while it still beats its costs at the price you&apos;d pay (by the same bar Miokuri asked of itself). {NET.testMoney ? "Test funds" : "Your own USDC"}, and you sign every trade.</p>
                 <div className="mt-3">
                   <Visitor view="panel" wallet={wallet} me={me} reloadMe={reloadMe} markets={visitorMarkets} sources={visitorSources} copy={copyReq} onCopyDone={() => setCopyReq(null)} onTrade={() => { refresh(); reloadMe(); }} connect={connect} goMe={() => setView("me")} />
                 </div>

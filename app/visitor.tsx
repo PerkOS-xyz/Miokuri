@@ -1,6 +1,6 @@
 "use client";
 
-import { copyCheck, type CopyCheck } from "@/lib/copy-check";
+import { copyCheck, fairFor, type CopyCheck } from "@/lib/copy-check";
 import { track } from "./ui/track";
 import { NET } from "@/lib/network";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -15,10 +15,11 @@ import type { AutopilotRules, MemberStrategy } from "@/lib/types";
 import type { PageWallet } from "./wallet-root";
 import { usePoll } from "./ui/use-poll";
 
-interface Mk { pda: string; name: string; pSource: number | null }
+interface Mk { pda: string; name: string; pSource: number | null; perp?: { perpYes: number } | null }
 export interface Src { id: string; label: string; type: string; url?: string; signals?: number }
 /** A decision the visitor wants to copy: same market, same side, no worse a price than the agent allowed itself. */
-export interface CopyRequest { receiptId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; headline: string }
+/** A copy to make: `maxAvgPrice` is the most a share may cost, fee included (set from the copy check when signing); `bar` is the margin the decision had to clear. */
+export interface CopyRequest { receiptId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; headline: string; bar?: number | null }
 export interface AutopilotView {
   available: boolean; provider: string; account: string | null; exists: boolean; granted: boolean; balance: number;
   /** Which derivable address is the visitor's (0 unless someone squatted the first), how many were squatted, and the autopilot's public key. */
@@ -114,7 +115,7 @@ export function useTrader(wallet: PageWallet | null, markets: Mk[], onTrade: () 
       // A copy pays Miokuri's fee out of the amount, in the same transaction; the visitor's own moves are free.
       const fee = copyOf ? splitFee(stake, FEE.bps) : { fee: 0, trade: stake };
       const q = quoteSwap(now, dir, fee.trade * 1e6);
-      // A copy keeps the agent's own price limit, all-in: never more per share, fee included, than the agent allowed itself.
+      // A copy carries its own price limit, all-in (set by the copy check: the fair price minus the bar): never more per share, fee included.
       let minOut = minOutput(q, 150);
       if (copyOf) {
         const avg = stake / (q.out / 1e6);
@@ -197,7 +198,7 @@ function CopyCard({ copy, stake, onCopy, busy, cancel, needFunds, check }: { cop
     <div className="mb-3 rounded-xl border border-go/40 bg-go/5 px-3 py-3 text-left">
       <p className="text-[11px] uppercase tracking-[0.14em] text-go">Copy decision {copy.receiptId}</p>
       <p className="mt-1 text-[13px] leading-snug text-paper">{copy.headline}</p>
-      <p className="mt-1 text-xs text-mute">Same market and side, {stake} {NET.unit}, no worse than {(copy.maxAvgPrice * 100).toFixed(1)}c a share with the fee (the agent&apos;s own limit). If the price moved past it, nothing is sent.</p>
+      <p className="mt-1 text-xs text-mute">Same market and side, {stake} {NET.unit}{check?.limit != null ? <>, no more than {(check.limit * 100).toFixed(1)}¢ a share with the fee: the most that still leaves Miokuri&apos;s bar under the fair price</> : null}. If the price moves past it before you sign, nothing is sent.</p>
       {check && <p className={`mt-1.5 text-xs ${check.ok ? "text-go" : "text-hold"}`}>{check.text}</p>}
       {FEE.bps > 0 && <p className="mt-1 text-[11.5px] text-dim">Includes Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% copy fee ({(stake * FEE.bps / 10_000).toFixed(2)} {NET.unit}), paid in the same transaction.</p>}
       {onCopy && (
@@ -215,15 +216,15 @@ function TradeMirrors({ wallet, me, markets, copy, onCopyDone, onTrade, connect,
   const t = useTrader(wallet, markets, onTrade);
   const stake = me?.member.strategy?.stakeUsdc ?? DEFAULT_STAKE;
   if (!ready(wallet)) return (<div>{copy && <CopyCard copy={copy} stake={stake} />}<ConnectBox wallet={wallet} then="stay" connect={connect} /></div>);
+  // The one copy rule (lib/copy-check), at the live price: it also sets the most a share may cost when signing.
+  const copyMk = copy ? markets.find((x) => x.pda === copy.marketPda) : null;
+  const check = copy ? copyCheck({ acct: t.accts[copy.marketPda], side: copy.side, stake, feeBps: FEE.bps, bar: copy.bar ?? null,
+    fair: fairFor(copyMk, copy.side), already: !!me?.copies.some((x) => x.receiptId === copy.receiptId) }) : null;
   return (
     <div>
       {t.low(stake) && <FundsCallout t={t} stake={stake} />}
-      {copy && <CopyCard copy={copy} stake={stake} busy={t.busy === "copy:" + copy.receiptId} needFunds={t.low(stake)} check={(() => {
-        const mk = markets.find((x) => x.pda === copy.marketPda);
-        const fair = mk?.pSource == null ? null : copy.side === "yes" ? mk.pSource : 1 - mk.pSource;
-        return copyCheck({ acct: t.accts[copy.marketPda], side: copy.side, stake, feeBps: FEE.bps, limit: copy.maxAvgPrice, fair, already: !!me?.copies.some((x) => x.receiptId === copy.receiptId) });
-      })()}
-        onCopy={async () => { track("copy_sign"); if (await t.buy(copy.marketPda, copy.side, stake, copy)) onCopyDone(); }} cancel={onCopyDone} />}
+      {copy && check && <CopyCard copy={copy} stake={stake} busy={t.busy === "copy:" + copy.receiptId} needFunds={t.low(stake)} check={check}
+        onCopy={async () => { if (!check.ok || check.limit == null) return; track("copy_sign"); if (await t.buy(copy.marketPda, copy.side, stake, { ...copy, maxAvgPrice: check.limit })) onCopyDone(); }} cancel={onCopyDone} />}
       <div className="space-y-3">
         {markets.map((m) => {
           const a = t.accts[m.pda];

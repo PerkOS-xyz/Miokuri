@@ -20,7 +20,7 @@ const cents = (p: number) => `${Math.round(p * 100)}¢`;
 const shortQ = (q: string) => q.replace(/^Will (the )?/, "").replace(/ by December 31, 2026\?$| in 2026\?$| of 2026\?$| 2026\?$/, "").replace(/\?$/, "");
 const COMPARE: [string, string, string, string][] = [
   ["When fees eat the gap", "Copies anyway", "Copies anyway", "Says no, and shows the math"],
-  ["The price you pay", "Whatever it is when the copy lands", "Today's price, even if it ran up", "Never above the price limit the desk set"],
+  ["The price you pay", "Whatever it is when the copy lands", "Today's price, even if it ran up", "Only while it still beats its costs at the price you pay"],
   ["Where your money is", "Often a bot's wallet or a shared key", "Your account on the platform", "A smart wallet you own; revoke on Solana any time"],
   ["Spending limits", "Settings in an app", "Settings in an app", "A daily cap Solana enforces; per-trade and total limits the desk checks"],
   ["Proof", "A leaderboard", "A leaderboard", "A receipt on Solana for every yes and every no"],
@@ -316,7 +316,7 @@ function TwoMarkets({ s }: { s: Any }) {
             <h3 className="font-display text-[22px]">Prediction markets</h3>
             <span className="rounded-full bg-go/15 px-2.5 py-0.5 text-[12px] text-go">Live · {NET.testMoney ? "test money, devnet" : "real USDC"}</span>
           </div>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">Polymarket questions mirrored on pm-AMM on Solana. The crew buys when the gap clears its bar after costs; you can copy a buy while it&apos;s still inside its price limit, by hand or with Autopilot from a wallet you own.</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">Polymarket questions mirrored on pm-AMM on Solana. The crew buys when the gap clears its bar after costs; you can copy a buy while it still beats its costs at the price you&apos;d pay (by the same bar Miokuri asked of itself), by hand or with Autopilot from a wallet you own.</p>
           <div className="num mt-4 grid grid-cols-4 gap-2 text-center">
             <Mini v={s.markets?.length ?? 0} k="markets" />
             <Mini v={s.totals?.cases?.all ?? s.totals?.receipts ?? 0} k="decisions" />

@@ -3,7 +3,8 @@ import { creditPool } from "./liquidity";
 import { rulesFor } from "./social-view";
 import type { Followed } from "./autopilot";
 import { load, log, save, withLock } from "./store";
-import { agentWallets, venue } from "./wiring";
+import { agentWallets, sourceById, venue } from "./wiring";
+import { perpView } from "./two-markets";
 import { copiedBy, pickTrade, pruneSpend, spentBy } from "./autopilot";
 import type { AutoSpend, AutopilotNote, DeskData } from "./types";
 
@@ -70,6 +71,23 @@ export async function runAutopilot(opts: { only?: string } = {}) {
   const d0 = load();
   const accts = await v.readMarkets(d0.markets.map((m) => m.pda));
   const live = new Set(d0.markets.filter((_, i) => accts[i] && !accts[i]!.resolved && !accts[i]!.expired).map((m) => m.pda));
+  // The fair price now per market (YES): the crowd's chance, and the perp's on a price question. A copy pays at most
+  // the lower of the two for its side minus the bar (lib/xray-math copyLimit).
+  const fairYes = new Map<string, { crowd: number; perp: number | null }>();
+  await Promise.all(d0.markets.filter((m) => live.has(m.pda)).map(async (m) => {
+    try {
+      const crowd = (await sourceById(m.sourceId).market(m.source.id)).pYes;
+      const pv = await perpView(m.source.question || m.name, Date.parse(m.source.endDate) || m.endTs * 1000, crowd);
+      fairYes.set(m.pda, { crowd, perp: pv?.perpYes ?? null });
+    } catch { /* no fair price: nothing is copied on this market this run */ }
+  }));
+  const fairNow = (r: { signal: { marketPda: string; side: "yes" | "no" } }) => {
+    const f = fairYes.get(r.signal.marketPda);
+    if (!f) return null;
+    const crowd = r.signal.side === "yes" ? f.crowd : 1 - f.crowd;
+    const perp = f.perp == null ? null : r.signal.side === "yes" ? f.perp : 1 - f.perp;
+    return perp == null ? crowd : Math.min(crowd, perp);
+  };
   const notes: AutopilotNote[] = [];
   const trades: DeskData["visitorTrades"] = [];
   const settle: { wallet: string; id: string; tx?: string; release?: boolean }[] = [];
@@ -97,7 +115,7 @@ export async function runAutopilot(opts: { only?: string } = {}) {
           const mine = (d0.autoSpend[wallet]?.recent ?? []).filter((e) => e.via === followKey && Date.now() - e.ts < DAY);
           follow = { id: followKey.slice(9), name: r.name, rules: r.rules, today: { taken: new Set(mine.map((e) => `${e.marketPda}:${e.side}`)), count: mine.length } };
         }
-        const pick = pickTrade({ receipts: d0.receipts, rules: m.autopilot!, minEdgeBps: follow ? undefined : m.strategy?.minEdgeBps, copied: copiedBy(d0, wallet), live, spent: spentBy(d0, wallet, Date.now()), balance: bal.quote, now: Date.now(), feeBps: bps, follow });
+        const pick = pickTrade({ receipts: d0.receipts, rules: m.autopilot!, minEdgeBps: follow ? undefined : m.strategy?.minEdgeBps, copied: copiedBy(d0, wallet), live, spent: spentBy(d0, wallet, Date.now()), balance: bal.quote, now: Date.now(), feeBps: bps, follow, fairNow });
         if (!pick.ok) { note("skipped", pick.why); return; }
         const r = pick.receipt;
         const market = accts[d0.markets.findIndex((x) => x.pda === r.signal.marketPda)]!;

@@ -1,4 +1,5 @@
 import { NET } from "./network";
+import { copyLimit } from "./xray-math";
 import { barOf, feePoints } from "./fees";
 import { takes, type Rules } from "./practice";
 import type { AutoSpend, AutopilotRules, DeskData, Receipt } from "./types";
@@ -59,6 +60,8 @@ export type AutoPick =
 export function pickTrade(a: {
   receipts: Receipt[]; rules: AutopilotRules; minEdgeBps?: number; copied: Set<string>; live: Set<string>;
   spent: Spent; balance: number; now: number; feeBps?: number; follow?: Followed | null;
+  /** The fair price now for a receipt's side (the crowd's chance, or the lower of crowd and perp); null when it can't be read. */
+  fairNow?: (r: Receipt) => number | null;
 }): AutoPick {
   const { rules, spent } = a;
   if (!rules.on) return { ok: false, why: "Autopilot is off." };
@@ -73,6 +76,15 @@ export function pickTrade(a: {
     .filter((r) => a.minEdgeBps == null || r.risk.costs.edgeNet * 10_000 >= a.minEdgeBps)
     .sort((x, y) => y.ts - x.ts);
   const fee = a.feeBps ?? 0;
+  // The copy rule (lib/xray-math copyLimit): pay at most the fair price now minus the bar, fee included. The run then
+  // checks the live price against it and sends nothing above it. Without a fair price, nothing is copied.
+  if (a.fairNow) {
+    const r = fresh.find((x) => a.fairNow!(x) != null);
+    if (!r) return { ok: false, why: fresh.length ? "The fair price for Miokuri's recent buys can't be read right now, so nothing is copied." : "Nothing new to copy: Miokuri hasn't bought anything recent that fits your rules." };
+    const maxAvg = Number(copyLimit(a.fairNow(r)!, barOf(r)).toFixed(4));
+    return { ok: true, receipt: r, amount, maxAvg, via: "desk", limitOf: "the fair price minus Miokuri's bar",
+      why: `Miokuri bought ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };
+  }
   const clears = fresh.filter((r) => r.risk.costs.edgeNet - feePoints(fee, r.risk.mandate!.maxAvgPrice) >= (barOf(r) ?? 0));
   const r = clears[0];
   if (!r && fresh.length) return { ok: false, why: `Miokuri's recent buy doesn't clear its own bar once the ${(fee / 100).toFixed(2)}% fee is counted, so it isn't copied.` };
@@ -87,7 +99,7 @@ export function pickTrade(a: {
  * side a day. The price limit is what the strategy would pay (the quote plus Risk's costs plus the fee, all-in), or
  * Miokuri's own limit when Miokuri bought that decision itself.
  */
-function pickFromStrategy(f: Followed, a: { receipts: Receipt[]; copied: Set<string>; live: Set<string>; now: number; feeBps?: number }, amount: number): AutoPick {
+function pickFromStrategy(f: Followed, a: { receipts: Receipt[]; copied: Set<string>; live: Set<string>; now: number; feeBps?: number; fairNow?: (r: Receipt) => number | null }, amount: number): AutoPick {
   if (f.today.count >= f.rules.perDay) return { ok: false, why: `${f.name} already made its ${f.rules.perDay} trade${f.rules.perDay === 1 ? "" : "s"} for today.` };
   const fee = a.feeBps ?? 0;
   const pick = a.receipts
@@ -99,7 +111,9 @@ function pickFromStrategy(f: Followed, a: { receipts: Receipt[]; copied: Set<str
   const r = pick.r;
   // When Miokuri itself bought that decision, its own buy moved the price: a follower may pay up to the limit Miokuri
   // allowed itself, the same rule as copying Miokuri directly.
-  const deskLimit = r.risk.mandate ? r.risk.mandate.maxAvgPrice : 0;
+  const fair = a.fairNow ? a.fairNow(r) : undefined;
+  if (fair === null) return { ok: false, why: `The fair price for ${f.name}'s pick can't be read right now, so nothing is copied.` };
+  const deskLimit = fair !== undefined ? copyLimit(fair, barOf(r)) : r.risk.mandate ? r.risk.mandate.maxAvgPrice : 0;
   const maxAvg = Number(Math.max(pick.t.then, deskLimit).toFixed(4));
   return { ok: true, receipt: r, amount, maxAvg, via: `strategy:${f.id}`, limitOf: deskLimit > pick.t.then ? "Miokuri's limit" : `${f.name}'s limit`,
     why: `${f.name} takes ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };

@@ -1,6 +1,7 @@
 "use client";
 
-import { copyCheck } from "@/lib/copy-check";
+import { barOf } from "@/lib/fees";
+import { copyCheck, fairFor } from "@/lib/copy-check";
 import { track } from "./ui/track";
 import { MarketPicker } from "./ui/market-picker";
 import { NET } from "@/lib/network";
@@ -220,8 +221,8 @@ function OrderForm({ m, t, conn, wallet, book, me, connect, className }: Props &
   const edge = avg != null && fair != null ? fair - avg : null;
   const last = book.find((r: Any) => (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && !r.execution?.error);
   // The one copy rule every button uses (lib/copy-check), at the amount chosen here.
-  const lastCheck = last ? copyCheck({ acct: a, side: last.signal.side, stake: amt, feeBps: FEE.bps, limit: last.risk.mandate.maxAvgPrice,
-    fair: m.pSource == null ? null : last.signal.side === "yes" ? m.pSource : 1 - m.pSource, already: !!me?.copies.some((x) => x.receiptId === last.id) }) : null;
+  const lastCheck = last ? copyCheck({ acct: a, side: last.signal.side, stake: amt, feeBps: FEE.bps, bar: barOf(last),
+    fair: fairFor(m, last.signal.side), already: !!me?.copies.some((x) => x.receiptId === last.id) }) : null;
   const lastOpen = !!lastCheck?.ok;
   const bal = wallet?.balances?.usdc ?? 0;
   return (
@@ -266,16 +267,16 @@ function OrderForm({ m, t, conn, wallet, book, me, connect, className }: Props &
             {conn && me?.copies.some((x) => x.receiptId === last.id) ? (
               <p className="num mt-1 text-[11.5px] text-go">You copied this decision ✓ · see My copies below</p>
             ) : conn && lastOpen ? (
-              <button disabled={!!t.busy || t.low(amt)} onClick={() => { track("copy_sign"); void t.buy(m.pda, last.signal.side, amt, { receiptId: last.id, marketPda: m.pda, side: last.signal.side, maxAvgPrice: last.risk.mandate.maxAvgPrice, headline: last.headline } as CopyRequest); }}
+              <button disabled={!!t.busy || t.low(amt)} onClick={() => { track("copy_sign"); if (lastCheck?.limit != null) void t.buy(m.pda, last.signal.side, amt, { receiptId: last.id, marketPda: m.pda, side: last.signal.side, maxAvgPrice: lastCheck.limit, headline: last.headline } as CopyRequest); }}
                 className="num mt-1.5 rounded-md bg-go px-2.5 py-1 text-[11.5px] font-medium text-ink disabled:opacity-50">
-                {t.busy === "copy:" + last.id ? "Signing…" : `Copy ${last.signal.side.toUpperCase()} · ${amt} ${NET.unit} ≤ ${c(last.risk.mandate.maxAvgPrice)}`}
+                {t.busy === "copy:" + last.id ? "Signing…" : `Copy ${last.signal.side.toUpperCase()} · ${amt} ${NET.unit} ≤ ${c(lastCheck?.limit ?? null)}`}
               </button>
             ) : <p className="num mt-1 text-[11px] text-dim">{lastOpen ? "Connect to copy it." : lastCheck?.text}</p>}
             {conn && lastOpen && FEE.bps > 0 && <p className="mt-1 text-[10.5px] text-dim">Includes Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% copy fee ({(amt * FEE.bps / 10_000).toFixed(2)} {NET.unit}).</p>}
           </div>
         )}
         {t.msg && <p className="text-[11.5px] text-mute">{t.msg.text} {t.msg.url && <a className="link" href={t.msg.url} target="_blank" rel="noreferrer">tx ↗</a>}</p>}
-        <p className="mt-auto text-[10.5px] text-dim">{NET.isMainnet ? "Real USDC on mainnet." : "Devnet test tokens."} Your wallet signs the swap; slippage limit 1.5%. A copy pays Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% fee and is offered only while it stays inside the agent&apos;s limit and under the crowd&apos;s chance.</p>
+        <p className="mt-auto text-[10.5px] text-dim">{NET.isMainnet ? "Real USDC on mainnet." : "Devnet test tokens."} Your wallet signs the swap; slippage limit 1.5%. A copy pays Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% fee and is offered only while what&apos;s left under the fair price, at the price you pay, still clears the desk&apos;s bar.</p>
       </div>
     </Panel>
   );
@@ -332,7 +333,7 @@ function Positions({ me }: { me: Me | null }) {
 }
 
 function ReadyTable({ me, t, markets, sources }: { me: Me | null; t: ReturnType<typeof useTrader>; markets: Any[]; sources: Any[] }) {
-  const fairOf = (pda: string, side: "yes" | "no") => { const p = markets.find((x) => x.pda === pda)?.pSource; return p == null ? null : side === "yes" ? p : 1 - p; };
+  const fairOf = (pda: string, side: "yes" | "no") => fairFor(markets.find((x) => x.pda === pda), side);
   if (!me) return <p className="p-4 text-[12px] text-dim">Reading…</p>;
   const stake = me.member.strategy?.stakeUsdc ?? DEFAULT_STAKE;
   const open = me.matches.filter((x) => x.open);
@@ -348,9 +349,9 @@ function ReadyTable({ me, t, markets, sources }: { me: Me | null; t: ReturnType<
             <TD className="text-dim">{x.id}</TD><TD className="max-w-[220px] truncate text-paper">{name(x.marketPda)}</TD><TD className="max-w-[160px] truncate text-mute">{x.favorite ? "★ " : ""}{src(x.sourceId)}</TD>
             <TD className={x.side === "yes" ? "text-go" : "text-src"}>{x.side.toUpperCase()}</TD><TD r className="text-go">{(x.edgeNet * 100).toFixed(1)}</TD><TD r>{c(x.priceNow)}</TD><TD r>{c(x.maxAvgPrice)}</TD>
             <TD r>{(() => {
-              const ck = copyCheck({ acct: t.accts[x.marketPda], side: x.side, stake, feeBps: FEE.bps, limit: x.maxAvgPrice, fair: fairOf(x.marketPda, x.side) });
+              const ck = copyCheck({ acct: t.accts[x.marketPda], side: x.side, stake, feeBps: FEE.bps, bar: null, fair: fairOf(x.marketPda, x.side) });
               return ck.ok
-                ? <button disabled={!!t.busy || t.low(stake)} title={`Includes Miokuri's ${(FEE.bps / 100).toFixed(1)}% copy fee (${ck.fee.toFixed(2)} ${NET.unit})`} onClick={() => { track("copy_sign"); void t.buy(x.marketPda, x.side, stake, { receiptId: x.id, marketPda: x.marketPda, side: x.side, maxAvgPrice: x.maxAvgPrice, headline: x.headline }); }}
+                ? <button disabled={!!t.busy || t.low(stake)} title={`Includes Miokuri's ${(FEE.bps / 100).toFixed(1)}% copy fee (${ck.fee.toFixed(2)} ${NET.unit})`} onClick={() => { track("copy_sign"); if (ck.limit != null) void t.buy(x.marketPda, x.side, stake, { receiptId: x.id, marketPda: x.marketPda, side: x.side, maxAvgPrice: ck.limit, headline: x.headline }); }}
                     className="rounded-md bg-go px-2.5 py-0.5 text-[11px] font-medium text-ink disabled:opacity-50">{t.busy === "copy:" + x.id ? "Signing…" : `Copy ${stake} +fee`}</button>
                 : <span className="text-[10.5px] text-dim" title={ck.text}>{ck.verdict === "late" ? "too late" : ck.verdict === "gap-gone" ? "gap gone" : "—"}</span>;
             })()}</TD>

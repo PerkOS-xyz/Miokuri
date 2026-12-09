@@ -177,7 +177,7 @@ function Earns({ e }: { e: Any }) {
           )}
         </p>
         <p>
-          <span className="text-paper">The fee is a cost like any other.</span> A copy only goes through when the edge still clears the bar after the fee, and the price limit counts the fee too.
+          <span className="text-paper">The fee is a cost like any other.</span> A copy only goes through when what&apos;s left under the fair price, at the price you pay with the fee, still clears the bar Miokuri asked of itself.
           <span className="num mt-2 block text-dim">AI cost per decision: ${e.aiPerDecision.toFixed(4)}, decided once for everyone</span>
         </p>
         {s?.yes > 0 && (

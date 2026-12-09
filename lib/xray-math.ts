@@ -13,6 +13,17 @@ export const XRAY_LATE = 0.05;
 /** …or this much more per share in relative terms (on a 7¢ share, 2¢ more is 29% more). */
 export const XRAY_LATE_SHARE = 0.15;
 
+/** The bar a copy must clear when a receipt doesn't say its own: 5 points, the desk's floor today. */
+export const DEFAULT_BAR = 0.05;
+
+/**
+ * The copy rule (one place, used by every copy button, Copy X-ray and the Autopilot): a copier may pay at most the fair
+ * price minus the bar, fee included. The fair price is the crowd's chance for that side, or the lower of the crowd's and
+ * the perp's on a price question. So a copy goes through only while it still beats its costs by the same margin
+ * Miokuri asked of itself, at the price the copier actually pays.
+ */
+export const copyLimit = (fair: number, bar: number | null) => fair - (bar ?? DEFAULT_BAR);
+
 export type CopyNowVerdict = "worth" | "late" | "gap-gone" | "no-reference" | "still-no" | "clears-now" | "closed";
 
 /**
@@ -26,10 +37,9 @@ export function judgeCopyNow(a: {
   const cost = Math.max(0, allIn - a.spot);
   const edge = a.crowd == null ? null : a.crowd - allIn;
   if (a.closed) return { verdict: "closed", allIn, cost, edge };
-  // A copy must still beat its costs today: inside the desk's limit AND below the crowd's chance (the limit was set
-  // against the crowd's price at decision time, and the crowd can move since).
-  // Without the crowd's price there is nothing to check the copy against: fail closed, no button.
-  if (a.kind === "buy") return { verdict: a.limit == null || allIn > a.limit + 1e-9 ? "late" : edge == null ? "no-reference" : edge <= 0 ? "gap-gone" : "worth", allIn, cost, edge };
+  // The copy rule: what is left under the fair price, at the price the copier pays (fee included), must clear the bar.
+  // Without a fair price there is nothing to check the copy against: fail closed, no button.
+  if (a.kind === "buy") return { verdict: a.crowd == null ? "no-reference" : allIn <= copyLimit(a.crowd, a.bar) + 1e-9 ? "worth" : "gap-gone", allIn, cost, edge };
   // A "no" is re-checked against the same bar it had to clear, after today's costs. Only the desk buys; this informs.
   return { verdict: edge != null && a.bar != null && edge >= a.bar ? "clears-now" : "still-no", allIn, cost, edge };
 }

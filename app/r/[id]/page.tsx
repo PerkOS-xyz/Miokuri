@@ -135,15 +135,15 @@ function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType
   // With a perp second opinion, the edge is measured against the lower of the two chances, as Risk does.
   const ref = x.perp ? "the fair price (the lower of the crowd's and the perp's chance)" : "the crowd's chance";
   const box = x.verdict === "worth" ? "border-go/50 bg-go/5" : "border-line";
-  const head = { worth: "Still worth copying", late: `${BRAND.kanji} Too late to copy`, "still-no": `${BRAND.kanji} Still a no`, "clears-now": "The gap clears the bar now", "gap-gone": `${BRAND.kanji} The gap is gone`, "no-reference": "Can't check it right now", closed: "This market has closed" }[x.verdict];
+  const head = { worth: "Still worth copying", late: `${BRAND.kanji} Too late to copy`, "still-no": `${BRAND.kanji} Still a no`, "clears-now": "The gap clears the bar now", "gap-gone": `${BRAND.kanji} Not worth copying now`, "no-reference": "Can't check it right now", closed: "This market has closed" }[x.verdict];
   return (
     <section className={`mt-6 rounded-2xl border p-5 ${box}`} aria-label="Copy now">
       <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">Copy X-ray · right now</p>
       <p className={`mt-1 text-[20px] font-medium ${x.verdict === "worth" ? "text-go" : "text-paper"}`}>{head}</p>
       <p className="mt-2 text-[14px] leading-relaxed text-mute">
-        {x.verdict === "worth" && <>${x.stake} of {S} costs <b className="text-paper">{cents(x.allIn)} a share, all in</b>: the market price {cents(x.spot)} plus {pts(x.cost)} of costs (Miokuri&apos;s copy fee, the market&apos;s fee and the price moving as you buy). That is inside the {cents(x.limit!)} limit Miokuri set.{crowd}</>}
+        {x.verdict === "worth" && <>${x.stake} of {S} costs <b className="text-paper">{cents(x.allIn)} a share, all in</b>: the market price {cents(x.spot)} plus {pts(x.cost)} of costs (Miokuri&apos;s copy fee, the market&apos;s fee and the price moving as you buy). That leaves {x.edge != null ? pts(x.edge) : ""} under {ref}, above the {pts(x.bar ?? 0.05)} bar Miokuri asked of itself.{crowd}</>}
         {x.verdict === "late" && <>{S} costs {cents(x.allIn)} a share all in now{x.limit != null ? `, past the ${cents(x.limit)} limit Miokuri set` : ""}. Copying now would pay more than the trade was worth to the desk, so there is no copy button.{crowd}</>}
-        {x.verdict === "gap-gone" && <>{S} costs {cents(x.allIn)} a share all in now, inside the {x.limit != null ? cents(x.limit) : ""} limit, but the crowd has moved: it gives {S} {x.crowd != null ? `${Math.round(x.crowd * 100)}%` : "less"}. Copying would no longer beat its costs, so there is no copy button.</>}
+        {x.verdict === "gap-gone" && <>{S} costs {cents(x.allIn)} a share all in now, which leaves {x.edge != null ? pts(x.edge) : "too little"} under {ref}: under the {pts(x.bar ?? 0.05)} bar Miokuri asked of itself. So there is no copy button.{crowd}</>}
         {x.verdict === "no-reference" && <>{S} costs {cents(x.allIn)} a share all in now, but the crowd&apos;s price can&apos;t be read right now, so there&apos;s nothing to check the copy against. No copy button until it can.</>}
         {x.verdict === "still-no" && <>Today {S} would cost {cents(x.allIn)} a share all in{x.edge != null ? `, ${pts(x.edge)} under ${ref}` : ""}{x.bar != null ? `, under the ${pts(x.bar)} bar` : ""}. {x.edge != null && x.edge > 0 ? "It beats its costs, but not by enough to clear the bar." : "The costs still eat the gap."}</>}
         {x.verdict === "clears-now" && <>Today {S} would cost {cents(x.allIn)} a share all in, {x.edge != null ? pts(x.edge) : ""} under {ref}, above the {x.bar != null ? pts(x.bar) : ""} bar. Miokuri re-checks on its next turn and only buys after its own checks.</>}
@@ -152,7 +152,7 @@ function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType
       {x.verdict === "worth" && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <TrackedLink e="copy_open" href={`/?copy=${id}`} className="rounded-xl bg-go px-5 py-2.5 text-[14px] font-medium text-ink hover:opacity-90">Copy this trade · ${x.stake}{NET.isMainnet ? "" : " of test money"}</TrackedLink>
-          <span className="text-[12px] text-dim">Your wallet signs. If the price passes {cents(x.limit!)} before you do, nothing is bought.</span>
+          <span className="text-[12px] text-dim">Your wallet signs. If the price passes {x.copyLimit != null ? cents(x.copyLimit) : ""} before you do, nothing is bought.</span>
         </div>
       )}
       <p className="mt-3 text-[11.5px] text-dim">Priced {new Date(x.at).toUTCString().slice(17, 22)} UTC on the live market. Not financial advice.</p>

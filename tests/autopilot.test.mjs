@@ -16,6 +16,13 @@ t("copies a fresh buy with the per-trade amount", () => {
   const p = pickTrade(base());
   assert.equal(p.ok, true); assert.equal(p.amount, 2); assert.equal(p.receipt.id, "r9-1");
 });
+t("with a live fair price, the limit is the fair price minus the bar; without one, nothing is copied", () => {
+  // Fair NO price now 70¢, no bar on the receipt (default 5 pts): pay at most 65¢, above Miokuri's old 60¢ limit.
+  const p = pickTrade(base({ fairNow: () => 0.7 }));
+  assert.equal(p.ok, true); assert.equal(p.maxAvg, 0.65); assert.match(p.limitOf, /fair price minus/);
+  const q = pickTrade(base({ fairNow: () => null }));
+  assert.equal(q.ok, false); assert.match(q.why, /can't be read/);
+});
 t("off, total reached, day reached", () => {
   assert.match(pickTrade(base({ rules: { ...rules, on: false } })).why, /off/);
   assert.match(pickTrade(base({ spent: { day: 0, total: 9.5 } })).why, /total limit/);

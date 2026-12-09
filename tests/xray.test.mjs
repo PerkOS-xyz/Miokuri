@@ -2,17 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 const { judgeCopyNow, fillBook, judgeLink, parsePolymarketLink } = await import("../lib/xray-math.ts");
 
-test("a receipt is worth copying only while the all-in price is inside the desk's limit", () => {
-  // $5 buys 9 shares: 55.6¢ a share all in.
-  const ok = judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.62, limit: 0.56, bar: 0.05 });
+test("a copy is worth it only while what's left under the fair price, fee included, clears the bar", () => {
+  // $5 buys 9 shares: 55.6¢ a share all in. Fair 62¢, bar 5 pts → may pay up to 57¢.
+  const ok = judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.62, limit: null, bar: 0.05 });
   assert.equal(ok.verdict, "worth");
   assert.ok(Math.abs(ok.allIn - 5 / 9) < 1e-12);
   assert.ok(Math.abs(ok.cost - (5 / 9 - 0.54)) < 1e-12);
-  assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 8.5, spot: 0.57, crowd: 0.62, limit: 0.56, bar: 0.05 }).verdict, "late");
-  assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.62, limit: null, bar: null }).verdict, "late");
-  // Inside the limit, but the crowd moved: 55.6¢ all in against a 55% chance no longer beats its costs.
-  assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.55, limit: 0.6, bar: 0.05 }).verdict, "gap-gone");
-  // No crowd price to check against: no copy.
+  // The desk's own old limit no longer decides: 55.6¢ is fine even with a 50¢ limit, as long as the gap clears the bar.
+  assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.62, limit: 0.5, bar: 0.05 }).verdict, "worth");
+  // Fair 59¢: only 3.4 pts left, under the 5-point bar.
+  assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.59, limit: 0.6, bar: 0.05 }).verdict, "gap-gone");
+  // No bar on the receipt: the default 5 points.
+  assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.6, limit: null, bar: null }).verdict, "gap-gone");
+  // No fair price to check against: no copy.
   assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: null, limit: 0.6, bar: 0.05 }).verdict, "no-reference");
   assert.equal(judgeCopyNow({ kind: "buy", stake: 5, sharesOut: 9, spot: 0.54, crowd: 0.62, limit: 0.6, bar: 0.05, closed: true }).verdict, "closed");
 });

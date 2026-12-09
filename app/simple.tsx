@@ -1,6 +1,7 @@
 "use client";
 
-import { copyCheck } from "@/lib/copy-check";
+import { barOf } from "@/lib/fees";
+import { copyCheck, fairFor } from "@/lib/copy-check";
 import { track } from "./ui/track";
 import { CrewActivity } from "./ui/crew-activity";
 import { DeskToday } from "./ui/desk-today";
@@ -95,12 +96,12 @@ export default function SimpleDesk(p: Props) {
   const S = pick.toUpperCase(), O = pick === "yes" ? "NO" : "YES";
   const worth = deal && crowd != null ? crowd > deal.breakEven + 0.015 : false;
   // Copy Miokuri's latest buy on this market (not just its very last decision, which is usually a "no"), on its side
-  // and while the price is still inside its limit.
+  // and only while it still beats its costs at the price you'd pay.
   const buyRx: Any = s.receipts.find((r: Any) => r.signal.marketPda === m.pda && (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk.mandate && !r.execution?.error) ?? null;
   const already = !!buyRx && !!me?.copies.some((c) => c.receiptId === buyRx.id);
-  // The one copy rule every button uses (lib/copy-check): fee included, inside the desk's limit, under the crowd's chance.
+  // The one copy rule every button uses (lib/copy-check): fee included, what's left under the fair price clears the bar.
   const check = buyRx && buyRx.signal.side === pick
-    ? copyCheck({ acct: t.accts[m.pda], side: pick, stake: amt, feeBps: FEE.bps, limit: buyRx.risk.mandate.maxAvgPrice, fair: crowd, already })
+    ? copyCheck({ acct: t.accts[m.pda], side: pick, stake: amt, feeBps: FEE.bps, bar: barOf(buyRx), fair: fairFor(m, pick), already })
     : null;
   const copyable = !!check?.ok;
   const copyOther = !!buyRx && !already && buyRx.signal.side !== pick;
@@ -114,7 +115,7 @@ export default function SimpleDesk(p: Props) {
   const buy = async () => {
     setPassed(false);
     if (copyable) track("copy_sign");
-    if (copyable) await t.buy(m.pda, pick, amt, { receiptId: buyRx.id, marketPda: m.pda, side: pick, maxAvgPrice: buyRx.risk.mandate.maxAvgPrice, headline: buyRx.headline } as CopyRequest);
+    if (copyable && check?.limit != null) await t.buy(m.pda, pick, amt, { receiptId: buyRx.id, marketPda: m.pda, side: pick, maxAvgPrice: check.limit, headline: buyRx.headline } as CopyRequest);
     else await t.buy(m.pda, pick, amt);
   };
 
@@ -418,7 +419,7 @@ function StartHere({ s, me, conn, usdc, t, connect, open }: {
     { done: conn, label: "Connect a wallet", hint: "Phantom or any Solana wallet. Nothing moves without your signature, or the Autopilot limits you sign.", act: conn ? null : { label: "Connect", go: connect } },
     { done: conn && usdc >= 1, label: NET.testMoney ? "Get free test money" : "Add USDC to your wallet", hint: NET.testMoney ? "Free devnet test money from the faucet (about 1,000 test USDC), plus a little SOL for fees." : "Send USDC and a little SOL (for fees) to your wallet.", act: conn && usdc < 1 ? { label: t.busy === "funds" ? "Sending…" : "Get it", go: t.getFunds } : null },
     { done: holds, label: "Try $1 on a deal", hint: picks[0] && picks[0].said !== "let go" ? `${shortQ(picks[0].m.name)}: ${picks[0].side.toUpperCase()} costs less than the crowd's chance.` : "Pick any market and a side. $1 is enough to learn; the desk shows the costs first.", act: !holds && picks[0] ? { label: "Set it up", go: () => open(picks[0].i, picks[0].side, 1) } : null },
-    { done: copied, label: "Copy one of Miokuri's buys", hint: "Same trade, same price limit the desk set. If the price has moved past it, nothing is bought.", act: !copied && boughtIdx >= 0 ? { label: "Show me", go: () => open(boughtIdx, boughtSide, 1) } : null },
+    { done: copied, label: "Copy one of Miokuri's buys", hint: "Same trade, only while it still beats its costs at the price you'd pay. If the price moves past that, nothing is bought.", act: !copied && boughtIdx >= 0 ? { label: "Show me", go: () => open(boughtIdx, boughtSide, 1) } : null },
   ];
   const doneN = steps.filter((x) => x.done).length;
   if (hidden || doneN === steps.length) return null;

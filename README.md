@@ -18,7 +18,7 @@ the record can't be edited or cherry-picked.
 |---|---|---|
 | Markets | Polymarket questions mirrored on **pm-AMM** on Solana | SOL, BTC, ETH, NVDA, TSLA on **Pacifica** and **Bullet** |
 | What the crew checks | price gap vs fees, price impact, slippage and delay | the day's move vs fees in and out and the funding |
-| Trades | **Live**: the desk buys on-chain; you copy a buy by hand or with Autopilot while it's inside its price limit | **On paper**: the desk writes "would copy long/short" or "let go", never trades |
+| Trades | **Live**: the desk buys on-chain; you copy a buy by hand or with Autopilot while it still beats its costs at the price you'd pay (by the same bar Miokuri asked of itself) | **On paper**: the desk writes "would copy long/short" or "let go", never trades |
 | Receipts | every decision, anchored on Solana | every verdict change, anchored the same way |
 | Network today | devnet (test money); mainnet-ready behind one switch | public price and funding APIs |
 
