@@ -47,6 +47,9 @@ export async function receiptPage(id: string) {
     /** How the outside signal priced it, in words that fit the kind of signal. */
     sourceLine: r.signal.sourceType === "wallet" ? `A tracked Polymarket wallet paid` : r.signal.sourceType === "x_call" ? `A call on X put ${r.signal.side.toUpperCase()} at` : `Polymarket put ${r.signal.side.toUpperCase()} at`,
     crowd: tok(r.signal.side, r.signal.pSource), quote: r.risk.pAmm != null ? tok(r.signal.side, r.risk.pAmm) : null,
+    /** The perp's second opinion at decision time (price questions only), and the fair price Risk used: the lower of the two. */
+    perp: r.signal.perp ? { asset: r.signal.perp.asset, venue: r.signal.perp.venue, chance: tok(r.signal.side, r.signal.perp.perpYes) } : null,
+    fair: r.signal.perp ? Math.min(tok(r.signal.side, r.signal.pSource), tok(r.signal.side, r.signal.perp.perpYes)) : tok(r.signal.side, r.signal.pSource),
     math: { gap: c.gapGross, cost: c.totalCost, net: c.edgeNet, bar: Number(r.risk.gates.find((g) => g.id === "edge")?.detail.match(/needs ([\d.]+) pts/)?.[1] ?? NaN) / 100 },
     why: r.outcome === "NOT_COPIED" ? (failed ? GATE[failed.id] ?? failed.label : "the trader passed") : null,
     headline: r.headline, then, now, result,

@@ -17,6 +17,7 @@ type Props = { params: Promise<{ id: string }> };
 const shortQ = (q: string) => q.replace(/\?$/, "");
 const pts = (x: number) => `${(x * 100).toFixed(1)} pts`;
 const cents = (x: number) => `${Math.round(x * 100)}¢`;
+const c1 = (x: number) => `${(x * 100).toFixed(1)}¢`;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
@@ -77,13 +78,19 @@ export default async function DecisionPage({ params }: Props) {
       {p.why && <p className="mt-1 text-[15px] text-mute">Because {p.why}.</p>}
 
       {xr && <CopyNowPanel id={p.id} x={xr} />}
-      {xr?.perp && <TwoMarketsBlock t={xr.perp} side={p.side} />}
+      {xr?.perp && <TwoMarketsBlock t={xr.perp} side={p.side} then={p.perp ? { crowd: p.crowd, perp: p.perp.chance } : undefined} />}
 
       <section className="mt-8 rounded-2xl border border-line p-5">
         <p className="text-[12.5px] text-mute">The math</p>
         <ul className="num mt-3 space-y-2 text-[14px]">
-          <li className="flex justify-between gap-4"><span className="text-mute font-sans">{p.sourceLine}{p.sourceLine.endsWith("paid") ? ` for ${p.side.toUpperCase()}` : ""}</span><span className="text-src">{cents(p.crowd)}</span></li>
-          {p.quote != null && <li className="flex justify-between gap-4"><span className="text-mute font-sans">One {p.side.toUpperCase()} share here{p.verdict === "Bought" || p.verdict === "Practice" ? ", before costs" : ""}</span><span className="text-paper">{cents(p.quote)}</span></li>}
+          <li className="flex justify-between gap-4"><span className="text-mute font-sans">{p.sourceLine}{p.sourceLine.endsWith("paid") ? ` for ${p.side.toUpperCase()}` : ""}</span><span className="text-src">{c1(p.crowd)}</span></li>
+          {p.perp && (
+            <li className="flex justify-between gap-4"><span className="text-mute font-sans">The {p.perp.asset} perp implied {p.side.toUpperCase()} at</span><span className="text-paper">{c1(p.perp.chance)}</span></li>
+          )}
+          {p.perp && p.perp.chance < p.crowd && (
+            <li className="flex justify-between gap-4"><span className="text-mute font-sans">Fair price used: the lower of the two</span><span className="text-paper">{c1(p.fair)}</span></li>
+          )}
+          {p.quote != null && <li className="flex justify-between gap-4"><span className="text-mute font-sans">One {p.side.toUpperCase()} share here{p.verdict === "Bought" || p.verdict === "Practice" ? ", before costs" : ""}</span><span className="text-paper">{c1(p.quote)}</span></li>}
           <li className="flex justify-between gap-4"><span className="text-mute font-sans">Gap − cost of copying</span><span className="text-paper">{pts(m.gap)} − {pts(m.cost)} = {pts(m.net)} net</span></li>
           {Number.isFinite(m.bar) && <li className="flex justify-between gap-4"><span className="text-mute font-sans">The bar it had to clear</span><span className="text-paper">{pts(m.bar)}</span></li>}
         </ul>

@@ -10,7 +10,7 @@ const AGREE = 5;
  * "Two markets, one question": the prediction market's chance and the chance the perp market implies for the same
  * price question, side by side, for the side being looked at. Server-rendered, no state.
  */
-export function TwoMarketsBlock({ t, side = "yes", crowdName = "Polymarket" }: { t: TwoMarkets; side?: "yes" | "no"; crowdName?: string }) {
+export function TwoMarketsBlock({ t, side = "yes", crowdName = "Polymarket", then }: { t: TwoMarkets; side?: "yes" | "no"; crowdName?: string; then?: { crowd: number; perp: number } }) {
   const S = side.toUpperCase();
   const perp = side === "yes" ? t.perpYes : 1 - t.perpYes;
   const crowd = t.crowdYes == null ? null : side === "yes" ? t.crowdYes : 1 - t.crowdYes;
@@ -37,6 +37,9 @@ export function TwoMarketsBlock({ t, side = "yes", crowdName = "Polymarket" }: {
               ? <>The two markets roughly agree: {Math.abs(gap)} point{Math.abs(gap) === 1 ? "" : "s"} apart.</>
               : <>The prediction market prices {S} <b>{Math.abs(gap)} points {gap > 0 ? "higher" : "lower"}</b> than the perp implies.</>}
         </p>
+      )}
+      {then && (
+        <p className="num mt-2 text-[12.5px] text-mute">At decision time: crowd {(then.crowd * 100).toFixed(1)}% · perp {(then.perp * 100).toFixed(1)}%. Miokuri priced the trade at the lower of the two. The bars above are today&apos;s.</p>
       )}
       <p className="mt-2 text-[12px] leading-relaxed text-dim">
         The perp&apos;s side: {t.asset} at {usd(t.spot)} on {t.venue}, moving about {Math.round(t.vol * 100)}% a year over the last 30 days, {Math.round(t.days)} day{Math.round(t.days) === 1 ? "" : "s"} left.
