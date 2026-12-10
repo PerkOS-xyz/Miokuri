@@ -10,7 +10,7 @@ import { copyWithFeeIxs } from "@/lib/copy-fee";
 import { txErrorText } from "@/lib/tx-error";
 import { feeConfig, feeParts, splitFee } from "@/lib/fees";
 import { CHAIN, createBurnerClient, getBalances } from "@/lib/burner/burner";
-import { fetchMarkets, marketState, minOutput, quoteSwap } from "@/lib/solana/pm-amm-helpers";
+import { fetchMarkets, MARKET_FEE_BPS, marketState, minOutput, quoteSwap } from "@/lib/solana/pm-amm-helpers";
 import type { AutopilotRules, MemberStrategy } from "@/lib/types";
 import type { PageWallet } from "./wallet-root";
 import { usePoll } from "./ui/use-poll";
@@ -19,7 +19,7 @@ interface Mk { pda: string; name: string; pSource: number | null; perp?: { perpY
 export interface Src { id: string; label: string; type: string; url?: string; signals?: number }
 /** A decision the visitor wants to copy: same market, same side, no worse a price than the agent allowed itself. */
 /** A copy to make: `maxAvgPrice` is the most a share may cost, fee included (set from the copy check when signing); `bar` is the margin the decision had to clear. */
-export interface CopyRequest { receiptId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; headline: string; bar?: number | null }
+export interface CopyRequest { receiptId: string; marketPda: string; side: "yes" | "no"; maxAvgPrice: number; headline: string; bar?: number | null; copiedBy?: number }
 export interface AutopilotView {
   available: boolean; provider: string; account: string | null; exists: boolean; granted: boolean; balance: number;
   /** Which derivable address is the visitor's (0 unless someone squatted the first), how many were squatted, and the autopilot's public key. */
@@ -201,10 +201,14 @@ function CopyCard({ copy, stake, onCopy, busy, cancel, needFunds, check }: { cop
       <p className="mt-1 text-[13px] leading-snug text-paper">{copy.headline}</p>
       <p className="mt-1 text-xs text-mute">Same market and side, {stake} {NET.unit}{check?.limit != null ? <>, no more than {(check.limit * 100).toFixed(1)}¢ a share with the fee: the most that still leaves Miokuri&apos;s bar under the fair price</> : null}. If the price moves past it before you sign, nothing is sent.</p>
       {check && <p className={`mt-1.5 text-xs ${check.ok ? "text-go" : "text-hold"}`}>{check.text}</p>}
-      {FEE.bps > 0 && <p className="mt-1 text-[11.5px] text-dim">Includes Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% copy fee ({(stake * FEE.bps / 10_000).toFixed(2)} {NET.unit}), paid in the same transaction.</p>}
+      {FEE.bps > 0 && <p className="mt-1 text-[11.5px] text-dim">Includes Miokuri&apos;s {(FEE.bps / 100).toFixed(1)}% copy fee ({(stake * FEE.bps / 10_000).toFixed(2)} {NET.unit}), paid in the same transaction. The market itself also keeps {(MARKET_FEE_BPS / 100).toFixed(0)}% of what goes in (about {(stake * (1 - FEE.bps / 10_000) * MARKET_FEE_BPS / 10_000).toFixed(2)} {NET.unit}); the price above already counts it.</p>}
+      {(copy.copiedBy ?? 0) > 0 && <p className="num mt-1 text-[11.5px] text-dim">{copy.copiedBy} {copy.copiedBy === 1 ? "wallet has" : "wallets have"} copied this one so far.</p>}
       {onCopy && (
         <div className="mt-2.5 flex gap-2">
-          <button disabled={busy || needFunds || (check != null && !check.ok)} onClick={onCopy} className="num rounded-lg bg-go px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-60">{busy ? "Signing…" : needFunds ? `Needs ${stake} ${NET.unit}` : `Copy with ${stake} ${NET.unit}`}</button>
+          {check?.verdict === "already"
+            // Copied already by this wallet: no button that looks pressable, only where to see it.
+            ? <span className="rounded-lg border border-go/40 px-3 py-1.5 text-xs text-go">Copied ✓ · it&apos;s in My desk, in your wallet menu</span>
+            : <button disabled={busy || needFunds || (check != null && !check.ok)} onClick={onCopy} className="num rounded-lg bg-go px-3 py-1.5 text-xs font-medium text-ink disabled:cursor-not-allowed disabled:bg-line disabled:text-mute">{busy ? "Signing…" : needFunds ? `Needs ${stake} ${NET.unit}` : `Copy with ${stake} ${NET.unit}`}</button>}
           {cancel && <button onClick={cancel} className="rounded-lg border border-line px-3 py-1.5 text-xs text-mute hover:text-paper">Not now</button>}
         </div>
       )}

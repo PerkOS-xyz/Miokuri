@@ -18,7 +18,8 @@ export const instant = false;
 type Props = { params: Promise<{ id: string }> };
 const shortQ = (q: string) => q.replace(/\?$/, "");
 const pts = (x: number) => `${(x * 100).toFixed(1)} pts`;
-const cents = (x: number) => `${Math.round(x * 100)}¢`;
+// One decimal, like the copy card (51.5¢ there must not read as 51¢ here).
+const cents = (x: number) => `${(x * 100).toFixed(1)}¢`;
 const c1 = (x: number) => `${(x * 100).toFixed(1)}¢`;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -80,7 +81,7 @@ export default async function DecisionPage({ params }: Props) {
       <p className={`mt-4 text-[22px] font-medium ${tone}`}>{p.verdict === "Said no" ? `${BRAND.kanji} ` : ""}{p.word}<span className="text-[16px] font-normal text-mute"> · {p.action}{p.usdc != null ? ` · $${p.usdc.toFixed(2)}${NET.isMainnet ? " USDC" : " of test money"}` : ""}</span></p>
       {p.why && <p className="mt-1 text-[15px] text-mute">Because {p.why}.</p>}
 
-      {xr && <CopyNowPanel id={p.id} x={xr} />}
+      {xr && <CopyNowPanel id={p.id} x={xr} copiedBy={p.copiedBy} />}
       {xr?.perp && <TwoMarketsBlock t={xr.perp} side={p.side} then={p.perp ? { crowd: p.crowd, perp: p.perp.chance } : undefined} />}
 
       <section className="mt-8 rounded-2xl border border-line p-5">
@@ -130,7 +131,7 @@ export default async function DecisionPage({ params }: Props) {
 }
 
 /** "Copy now?": the live answer. A green button only while the price is inside Miokuri's own limit; never a plain buy. */
-function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType<typeof copyNow>>> }) {
+function CopyNowPanel({ id, x, copiedBy }: { id: string; x: NonNullable<Awaited<ReturnType<typeof copyNow>>>; copiedBy: number }) {
   const S = x.side.toUpperCase();
   const crowd = x.crowd != null ? ` The crowd gives it ${Math.round(x.crowd * 100)}%.` : "";
   // With a perp second opinion, the edge is measured against the lower of the two chances, as Risk does.
@@ -156,6 +157,7 @@ function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType
           <span className="text-[12px] text-dim">Your wallet signs. If the price passes {x.copyLimit != null ? cents(x.copyLimit) : ""} before you do, nothing is bought.</span>
         </div>
       )}
+      {copiedBy > 0 && <p className="num mt-3 text-[13px] text-paper">{copiedBy} {copiedBy === 1 ? "wallet has" : "wallets have"} copied this one with {copiedBy === 1 ? "its" : "their"} own signature, each checked on Solana.</p>}
       <p className="mt-3 text-[11.5px] text-dim">Priced {new Date(x.at).toUTCString().slice(17, 22)} UTC on the live market. Not financial advice.</p>
     </section>
   );

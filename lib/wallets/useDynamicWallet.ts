@@ -71,7 +71,9 @@ export function useDynamicWallet(): VisitorWallet {
     },
     sendInstructions: async (ixs: TransactionInstruction[]) => {
       if (!sol || !publicKey) throw new Error("connect a wallet first");
-      return sendInstructionsWith(connection, publicKey, ixs, async (tx) => (await sol.getSigner()).signTransaction(tx) as Promise<Transaction>);
+      // The signer first (it can wait on the wallet's own sign-in), then the blockhash, so the clock starts when signing can.
+      const signer = await sol.getSigner();
+      return sendInstructionsWith(connection, publicKey, ixs, async (tx) => signer.signTransaction(tx) as Promise<Transaction>);
     },
     connect: () => setShowAuthFlow(true),
     disconnect: () => { void handleLogOut(); },

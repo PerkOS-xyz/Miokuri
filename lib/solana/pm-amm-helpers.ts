@@ -16,7 +16,8 @@ import type { PublicKey } from "@solana/web3.js";
 import type { MarketAccount, PmAmmClient, SwapDirection } from "@pm-amm/sdk";
 import { capitalPhi, i80f48ToNumber, phi } from "@pm-amm/sdk/math";
 
-const FEE_BPS = 200; // 2% on the USDC leg; YES<->NO is free
+export const MARKET_FEE_BPS = 200; // 2% on the USDC leg; YES<->NO is free
+const FEE_BPS = MARKET_FEE_BPS;
 const Z_CLAMP = 5.9; // the program clamps the sell-side z to ±5.9
 
 export interface MarketState {

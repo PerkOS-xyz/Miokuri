@@ -71,6 +71,8 @@ export async function receiptPage(id: string) {
     limit: r.risk.mandate?.maxAvgPrice ?? null,
     usdc: ex && !ex.error && r.outcome === "COPIED" ? ex.amountInUsdc : null,
     root: r.root, anchorUrl: r.anchor?.tx ? an.url(r.anchor.tx) : null, txUrl: ex?.tx ? v.txUrl(ex.tx) : null,
+    /** How many visitor wallets copied this decision with their own signature (each checked on chain when recorded). */
+    copiedBy: d.visitorTrades.filter((t) => t.copyOf === r.id).length,
   };
 }
 

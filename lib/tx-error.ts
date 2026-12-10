@@ -7,7 +7,8 @@ export function txErrorText(e: unknown): string {
   const extra = e as { logs?: string[]; transactionLogs?: string[] } | null;
   const all = [raw, ...(extra?.logs ?? extra?.transactionLogs ?? [])].join("\n");
   if (/user rejected|rejected the request|declined/i.test(all)) return "you declined it in your wallet: nothing was sent";
-  if (/blockhash not found|block height exceeded|has expired/i.test(all)) return "the network moved on before it landed: nothing was sent. Try again";
+  if (/signing took too long/i.test(all)) return "the wallet took over a minute to sign, so Solana let the transaction expire: nothing was sent or spent. Press it again and sign right away";
+  if (/blockhash not found|block height exceeded|has expired/i.test(all)) return "the transaction expired before it landed (Solana drops it about a minute after it's made): nothing was sent. Try again";
   if (/SlippageExceeded|slippage tolerance/i.test(all)) return "the price moved while you were signing: nothing was sent. Try again at the new price";
   if (/insufficient (funds|lamports)|custom program error: 0x1\b/i.test(all)) return "not enough balance for this trade and its network fee: nothing was sent";
   const first = raw.split("\n")[0].trim().replace(/\.$/, "");

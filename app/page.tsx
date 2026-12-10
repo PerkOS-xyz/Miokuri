@@ -210,7 +210,7 @@ export default function Page() {
   useEffect(() => { if (connected && addr && trackedAddr.current !== addr) { trackedAddr.current = addr; track("connect"); } }, [connected, addr]);
 
   const copyDecision = useCallback((r: Any) => {
-    setCopyReq({ receiptId: r.id, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate.maxAvgPrice, headline: r.headline, bar: barOf(r) });
+    setCopyReq({ receiptId: r.id, marketPda: r.signal.marketPda, side: r.signal.side, maxAvgPrice: r.risk.mandate.maxAvgPrice, headline: r.headline, bar: barOf(r), copiedBy: r.copiedBy ?? 0 });
     // The panel may not be on the page yet (the desk is still loading): try for a few seconds.
     let tries = 0;
     const go = () => { if (visitorRef.current) visitorRef.current.scrollIntoView({ behavior: "smooth", block: "start" }); else if (++tries < 40) setTimeout(go, 150); };

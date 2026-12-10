@@ -191,6 +191,9 @@ export async function sendInstructionsWith(
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer, blockhash, lastValidBlockHeight }).add(...ixs);
   const signed = await sign(tx);
+  // A wallet can take long enough (a pending sign-in, a locked wallet) that the blockhash expires while it waits.
+  // Then nothing can land: say so before sending, instead of a generic network error.
+  if ((await connection.getBlockHeight("confirmed")) > lastValidBlockHeight) throw new Error("signing took too long: the transaction expired before it was sent");
   const raw = signed.serialize();
   // A load-balanced RPC can run the pre-check on a node a slot or two behind, which does not know the blockhash
   // yet. The same signed bytes can go again without that check: nothing new to sign, and the chain still decides.
