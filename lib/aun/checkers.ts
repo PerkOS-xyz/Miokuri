@@ -83,14 +83,23 @@ export const tadashiCheck = (a: { base?: string; key?: string; fetcher?: typeof 
       body: JSON.stringify({ text, idempotencyKey: `x:${m.id}`, source: "aun", requestedBy: { platform: "x", userId: m.authorId, handle: m.authorHandle, postId: m.id } }),
       signal: AbortSignal.timeout(15_000),
     });
+    // 409: Tadashi is still sealing this one. 429 partner-rate: over its per-minute limit. Both: try again next run.
     if (res.status === 409) return { retry: true as const };
+    if (res.status === 429) {
+      const e = ((await res.clone().json().catch(() => ({}))) as TadashiAnswer).error;
+      if (e === "partner-daily-cap") return { silent: "tadashi daily cap" };
+      return { retry: true as const };
+    }
     const j = (await res.json().catch(() => ({}))) as TadashiAnswer;
     if (res.status === 422) {
       // Tadashi couldn't read a stock or an amount: one line with its hint, so the person can ask again.
       return { product: "tadashi" as const, lines: [j.hint || "Try: check NVDA $500."], url: `${base}?s=aun`, disclaimer: TADASHI_END };
     }
     if (!res.ok || !j.summary?.url || !j.summary.shortLine) return { silent: `tadashi ${res.status} ${j.error ?? ""}`.trim() };
-    const link = j.summary.url.includes("?") ? `${j.summary.url}&s=aun` : `${j.summary.url}?s=aun`;
+    // Tadashi's url already carries ?s=aun when the partner key is set; add it only when missing.
+    const u = new URL(j.summary.url);
+    if (!u.searchParams.has("s")) u.searchParams.set("s", "aun");
+    const link = u.toString();
     return { product: "tadashi" as const, lines: [j.summary.shortLine, j.summary.shortLineAlt ?? ""].filter(Boolean), url: link, disclaimer: TADASHI_END };
   },
 });

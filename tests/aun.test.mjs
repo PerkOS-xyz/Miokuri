@@ -93,10 +93,16 @@ test("Tadashi gets the mention text with the key, the idempotency key, the sourc
   assert.equal(r.url, "https://t.test/r/abc?s=aun");
   assert.deepEqual(r.lines, ["NVDAx is the lowest total for $500.", "NVDAx: lowest total."]);
   assert.equal(r.disclaimer, TADASHI_END);
+  const tagged = tadashiCheck({ base: "https://t.test", fetcher: async () => new Response(JSON.stringify({ summary: { url: "https://t.test/es/r/abc?s=aun", shortLine: "TSLAon es el menor costo total con $200." } }), { status: 200 }) });
+  assert.equal((await tagged.run(m)).url, "https://t.test/es/r/abc?s=aun", "the source is not added twice");
   const busy = tadashiCheck({ base: "https://t.test", fetcher: async () => new Response("{}", { status: 409 }) });
   assert.deepEqual(await busy.run(m), { retry: true });
   const unknown = tadashiCheck({ base: "https://t.test", fetcher: async () => new Response(JSON.stringify({ error: "unknown-stock", hint: "I don't know FOO. Try NVDA, TSLA or AAPL." }), { status: 422 }) });
   assert.deepEqual((await unknown.run(m)).lines, ["I don't know FOO. Try NVDA, TSLA or AAPL."]);
+  const rate = tadashiCheck({ base: "https://t.test", fetcher: async () => new Response(JSON.stringify({ error: "partner-rate" }), { status: 429 }) });
+  assert.deepEqual(await rate.run(m), { retry: true });
+  const cap = tadashiCheck({ base: "https://t.test", fetcher: async () => new Response(JSON.stringify({ error: "partner-daily-cap" }), { status: 429 }) });
+  assert.ok("silent" in (await cap.run(m)));
   const down = tadashiCheck({ base: "https://t.test", fetcher: async () => new Response("{}", { status: 502 }) });
   assert.ok("silent" in (await down.run(m)));
 });
