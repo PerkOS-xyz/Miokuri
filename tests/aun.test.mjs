@@ -175,3 +175,17 @@ test("X requests are signed with OAuth 1.0a (the documented example signature)",
   assert.match(h, /oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"/);
   assert.match(h, /^OAuth oauth_consumer_key="xvz1evFS4wEEPTGEFPHBog"/);
 });
+
+test("the log token opens Aun's log only: valid, wrong, missing, and closed when not configured", async () => {
+  const { aunLogAuthorized, bearerMatches } = await import("../lib/aun/auth.ts");
+  const req = (h) => new Request("https://www.miokuri.xyz/api/aun", { headers: h ? { authorization: h } : {} });
+  const env = { AUN_LOG_TOKEN: "log-test-token" };
+  assert.equal(aunLogAuthorized(req("Bearer log-test-token"), env), true);
+  assert.equal(aunLogAuthorized(req("Bearer log-test-tokeX"), env), false);
+  assert.equal(aunLogAuthorized(req("Bearer log-test-token-longer"), env), false);
+  assert.equal(aunLogAuthorized(req("log-test-token"), env), false);
+  assert.equal(aunLogAuthorized(req(null), env), false);
+  assert.equal(aunLogAuthorized(req("Bearer "), { AUN_LOG_TOKEN: "" }), false);
+  assert.equal(aunLogAuthorized(req("Bearer undefined"), {}), false);
+  assert.equal(bearerMatches("Bearer ", ""), false);
+});
