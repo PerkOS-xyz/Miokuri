@@ -3,7 +3,8 @@ import { feeConfig, splitFee } from "./fees";
 import { canonical } from "./receipt";
 import { findReceipt, hydrate, load } from "./store";
 import { redisFromEnv, type RedisClient } from "./stores/redis";
-import { source, sourceById, venue } from "./wiring";
+import { execRef, source, sourceById, venue } from "./wiring";
+import type { ExecQuote } from "./ports";
 import type { TwoMarkets } from "./implied";
 import { perpView } from "./two-markets";
 import { copyLimit, fillBook, judgeCopyNow, judgeLink, parsePolymarketLink, type CopyNowVerdict, type LinkVerdict } from "./xray-math";
@@ -33,7 +34,18 @@ async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Prom
   return v;
 }
 
-export interface CopyNow { perp: TwoMarkets | null; verdict: CopyNowVerdict; allIn: number; cost: number; edge: number | null; stake: number; side: "yes" | "no"; spot: number; crowd: number | null; limit: number | null; bar: number | null; copyFee: number; at: number; /** The most a copier may pay a share (fair − bar), fee included. */ copyLimit: number | null }
+/**
+ * Where the same question trades on Solana today (Jupiter Predict fills Polymarket's markets), read-only. Evidence
+ * for the person deciding, never part of the verdict, and never allowed to slow the X-ray down.
+ */
+async function onSolana(sourceId: string, sourceMarketId: string): Promise<ExecQuote | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((r) => { timer = setTimeout(() => r(null), 4_000); });
+  try { return await Promise.race([execRef().quote(sourceId, sourceMarketId).catch(() => null), late]); }
+  finally { clearTimeout(timer); }
+}
+
+export interface CopyNow { solana: ExecQuote | null; perp: TwoMarkets | null; verdict: CopyNowVerdict; allIn: number; cost: number; edge: number | null; stake: number; side: "yes" | "no"; spot: number; crowd: number | null; limit: number | null; bar: number | null; copyFee: number; at: number; /** The most a copier may pay a share (fair − bar), fee included. */ copyLimit: number | null }
 
 /** One receipt, priced now. Null when it cannot be (unknown id, failed trade, market gone or unreadable). */
 export async function copyNow(id: string): Promise<CopyNow | null> {
@@ -63,11 +75,14 @@ export async function copyNow(id: string): Promise<CopyNow | null> {
   const limit = r.risk.mandate?.maxAvgPrice ?? null;
   // Two markets, one question: for a price question, what the perp market implies for the same thing. Judged like
   // Risk judges: against the lower of the crowd's and the perp's chance for this side.
-  const perp = await perpView(mk.source.question || mk.name, Date.parse(mk.source.endDate) || mk.endTs * 1000, crowd == null ? null : side === "yes" ? crowd : 1 - crowd);
+  const [perp, solana] = await Promise.all([
+    perpView(mk.source.question || mk.name, Date.parse(mk.source.endDate) || mk.endTs * 1000, crowd == null ? null : side === "yes" ? crowd : 1 - crowd),
+    onSolana(mk.sourceId, mk.source.id),
+  ]);
   const perpSide = perp ? (side === "yes" ? perp.perpYes : 1 - perp.perpYes) : null;
   const fair = crowd == null ? null : perpSide == null ? crowd : Math.min(crowd, perpSide);
   const j = judgeCopyNow({ kind, stake: XRAY_STAKE, sharesOut: q.sharesOut, spot, crowd: fair, limit, bar, closed: acct.resolved || acct.expired });
-  return { ...j, perp, stake: XRAY_STAKE, side, spot, crowd, limit, bar, copyFee: fee.fee, at: Date.now(), copyLimit: fair == null ? null : copyLimit(fair, bar) };
+  return { ...j, perp, solana, stake: XRAY_STAKE, side, spot, crowd, limit, bar, copyFee: fee.fee, at: Date.now(), copyLimit: fair == null ? null : copyLimit(fair, bar) };
 }
 
 export interface LinkCheck {
@@ -80,6 +95,8 @@ export interface LinkCheck {
   mirror: { pda: string; receiptId: string | null; outcome: string | null; side: "yes" | "no" | null } | null;
   /** For a price question: the chance the perp market implies, saved with the check (older checks don't have it). */
   perp?: TwoMarkets | null;
+  /** The same market's prices on Solana at the time of the check (older checks don't have it). */
+  solana?: ExecQuote | null;
 }
 
 let redis: RedisClient | null | undefined;
@@ -130,6 +147,7 @@ export async function checkLink(input: { url: string; side: "yes" | "no"; usdc: 
     mid, best: fill.best, avg: fill.avg, shares: fill.shares, filledUsdc: fill.filledUsdc, feeUsdc: fill.feeUsdc, feeRate: book.fee?.rate ?? 0,
     verdict: j.verdict, cost: j.cost, share: j.share, late: j.late,
     perp: await perpView(m.question, Date.parse(m.endDate), m.pYes),
+    solana: await onSolana(src.id, m.id),
     mirror: mk ? { pda: mk.pda, receiptId: last?.id ?? null, outcome: last?.outcome ?? null, side: last?.signal.side ?? null } : null,
   };
   const root = createHash("sha256").update(canonical(check)).digest("hex");

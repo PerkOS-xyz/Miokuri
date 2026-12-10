@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
 import { getCheck } from "@/lib/xray";
 import { TwoMarketsBlock } from "@/app/ui/two-markets";
+import { OnSolana } from "@/app/ui/on-solana";
 import { LINK_WORDS, XRAY_LATE, XRAY_LATE_SHARE, XRAY_MAX_COST, XRAY_MAX_SHARE } from "@/lib/xray-math";
 
 export const instant = false;
@@ -79,6 +80,7 @@ export default async function CheckPage({ params, searchParams }: Props) {
       </section>
 
       {k.perp && <TwoMarketsBlock t={k.perp} side={k.side} />}
+      {k.solana && <OnSolana q={k.solana} side={k.side} />}
 
       <section className="mt-4 rounded-2xl border border-line p-5 text-[14px] leading-relaxed text-mute">
         {k.mirror ? (

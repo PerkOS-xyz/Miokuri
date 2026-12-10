@@ -30,12 +30,14 @@ export const jupiterPredictRef: ExecReference = {
     try {
       const res = await fetch(`${BASE}/markets/${id}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
       if (res.ok) {
-        const m = (await res.json()) as { status?: string; pricing?: Record<string, number> };
+        const m = (await res.json()) as { status?: string; eventId?: string; pricing?: Record<string, number> };
         const p = m.pricing ?? {};
         const u = (k: string) => (typeof p[k] === "number" && p[k] > 0 ? p[k] / 1e6 : NaN);
         const vals = { buyYes: u("buyYesPriceUsd"), sellYes: u("sellYesPriceUsd"), buyNo: u("buyNoPriceUsd"), sellNo: u("sellNoPriceUsd") };
         if (m.status === "open" && Object.values(vals).every((x) => x > 0 && x < 1)) {
-          q = { venue: "Jupiter Predict", ...vals, at: Date.now(), url: `https://jup.ag/prediction/${id}` };
+          // Jupiter's pages are per event ("POLY-<event id>"); a market id alone opens a 404.
+          const page = typeof m.eventId === "string" && /^[A-Za-z]+-\d+$/.test(m.eventId) ? m.eventId : null;
+          q = { venue: "Jupiter Predict", ...vals, at: Date.now(), url: page ? `https://jup.ag/prediction/${page}` : "https://jup.ag/prediction" };
         }
       }
     } catch { /* evidence only: a miss leaves the receipt without it */ }
