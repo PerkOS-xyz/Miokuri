@@ -43,7 +43,7 @@ export async function receiptPage(id: string) {
   const nowFor = verdict === "Said no" ? now : sellNow;
   const perShare = then != null && nowFor != null ? nowFor - then : null;
   const judged = perShare != null && Date.now() - r.ts >= 10 * 60_000;
-  const c0 = (x: number) => `${Math.abs(Math.round(x * 100))}¢`;
+  const c0 = (x: number) => `${Math.abs(x * 100).toFixed(1)}¢`;
   const result = !judged ? null
     : verdict === "Said no"
       ? (Math.abs(perShare!) < 0.005 ? { good: true, text: "Since then, the crowd's price for that side has barely moved" }
