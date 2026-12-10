@@ -1,5 +1,6 @@
 "use client";
 
+import { MarketFeed } from "./ui/market-feed";
 import { barOf } from "@/lib/fees";
 import { track } from "./ui/track";
 import { TwoMarketsBlock } from "./ui/two-markets";
@@ -70,6 +71,9 @@ export default function Page() {
   useEffect(() => { const t = setTimeout(() => { try { if (localStorage.getItem("perkos-agent-mode") === "pro") setModeState("pro"); } catch { /* */ } }, 0); return () => clearTimeout(t); }, []);
   const visitorRef = useRef<HTMLElement>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  // Decisions that arrived since the last read: they slide in and glow once (light is data: only real new receipts).
+  const seenIds = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [call, setCall] = useState({ url: "", text: "", marketPda: "" });
   const [owner, setOwner] = useState(false);
   const [ownerBox, setOwnerBox] = useState(false);
@@ -187,6 +191,19 @@ export default function Page() {
   }, [addr]);
 
   /** "Copy this decision": open the copy card for this receipt's market and side; the copy check sets the price limit. */
+  useEffect(() => {
+    const ids: string[] = (s?.receipts ?? []).map((r: Any) => r.id);
+    if (!ids.length) return;
+    const before = seenIds.current;
+    seenIds.current = new Set(ids);
+    if (!before) return; // the first read is not "new"
+    const added = ids.filter((id) => !before.has(id));
+    if (!added.length) return;
+    const t0 = setTimeout(() => setFresh(new Set(added)), 0);
+    const t1 = setTimeout(() => setFresh(new Set()), 6000);
+    return () => { clearTimeout(t0); clearTimeout(t1); };
+  }, [s?.receipts]);
+
   // Funnel: one home view per page load, one "connect" per wallet address.
   useEffect(() => { track("home_view"); }, []);
   const trackedAddr = useRef("");
@@ -343,7 +360,8 @@ export default function Page() {
         <Terminal setMode={setMode} s={s} wallet={wallet} me={me} reloadMe={reloadMe} refresh={refresh} marketIdx={marketIdx} setMarketIdx={setMarketIdx}
           history={history} ticks={ticks} connect={connect} goDesk={() => setView("desk")} onPick={(id) => { setView("desk"); setTimeout(() => pick(id), 300); }} />
       ) : (<>
-      <Tape receipts={s.receipts} onPick={pick} />
+      <MarketFeed markets={s.markets ?? []} servedAt={s.servedAt} lastTurnAt={s.lastTurnAt} turnEveryMs={s.turnEveryMs} />
+      <Tape receipts={s.receipts} onPick={pick} fresh={fresh} />
       <main className="mx-auto max-w-[1280px] px-5 pb-24 pt-6">
         {/* Identity */}
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -616,7 +634,7 @@ export default function Page() {
                 const c = r.risk.costs; const isOpen = open === r.id; const o = OUTCOME[r.outcome] ?? OUTCOME.FAILED;
                 const hs = hindsight(r, s.markets.find((x: Any) => x.pda === r.signal.marketPda)?.pSource);
                 return (
-                  <article key={r.id} id={`slip-${r.id}`} className={`panel slip rise overflow-hidden ${flash === r.id ? "slip-flash" : ""}`} style={{ ["--slip" as string]: SLIP[o.tone] }}>
+                  <article key={r.id} id={`slip-${r.id}`} className={`panel slip rise overflow-hidden ${flash === r.id ? "slip-flash" : ""} ${fresh.has(r.id) ? "arrive" : ""}`} style={{ ["--slip" as string]: SLIP[o.tone] }}>
                     <button onClick={() => setOpen(isOpen ? null : r.id)} className="block w-full px-5 py-3.5 text-left">
                       <div className="flex items-center gap-2.5">
                         <span className={`rounded-md border px-2 py-0.5 text-[10.5px] font-medium uppercase tracking-wider ${o.text} ${o.border}`}>{o.name}</span>

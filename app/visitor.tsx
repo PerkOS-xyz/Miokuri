@@ -195,7 +195,8 @@ function ConnectBox({ wallet, then, connect, compact }: { wallet: PageWallet | n
 
 function CopyCard({ copy, stake, onCopy, busy, cancel, needFunds, check }: { copy: CopyRequest; stake: number; onCopy?: () => void; busy?: boolean; cancel?: () => void; needFunds?: boolean; check?: CopyCheck | null }) {
   return (
-    <div className="mb-3 rounded-xl border border-go/40 bg-go/5 px-3 py-3 text-left">
+    // The beam runs around the card only while the copy is still worth it at the live price (light is data).
+    <div className={`mb-3 rounded-xl border border-go/40 bg-go/5 px-3 py-3 text-left ${check?.ok ? "beam" : ""}`}>
       <p className="text-[11px] uppercase tracking-[0.14em] text-go">Copy decision {copy.receiptId}</p>
       <p className="mt-1 text-[13px] leading-snug text-paper">{copy.headline}</p>
       <p className="mt-1 text-xs text-mute">Same market and side, {stake} {NET.unit}{check?.limit != null ? <>, no more than {(check.limit * 100).toFixed(1)}¢ a share with the fee: the most that still leaves Miokuri&apos;s bar under the fair price</> : null}. If the price moves past it before you sign, nothing is sent.</p>

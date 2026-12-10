@@ -1,3 +1,4 @@
+import { LiveNum } from "./live";
 import type { TwoMarkets } from "@/lib/implied";
 
 const pc = (x: number) => (x < 0.01 && x > 0 ? "<1%" : x > 0.99 && x < 1 ? ">99%" : `${Math.round(x * 100)}%`);
@@ -17,7 +18,7 @@ export function TwoMarketsBlock({ t, side = "yes", crowdName = "Polymarket", the
   // The sentence uses the same rounded numbers the bars show, so the two always add up.
   const gap = crowd == null ? null : Math.round(crowd * 100) - Math.round(perp * 100);
   const bar = (p: number, tone: string) => (
-    <span className="relative block h-2 flex-1 overflow-hidden rounded-full bg-ink-3"><span className={`absolute inset-y-0 left-0 rounded-full ${tone}`} style={{ width: `${Math.max(1, Math.round(p * 100))}%` }} /></span>
+    <span className="relative block h-2 flex-1 overflow-hidden rounded-full bg-ink-3"><span className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none ${tone}`} style={{ width: `${Math.max(1, Math.round(p * 100))}%` }} /></span>
   );
   return (
     <section className="mt-4 rounded-2xl border border-line p-5" aria-label="Two markets, one question">
@@ -25,9 +26,9 @@ export function TwoMarketsBlock({ t, side = "yes", crowdName = "Polymarket", the
       <p className="mt-1 text-[14px] text-paper">Will {t.asset} {KIND[t.kind]} {usd(t.level)}? Chance of {S}:</p>
       <ul className="num mt-3 space-y-2.5 text-[13px]">
         {crowd != null && (
-          <li className="flex items-center gap-3"><span className="w-[150px] shrink-0 font-sans text-mute">{crowdName} (the crowd)</span>{bar(crowd, "bg-src")}<span className="w-12 shrink-0 text-right text-paper">{pc(crowd)}</span></li>
+          <li className="flex items-center gap-3"><span className="w-[150px] shrink-0 font-sans text-mute">{crowdName} (the crowd)</span>{bar(crowd, "bg-src")}<span className="w-14 shrink-0 text-right text-paper">{crowd > 0.01 && crowd < 0.99 ? <LiveNum value={crowd} fmt="pct" /> : pc(crowd)}</span></li>
         )}
-        <li className="flex items-center gap-3"><span className="w-[150px] shrink-0 font-sans text-mute">{t.venue} {t.asset} perp</span>{bar(perp, "rail-fill")}<span className="w-12 shrink-0 text-right text-paper">~{pc(perp)}</span></li>
+        <li className="flex items-center gap-3"><span className="w-[150px] shrink-0 font-sans text-mute">{t.venue} {t.asset} perp</span>{bar(perp, "rail-fill")}<span className="w-14 shrink-0 text-right text-paper">~{perp > 0.01 && perp < 0.99 ? <LiveNum value={perp} fmt="pct" /> : pc(perp)}</span></li>
       </ul>
       {gap != null && (
         <p className="mt-3 text-[14px] leading-relaxed text-paper">

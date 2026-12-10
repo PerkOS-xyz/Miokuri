@@ -665,7 +665,7 @@ export async function snapshot() {
   const slim = (rows: typeof ranking.ranked) => rows.slice(0, 20).map(({ rules: _rules, ...r }) => ({ ...r, result: { ...r.result, recent: r.kind === "template" ? r.result.recent.slice(0, 3) : [] } }));
   return {
     brand: BRAND, network: v.network, venue: { id: v.id, name: v.name, network: v.network, unit: v.unit }, source: { id: src.id, name: src.name }, anchor: { id: anc.id, name: anc.name, network: anc.network },
-    adminOpen: adminOpen(), adminConfigured: Boolean(process.env.ADMIN_TOKEN), store: { id: stateStore().id, shared: remote() }, readOnly: readOnly(), llmLive: live, turn: d.turn, killSwitch: d.killSwitch, wallet: { ...bal, explorer: bal.address ? v.accountUrl(bal.address) : "" },
+    adminOpen: adminOpen(), adminConfigured: Boolean(process.env.ADMIN_TOKEN), store: { id: stateStore().id, shared: remote() }, readOnly: readOnly(), llmLive: live, turn: d.turn, lastTurnAt: d.lastTurnAt ?? null, turnEveryMs: 5 * 60_000, servedAt: Date.now(), killSwitch: d.killSwitch, wallet: { ...bal, explorer: bal.address ? v.accountUrl(bal.address) : "" },
     rails: RAILS, markets, fleet, strategy: d.strategy,
     sources: d.sources.map((s) => {
       const set = d.strategy ? effective(d.strategy, d.learned, s.id).strategy.sources[s.id] : undefined;

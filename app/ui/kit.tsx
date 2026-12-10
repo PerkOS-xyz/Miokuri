@@ -3,7 +3,9 @@
 import { seatTitle } from "@/lib/crew";
 import { NET } from "@/lib/network";
 
+import NumberFlow from "@number-flow/react";
 import { useEffect, useState } from "react";
+import { useFlash } from "./live";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Any = any;
@@ -41,8 +43,14 @@ export const SEATS: { role: string; title: string; job: string }[] = [
 
 /** A number that eases to its new value instead of jumping. */
 export function Counter({ value, decimals = 0, prefix = "", suffix = "" }: { value: number; decimals?: number; prefix?: string; suffix?: string }) {
-  // A plain number: counting up from zero made real figures look like a show.
-  return <span className="num">{prefix}{value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</span>;
+  // Shown as it is on load (counting up from zero made real figures look like a show); when the desk's data changes,
+  // the digits roll to the new value and flash once in its direction.
+  const flash = useFlash(value);
+  return (
+    <span className={`num inline-block ${flash}`}>
+      <NumberFlow value={value} format={{ minimumFractionDigits: decimals, maximumFractionDigits: decimals }} prefix={prefix} suffix={suffix} respectMotionPreference />
+    </span>
+  );
 }
 
 /** Reveals a hash left to right while the rest still churns: the Auditor writing the root. */
@@ -63,7 +71,7 @@ export function Scramble({ text, active }: { text: string; active: boolean }) {
 }
 
 /** The running tape of decisions across the top of the desk. */
-export function Tape({ receipts, onPick }: { receipts: Any[]; onPick: (id: string) => void }) {
+export function Tape({ receipts, onPick, fresh }: { receipts: Any[]; onPick: (id: string) => void; fresh?: Set<string> }) {
   if (!receipts.length) return null;
   const items = receipts.slice(0, 14);
   const row = (dup: boolean) => (
@@ -71,7 +79,7 @@ export function Tape({ receipts, onPick }: { receipts: Any[]; onPick: (id: strin
       {items.map((r) => {
         const o = OUTCOME[r.outcome] ?? OUTCOME.FAILED;
         return (
-          <button key={(dup ? "b" : "a") + r.id} tabIndex={dup ? -1 : 0} onClick={() => onPick(r.id)} className="group flex items-center gap-2.5 whitespace-nowrap px-5 py-2 text-[11.5px]">
+          <button key={(dup ? "b" : "a") + r.id} tabIndex={dup ? -1 : 0} onClick={() => onPick(r.id)} className={`group flex items-center gap-2.5 whitespace-nowrap rounded px-5 py-2 text-[11.5px] ${fresh?.has(r.id) ? "arrive" : ""}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${o.dot}`} />
             <span className={`font-medium uppercase tracking-[0.14em] ${o.text}`}>{o.name}</span>
             <span className="text-mute">{kindOf(r.signal.sourceType)}</span>

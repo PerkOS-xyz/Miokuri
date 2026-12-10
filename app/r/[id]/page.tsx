@@ -1,4 +1,5 @@
 import { NET } from "@/lib/network";
+import { ReceiptSeal } from "@/app/ui/receipt-seal";
 import { Track, TrackedLink } from "@/app/ui/track";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -108,7 +109,7 @@ export default async function DecisionPage({ params }: Props) {
 
       <section className="mt-4 rounded-2xl border border-line p-5">
         <p className="text-[12.5px] text-mute">Check it yourself</p>
-        <p className="num mt-2 break-all text-[12px] text-paper">SHA-256 {p.root}</p>
+        <div className="mt-2"><ReceiptSeal root={p.root} anchored={!!p.anchorUrl} kanji={BRAND.kanji.slice(0, 1)} /></div>
         <div className="mt-3 text-[13px]"><Verify id={p.id} root={p.root} anchorUrl={p.anchorUrl ?? null} /></div>
         <p className="mt-2 text-[12px] text-dim">Your browser downloads this receipt, hashes it with SHA-256 and compares the result with the hash written on Solana. Nothing to trust but the math.</p>
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
@@ -134,7 +135,7 @@ function CopyNowPanel({ id, x }: { id: string; x: NonNullable<Awaited<ReturnType
   const crowd = x.crowd != null ? ` The crowd gives it ${Math.round(x.crowd * 100)}%.` : "";
   // With a perp second opinion, the edge is measured against the lower of the two chances, as Risk does.
   const ref = x.perp ? "the fair price (the lower of the crowd's and the perp's chance)" : "the crowd's chance";
-  const box = x.verdict === "worth" ? "border-go/50 bg-go/5" : "border-line";
+  const box = x.verdict === "worth" ? "beam border-go/50 bg-go/5" : "border-line";
   const head = { worth: "Still worth copying", late: `${BRAND.kanji} Too late to copy`, "still-no": `${BRAND.kanji} Still a no`, "clears-now": "The gap clears the bar now", "gap-gone": `${BRAND.kanji} Not worth copying now`, "no-reference": "Can't check it right now", closed: "This market has closed" }[x.verdict];
   return (
     <section className={`mt-6 rounded-2xl border p-5 ${box}`} aria-label="Copy now">

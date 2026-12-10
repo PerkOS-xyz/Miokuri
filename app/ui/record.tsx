@@ -1,13 +1,13 @@
 "use client";
 
+import { LiveNum } from "./live";
 import { NET } from "@/lib/network";
 
 import { useState } from "react";
 import { Verify } from "./extras";
-import { type Any, ago } from "./kit";
+import { type Any, Counter, ago } from "./kit";
 
 const usd = (x: number) => `${x < 0 ? "−" : ""}$${Math.abs(x).toFixed(2)}`;
-const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}$${Math.abs(x).toFixed(2)}`;
 const cents = (x: number) => `${Math.round(x * 100)}¢`;
 const shortQ = (q: string) => q.replace(/^Will (the )?/, "").replace(/ by December 31, 2026\?$| in 2026\?$| of 2026\?$| 2026\?$/, "").replace(/\?$/, "");
 const KIND: Record<string, { word: string; tone: string }> = {
@@ -47,7 +47,7 @@ export function TrackRecord({ s }: { s: Any }) {
           </p>
           {b.priced > 0 ? (
             <>
-              <p className="num mt-3 text-[30px] leading-none"><span className={b.pnl >= 0 ? "text-go" : "text-alert"}>{signed(b.pnl)}</span></p>
+              <p className="num mt-3 text-[30px] leading-none"><LiveNum value={b.pnl} fmt="signed-usd" className={b.pnl >= 0 ? "text-go" : "text-alert"} /></p>
               <p className="mt-2 text-[12.5px] leading-relaxed text-mute">
                 What selling {b.priced === b.positions ? "every position" : `${b.priced} of ${b.positions} positions`} back into the pool would pay right now: {usd(b.exit)}, fees included. Unrealised: no market has resolved yet.
                 {b.topShare != null && b.topShare >= 0.5 ? <> One position is {Math.round(b.topShare * 100)}% of that result, so it says little yet.</> : null}
@@ -66,9 +66,9 @@ export function TrackRecord({ s }: { s: Any }) {
           {n.judged > 0 ? (
             <>
               <div className="mt-3 flex items-end gap-5">
-                <div><p className="num text-[30px] leading-none text-go">{n.away}</p><p className="mt-1.5 text-[11.5px] text-dim">crowd moved away</p></div>
-                <div><p className="num text-[30px] leading-none text-hold">{n.toward}</p><p className="mt-1.5 text-[11.5px] text-dim">crowd moved toward it</p></div>
-                <div><p className="num text-[30px] leading-none text-mute">{n.flat}</p><p className="mt-1.5 text-[11.5px] text-dim">no real move</p></div>
+                <div><p className="num text-[30px] leading-none text-go"><Counter value={n.away} /></p><p className="mt-1.5 text-[11.5px] text-dim">crowd moved away</p></div>
+                <div><p className="num text-[30px] leading-none text-hold"><Counter value={n.toward} /></p><p className="mt-1.5 text-[11.5px] text-dim">crowd moved toward it</p></div>
+                <div><p className="num text-[30px] leading-none text-mute"><Counter value={n.flat} /></p><p className="mt-1.5 text-[11.5px] text-dim">no real move</p></div>
               </div>
               <p className="mt-3 text-[12.5px] leading-relaxed text-mute">
                 How {sourceName}&apos;s price for that side moved after the no. Moving away means the no looks right so far; moving toward it means it looks wrong so far. Markets haven&apos;t resolved, so neither is final.
