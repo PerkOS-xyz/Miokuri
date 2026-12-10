@@ -28,6 +28,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   return handle(async () => {
     const r = await find();
     const { root, anchor, ...body } = r;
-    return { root, recomputed: receiptRoot(r as unknown as Record<string, unknown>), anchor, canonical: canonical(body) };
+    // How many visitor wallets copied it: beside the receipt, never inside the hashed bytes.
+    const copiedBy = load().visitorTrades.filter((t) => t.copyOf === id).length;
+    return { root, recomputed: receiptRoot(r as unknown as Record<string, unknown>), anchor, canonical: canonical(body), copiedBy };
   });
 }

@@ -225,7 +225,7 @@ export default function Page() {
     window.history.replaceState(window.history.state, "", url);
     void fetch(`/api/receipt/${id}`).then((x) => x.json()).then((j) => {
       const r = j?.canonical ? JSON.parse(j.canonical) : null;
-      if (r && (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk?.mandate && !r.execution?.error) copyDecision({ ...r, id });
+      if (r && (r.outcome === "COPIED" || r.outcome === "PAPER") && r.risk?.mandate && !r.execution?.error) copyDecision({ ...r, id, copiedBy: j.copiedBy ?? 0 });
     }).catch(() => undefined);
   }, [copyDecision]);
 
