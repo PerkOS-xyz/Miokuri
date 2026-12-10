@@ -110,7 +110,7 @@ export function MarketPicker({ markets, receipts, perps, idx, onPick, sourceName
               className="min-w-[200px] flex-1 rounded-lg border border-line bg-ink-3 px-3 py-1.5 text-[13px] placeholder:text-dim" />
             <div className="inline-flex rounded-lg border border-line p-0.5 text-[12.5px]" role="tablist">
               <button role="tab" aria-selected={tab === "predictions"} onClick={() => setTab("predictions")} className={`rounded-md px-2.5 py-1 ${tab === "predictions" ? "bg-ink-3 text-paper" : "text-mute hover:text-paper"}`}>Predictions <span className="num text-dim">{markets.length}</span></button>
-              <button role="tab" aria-selected={tab === "perps"} onClick={() => setTab("perps")} className={`rounded-md px-2.5 py-1 ${tab === "perps" ? "bg-ink-3 text-paper" : "text-mute hover:text-paper"}`}>Perps · paper <span className="num text-dim">{perps?.rows?.length ?? 0}</span></button>
+              {!perps?.retired && <button role="tab" aria-selected={tab === "perps"} onClick={() => setTab("perps")} className={`rounded-md px-2.5 py-1 ${tab === "perps" ? "bg-ink-3 text-paper" : "text-mute hover:text-paper"}`}>Perps · paper <span className="num text-dim">{perps?.rows?.length ?? 0}</span></button>}
             </div>
             <span className="text-[11px] text-dim">/ to open · ↑↓ Enter · Esc</span>
           </div>

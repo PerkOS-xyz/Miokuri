@@ -436,7 +436,11 @@ export async function runTurn(): Promise<{ turn: number; receipts: number }> {
     }
     try { await reinvestFees(accts); } catch (e) { log("desk", `Copy fees not put back into the pools this turn: ${short(e, 120)}`); }
     if (learningOn()) await learn(pNow);
-    if (perpsOn()) { try { await perpsTurn(); } catch (e) { log("risk", `Perps (paper) skipped: ${short(e, 100)}`); } }
+    // The paper perps rule is retired (10 Dec): graded 24 h after each call, its "would copy" calls lost about 100 bps
+    // after costs. No new calls are made; the ones still pending are graded so the report card is complete. The perp
+    // market still serves as a second opinion on price questions (lib/two-markets.ts).
+    if (PERP_CALLS_ON) { if (perpsOn()) { try { await perpsTurn(); } catch (e) { log("risk", `Perps (paper) skipped: ${short(e, 100)}`); } } }
+    else { try { const d1 = load(); await gradePerpCalls(d1, []); save(); } catch (e) { log("risk", `Perps grading skipped: ${short(e, 100)}`); } }
     log("desk", `Turn ${d.turn} finished: ${d.receipts.length - before} receipt(s)`);
     save();
     return { turn: d.turn, receipts: d.receipts.length - before };
@@ -470,6 +474,9 @@ async function reinvestFees(accts: (VenueMarket | null)[]) {
  * Paper perps. Read the watched markets, run the Funding Gate, and write a receipt when a market's verdict changes
  * or an hour has passed since its last one (at most 4 a turn, stalest first). Nothing is ever traded.
  */
+/** Paper perps calls: retired on 10 Dec 2026 after the public grading (see PerpsRecord). Set PERP_CALLS=on to make them again. */
+const PERP_CALLS_ON = (process.env.PERP_CALLS || "off").toLowerCase() === "on";
+
 async function perpsTurn() {
   const d = load();
   const { rows, failed } = await readPerps();
@@ -666,7 +673,7 @@ export async function snapshot() {
         minEdgeBps: set ? (set.minEdgeBps ?? d.strategy!.minEdgeBps) : null, weight: set?.weight ?? null, learned: d.learned[s.id] ?? null };
     }),
     judge: { id: j.id, name: j.name, live: j.live() },
-    perps: d.perps ? { at: d.perps.at, failed: d.perps.failed, rows: d.perps.rows, record: perpRecord(d.perpCalls ?? []),
+    perps: d.perps ? { at: d.perps.at, failed: d.perps.failed, rows: d.perps.rows, record: perpRecord(d.perpCalls ?? []), retired: !PERP_CALLS_ON,
       receipts: d.perpReceipts.slice(-30).reverse().map((p) => ({ ...p, anchorUrl: p.anchor?.tx ? anc.url(p.anchor.tx) : null })) } : null,
     learning: { on: learningOn(), total: d.lessons.length,
       lessons: d.lessons.slice(-20).reverse().map((l) => ({ ...l, sourceLabel: d.sources.find((x) => x.id === l.sourceId)?.label ?? l.sourceId, anchorUrl: l.anchor?.tx ? anc.url(l.anchor.tx) : null })) },

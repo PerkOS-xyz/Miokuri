@@ -6,7 +6,7 @@
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "What is Miokuri?",
-    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. A crew of five reads signals (Polymarket prices, top wallets, posts from X) and checks each one against its full cost: AI models plan and audit (Kenji · Strategist, Tadashi · Auditor); Hikari · Scout reads price feeds with plain code (and X posts with a small model); Aun · Risk and Rin · Trader run on fixed rules, so the only seat that spends money never follows a model. It buys only when what's left after fees and price impact clears its bar; perps are checked on paper only. Every decision, including every no, gets a receipt anchored on Solana.",
+    a: "Miokuri is an AI copy-trading desk for prediction markets and perps on Solana. A crew of five reads signals (Polymarket prices, top wallets, posts from X) and checks each one against its full cost: AI models plan and audit (Kenji · Strategist, Tadashi · Auditor); Hikari · Scout reads price feeds with plain code (and X posts with a small model); Aun · Risk and Rin · Trader run on fixed rules, so the only seat that spends money never follows a model. It buys only when what's left after fees and price impact clears its bar; the perps give a second opinion on price questions. Every decision, including every no, gets a receipt anchored on Solana.",
   },
   {
     q: "Who is in Miokuri's crew?",
@@ -18,7 +18,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Does Miokuri trade perps?",
-    a: "Prediction markets are live: the desk trades on pm-AMM on Solana and you can copy one of its buys while it still beats its costs at the price you'd pay (by the same bar Miokuri asked of itself). Perps (SOL, BTC, ETH, NVDA, TSLA on Pacifica and Bullet) are on paper only: a simple rule, not validated yet, checks the day's move against fees and funding and writes a receipt, and no money moves.",
+    a: "Prediction markets are live: the desk trades on pm-AMM on Solana and you can copy one of its buys while it still beats its costs at the price you'd pay (by the same bar Miokuri asked of itself). Miokuri doesn't trade perps. The BTC, ETH and SOL perps on Pacifica price the same question a second way (“Two markets, one question”), and Risk uses the lower of the two fair prices. An earlier paper rule (“would copy” a perp when a day's move looked like it would continue) was graded 24 h after each call, lost about 100 bps per call after costs, and was retired; its grades stay public.",
   },
   {
     q: "Does Miokuri hold my money?",

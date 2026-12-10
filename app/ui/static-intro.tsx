@@ -31,12 +31,12 @@ export function StaticIntro({ err }: { err?: string }) {
         <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
         <p className="mt-5 text-[16px] leading-relaxed text-mute">
           Miokuri is an AI copy-trading desk on Solana. Two AI models (a Strategist and an Auditor) and plain code (the Scout reads prices; the Risk seat and the Trader, the only seat that spends, run on fixed rules) watch Polymarket and buy
-          only when what&apos;s left after fees and price impact clears the bar; perps are checked on paper only. Copy a buy yourself while it still beats its costs at the price you&apos;d pay (by the same bar Miokuri asked of itself), or turn on Autopilot and it
+          only when what&apos;s left after fees and price impact clears the bar; the BTC, ETH and SOL perps give it a second opinion on price questions. Copy a buy yourself while it still beats its costs at the price you&apos;d pay (by the same bar Miokuri asked of itself), or turn on Autopilot and it
           copies for you from a wallet you own, inside limits you set. Every yes and every no is written on Solana, so you can check the record yourself.
         </p>
         <ul className="mt-5 flex flex-wrap gap-2 text-[12.5px]">
           <li className="inline-flex items-center gap-2 rounded-full border border-go/40 bg-go/10 px-3 py-1.5"><span className="h-1.5 w-1.5 rounded-full bg-go" aria-hidden />Prediction markets <span className="text-go">· live on pm-AMM</span></li>
-          <li className="inline-flex items-center gap-2 rounded-full border border-hold/40 bg-hold/10 px-3 py-1.5"><span className="h-1.5 w-1.5 rounded-full bg-hold" aria-hidden />Perps <span className="text-hold">· on paper, Pacifica &amp; Bullet</span></li>
+          <li className="inline-flex items-center gap-2 rounded-full border border-hold/40 bg-hold/10 px-3 py-1.5"><span className="h-1.5 w-1.5 rounded-full bg-hold" aria-hidden />Perps <span className="text-hold">· second opinion on price questions</span></li>
         </ul>
         <p className="mt-4 text-[12.5px] text-dim">{NET.fine}</p>
       </section>
@@ -50,7 +50,7 @@ export function StaticIntro({ err }: { err?: string }) {
           </div>
           <div className="rounded-2xl border border-hold/30 p-5">
             <h3 className="font-display text-[20px]">Perps</h3>
-            <p className="mt-2 text-[14px] leading-relaxed text-mute">SOL, BTC, ETH, NVDA and TSLA on Pacifica and Bullet. The crew checks whether a day&apos;s move pays for fees in and out and the funding, and records &quot;would copy&quot; or &quot;let go&quot; on paper. No money moves on perps yet.</p>
+            <p className="mt-2 text-[14px] leading-relaxed text-mute">The BTC, ETH and SOL perps on Pacifica price the same question a second way, and Risk uses the lower of the two fair prices. Miokuri doesn&apos;t trade perps; its old paper &quot;would copy&quot; rule was retired after its public grading.</p>
           </div>
         </div>
       </section>

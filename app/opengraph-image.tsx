@@ -20,7 +20,7 @@ export default function Image() {
         <div style={{ display: "flex", fontSize: 72, fontWeight: 700, lineHeight: 1.1, marginTop: 14, maxWidth: 1060 }}>The copy trader that knows when to say no.</div>
         <div style={{ display: "flex", gap: 18, marginTop: 40 }}>
           <div style={{ display: "flex", fontSize: 28, padding: "10px 22px", borderRadius: 999, border: `2px solid ${SOL_GREEN}`, color: SOL_GREEN }}>Prediction markets · live</div>
-          <div style={{ display: "flex", fontSize: 28, padding: "10px 22px", borderRadius: 999, border: `2px solid ${HOLD}`, color: HOLD }}>Perps · on paper</div>
+          <div style={{ display: "flex", fontSize: 28, padding: "10px 22px", borderRadius: 999, border: `2px solid ${HOLD}`, color: HOLD }}>Perps · second opinion</div>
         </div>
         <div style={{ display: "flex", marginTop: "auto", fontSize: 28, color: MUTE }}>A receipt on Solana for every yes and every no · www.miokuri.xyz</div>
       </div>

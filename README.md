@@ -2,7 +2,7 @@
 
 Built by PerkOS · [www.miokuri.xyz](https://www.miokuri.xyz) · [@PerkOS_Miokuri](https://x.com/PerkOS_Miokuri)
 
-**An AI desk that buys prediction-market trades on Solana only when what's left after fees and price impact clears its bar (perps on paper only),
+**An AI desk that buys prediction-market trades on Solana only when what's left after fees and price impact clears its bar (the perps give a second opinion on price questions),
 and writes a receipt for every yes and every no.**
 
 Copy trading usually fails the same way: by the time you copy, the price has moved and fees take the rest, and the
@@ -12,15 +12,15 @@ the record can't be edited or cherry-picked.
 
 ![The Miokuri crew](public/brand/miokuri-crew-1200.webp)
 
-## What's live, and what's on paper
+## What's live
 
 | | Prediction markets | Perps |
 |---|---|---|
-| Markets | Polymarket questions mirrored on **pm-AMM** on Solana | SOL, BTC, ETH, NVDA, TSLA on **Pacifica** and **Bullet** |
-| What the crew checks | price gap vs fees, price impact, slippage and delay | the day's move vs fees in and out and the funding |
-| Trades | **Live**: the desk buys on-chain; you copy a buy by hand or with Autopilot while it still beats its costs at the price you'd pay (by the same bar Miokuri asked of itself) | **On paper**: the desk writes "would copy long/short" or "let go", never trades |
-| Receipts | every decision, anchored on Solana | every verdict change, anchored the same way |
-| Network today | devnet (test money); mainnet-ready behind one switch | public price and funding APIs |
+| Markets | Polymarket questions mirrored on **pm-AMM** on Solana | BTC, ETH, SOL on **Pacifica** |
+| What it's for | the desk trades; you copy | a **second opinion** on price questions: the chance the perp implies (price and 30-day volatility) next to the crowd's; Risk prices a trade against the lower of the two |
+| Trades | **Live**: the desk buys on-chain; you copy a buy by hand or with Autopilot while it still beats its costs at the price you'd pay (by the same bar Miokuri asked of itself) | **None.** An earlier paper "would copy" rule was graded 24 h after each call, lost about 100 bps per call after costs, and was retired (grades stay public) |
+| Receipts | every decision, anchored on Solana | the perp's chance is saved in the receipt of each price-market decision |
+| Network today | devnet (test money); mainnet-ready behind one switch | public price APIs |
 
 Also live: a **decision graph** of every receipt, a **strategy library** with forward-only records (pretend money,
 no backtests), a **creator marketplace**, and **Autopilot**, which copies from a Swig smart wallet you own, inside
@@ -36,7 +36,7 @@ limits you sign; its daily cap is enforced on-chain and one signature revokes it
   same transaction as the trade. Half of the 1% copy fee goes back into the market's pool as liquidity (the desk
   deposits it with `deposit_liquidity`, logged with its tx), so the pools people trade get deeper with use. The fee
   and the split are configurable (`NEXT_PUBLIC_MIOKURI_FEE_BPS`, `NEXT_PUBLIC_MIOKURI_FEE_POOL_SHARE`).
-- Perp venues with on-chain settlement (Pacifica, Bullet) are where the next step, live perp copies, goes.
+- Perps are a second opinion, not a product: Miokuri doesn't trade them (see the retired paper rule above).
 
 ## Verify it yourself
 
@@ -160,7 +160,7 @@ The agent wallet also needs a little devnet SOL for fees.
 ## Honest limits
 
 - Runs on devnet today: test tokens, no value. Mainnet is one setting away and stays off until it is funded and reviewed. Not financial advice, no promise of returns.
-- Perps are decided on paper only: nothing is traded on a perp venue.
+- Nothing is traded on a perp venue. The perp-implied chance is a textbook random-walk estimate, not a prediction.
 - Mirror markets are resolved manually by the agent wallet (pm-AMM has no oracle), following the Polymarket rule.
 - Source PnL is unrealised, marked at the current Polymarket price.
 - Calls pasted from X are evidence level 1: paper only until they earn a record.

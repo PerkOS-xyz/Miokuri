@@ -57,7 +57,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
           <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">AI copy trading for prediction markets &amp; perps</p>
           <h1 className="mt-3 font-display text-[34px] leading-[1.15] sm:text-[46px]">The copy trader that knows when to say <em className="text-sol not-italic">no</em>.</h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-mute">
-            Miokuri watches {sourceName} with two AI models (a Strategist and an Auditor) and plain code: the Scout reads prices (a small model reads posts from X), and the Risk seat and the Trader, the only seat that spends, run on fixed rules no model can bend. It buys only when what&apos;s left after fees and price impact clears its bar, never above the price limit it sets. Perps are checked on paper only. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
+            Miokuri watches {sourceName} with two AI models (a Strategist and an Auditor) and plain code: the Scout reads prices (a small model reads posts from X), and the Risk seat and the Trader, the only seat that spends, run on fixed rules no model can bend. It buys only when what&apos;s left after fees and price impact clears its bar, never above the price limit it sets. The BTC, ETH and SOL perps give it a second opinion on price questions; it doesn&apos;t trade them. Turn on Autopilot and it copies for you, from a wallet you own, inside limits you set, with the daily cap enforced by Solana. Every yes and every no is written on Solana, so you can check the record yourself.
           </p>
           {/* The two markets, and exactly what is live in each */}
           <div className="mt-5 flex flex-wrap gap-2 text-[12.5px]">
@@ -65,7 +65,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
               <span className="h-1.5 w-1.5 rounded-full bg-go" aria-hidden />Prediction markets <span className="text-go">· live on pm-AMM</span>
             </button>
             <button onClick={() => document.getElementById("two-markets")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-2 rounded-full border border-hold/40 bg-hold/10 px-3 py-1.5 text-paper hover:border-hold">
-              <span className="h-1.5 w-1.5 rounded-full bg-hold" aria-hidden />Perps <span className="text-hold">· on paper, Pacifica &amp; Bullet</span>
+              <span className="h-1.5 w-1.5 rounded-full bg-hold" aria-hidden />Perps <span className="text-hold">· second opinion on price questions</span>
             </button>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -287,22 +287,20 @@ function Step({ n, title, children }: { n: string; title: string; children: Reac
 
 /**
  * The two markets Miokuri works on, side by side, with what is actually live in each. Prediction markets: real trades
- * on pm-AMM mirrors (test money on devnet), copyable by hand or by Autopilot. Perps: the same crew decides, with fees
- * and funding counted, and writes a receipt, but on paper: nothing is traded. Numbers come from the desk, live.
+ * on pm-AMM mirrors (test money on devnet), copyable by hand or by Autopilot. Perps: a second opinion on price
+ * questions (the paper "would copy" rule was retired after its public grading); nothing is traded. Live numbers.
  */
 function TwoMarkets({ s }: { s: Any }) {
   const rows: Any[] = s.perps?.rows ?? [];
-  const wouldCopy = rows.filter((r) => r.verdict.verdict === "paper_copy").length;
-  const symbols = new Set(rows.map((r) => r.quote.symbol)).size;
-  const venues = [...new Set(rows.map((r) => r.quote.venue))];
-  const topPerps = [...rows].sort((a, b) => Math.abs(b.verdict.movePct) - Math.abs(a.verdict.movePct)).slice(0, 3);
+  const venues = [...new Set(rows.map((r) => r.quote.venue))].filter((v) => v === "Pacifica");
+  const rec = s.perps?.record, retired = !!s.perps?.retired;
   const topMarkets = [...(s.markets ?? [])].filter((m: Any) => m.pSource != null && m.pAmm != null)
     .sort((a: Any, b: Any) => Math.abs(b.pSource - b.pAmm) - Math.abs(a.pSource - a.pAmm)).slice(0, 3);
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
     <section className="mt-14 scroll-mt-6" id="two-markets" aria-label="Two markets">
       <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] leading-tight">Prediction markets and perps</h2>
-      <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-mute">Prediction markets run through the crew and Aun&apos;s fixed Risk gates, with real (test) trades. Perps are on paper only: a simple rule, not validated yet, checks a move against fees and funding, and no money moves.</p>
+      <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-mute">Prediction markets run through the crew and Aun&apos;s fixed Risk gates, with real (test) trades. Perps are a second opinion: the perp market prices the same question, and Risk uses the lower of the two fair prices. Miokuri doesn&apos;t trade perps.</p>
       {/* Where the two halves meet: the same price question, priced by the crowd and by the perp market. */}
       {(s.markets ?? []).filter((m: Any) => m.perp).slice(0, 3).map((m: Any) => (
         <div key={m.pda}>
@@ -340,28 +338,19 @@ function TwoMarkets({ s }: { s: Any }) {
           <button onClick={() => go("track-record")} className="mt-4 text-[13px] text-go hover:underline">See every decision and its receipt ↓</button>
         </article>
 
-        <article className="rounded-2xl border border-hold/30 bg-ink-2/60 p-5">
+        <article className="rounded-2xl border border-line bg-ink-2/60 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-[22px]">Perps</h3>
-            <span className="rounded-full bg-hold/15 px-2.5 py-0.5 text-[12px] text-hold">On paper · never traded</span>
+            <span className="rounded-full bg-sol/15 px-2.5 py-0.5 text-[12px] text-paper">Second opinion · never traded</span>
           </div>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">Perp markets on {venues.length ? venues.join(" and ") : "Solana perp venues"}. For each, the crew asks whether copying the crowd&apos;s side for a day would pay for getting in, getting out and the funding, and writes the answer as a receipt. No money moves yet.</p>
-          <div className="num mt-4 grid grid-cols-4 gap-2 text-center">
-            <Mini v={symbols} k="markets" />
-            <Mini v={rows.length} k="venue reads" />
-            <Mini v={wouldCopy} k="would copy" tone="text-hold" />
-            <Mini v={rows.length - wouldCopy} k="let go" tone="text-wash" />
-          </div>
-          <ul className="num mt-4 space-y-1.5 text-[12.5px]">
-            {topPerps.map((r: Any) => (
-              <li key={`${r.quote.venue}:${r.quote.symbol}`} className="flex items-center justify-between gap-3 border-t border-line pt-1.5">
-                <span className="font-sans text-paper/90">{r.quote.symbol} <span className="text-dim">· {r.quote.venue}</span></span>
-                <span className="shrink-0 text-mute"><span className={r.verdict.movePct >= 0 ? "text-go" : "text-alert"}>{r.verdict.movePct >= 0 ? "+" : "−"}{Math.abs(r.verdict.movePct).toFixed(1)}%</span> 24h · <span className={r.verdict.verdict === "paper_copy" ? "text-hold" : "text-wash"}>{r.verdict.verdict === "paper_copy" ? `would copy ${r.verdict.side}` : "let go"}</span></span>
-              </li>
-            ))}
-            {topPerps.length === 0 && <li className="font-sans text-mute">Reading the perp venues…</li>}
-          </ul>
-          <button onClick={() => go("perps")} className="mt-4 text-[13px] text-hold hover:underline">See every perp verdict ↓</button>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-mute">
+            Miokuri reads the BTC, ETH and SOL perps on {venues.length ? venues.join(" and ") : "Pacifica"} to price the same question a second way (the &ldquo;Two markets&rdquo; cards above), and Risk uses the lower of the two fair prices. It doesn&apos;t trade perps.
+          </p>
+          {retired && rec?.graded > 0 && (
+            <p className="mt-3 text-[13px] leading-relaxed text-mute">
+              It also used to make paper &ldquo;would copy&rdquo; calls on perps. Graded 24 h later, those calls averaged <span className="text-hold">{rec.wouldCopy.avgBps?.toFixed(0)} bps</span> after costs ({rec.wouldCopy.positive} of {rec.wouldCopy.n} positive), so the rule was <span className="text-paper">retired</span>. The grades stay public.
+            </p>
+          )}
         </article>
       </div>
     </section>

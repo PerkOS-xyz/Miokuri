@@ -6,6 +6,7 @@ import { type Any, ago } from "./kit";
 /** Perps, on paper: the Funding Gate's verdict per market and venue. Nothing here is ever traded. */
 export function PerpsPaper({ perps }: { perps: Any }) {
   const [open, setOpen] = useState<string | null>(null);
+  if (perps?.retired) return <PerpsRetired r={perps.record} />;
   if (!perps?.rows?.length) return null;
   const symbols: string[] = [...new Set<string>(perps.rows.map((r: Any) => r.quote.symbol))];
   const venues: string[] = [...new Set<string>(perps.rows.map((r: Any) => r.quote.venue))];
@@ -89,5 +90,26 @@ function PerpsRecord({ r }: { r: Any }) {
       )}
       <p className="mt-1 text-[11.5px] text-dim">A 1x position on the call&apos;s side, from the price at the call to the price 24 h later (Pacifica hourly candles), minus the fees and funding the call quoted. Nothing was traded.</p>
     </div>
+  );
+}
+
+/** The paper perps rule, retired after its public grading: what it did, how it scored, and what perps are for now. */
+function PerpsRetired({ r }: { r: Any }) {
+  const bps = (x: number | null) => (x == null ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(0)} bps`);
+  return (
+    <section className="panel mt-4 px-4 py-4 sm:px-5" aria-label="Perps" id="perps">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-lg">Perps</h2>
+        <span className="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-mute">second opinion only · never traded</span>
+      </div>
+      <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-mute">
+        The BTC, ETH and SOL perps on Pacifica now give a second opinion on price questions (&ldquo;Two markets, one question&rdquo;): Risk prices a trade against the lower of the crowd&apos;s and the perp&apos;s chance. Miokuri doesn&apos;t trade perps.
+      </p>
+      {r?.graded > 0 && (
+        <p className="mt-2 max-w-3xl text-[12.5px] leading-relaxed text-mute">
+          <span className="text-paper">Retired: the paper &ldquo;would copy&rdquo; rule.</span> It assumed half of a day&apos;s move would repeat. Graded 24 h after each call against the real price, its {r.wouldCopy.n} &ldquo;would copy&rdquo; calls averaged <span className="text-hold">{bps(r.wouldCopy.avgBps)}</span> after costs ({r.wouldCopy.positive} positive), and its {r.letGo.n} &ldquo;let go&rdquo; calls {bps(r.letGo.avgBps)}. So it was switched off. The grades stay here.
+        </p>
+      )}
+    </section>
   );
 }
