@@ -40,7 +40,7 @@ export function TrackRecord({ s }: { s: Any }) {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         {/* Buys */}
-        <div className="rounded-2xl border border-line p-5">
+        <div className="spot rounded-2xl border border-line p-5" style={{ ["--glow" as string]: b.priced > 0 && b.pnl < 0 ? "var(--down)" : "var(--go)" }}>
           <p className="text-[12.5px] text-mute">When it said yes</p>
           <p className="mt-2 text-[15px] leading-relaxed text-paper">
             Bought <span className="num">{b.n}</span> time{b.n === 1 ? "" : "s"} with <span className="num">{usd(b.usdc)}</span>, fees included.
@@ -58,7 +58,7 @@ export function TrackRecord({ s }: { s: Any }) {
         </div>
 
         {/* Noes */}
-        <div className="rounded-2xl border border-line p-5">
+        <div className="spot rounded-2xl border border-line p-5" style={{ ["--glow" as string]: "var(--hold)" }}>
           <p className="text-[12.5px] text-mute">When it said no</p>
           <p className="mt-2 text-[15px] leading-relaxed text-paper">
             In its latest 150 decisions, let <span className="num">{n.cases}</span> distinct trade{n.cases === 1 ? "" : "s"} go{n.n > n.cases ? <span className="text-mute"> (re-checked {n.n} times: the desk looks again every turn)</span> : null}.
@@ -78,7 +78,7 @@ export function TrackRecord({ s }: { s: Any }) {
         </div>
 
         {/* Verify */}
-        <div className="rounded-2xl border border-line p-5">
+        <div className="spot rounded-2xl border border-line p-5" style={{ ["--glow" as string]: "var(--alert)" }}>
           <p className="text-[12.5px] text-mute">Don&apos;t trust us, check</p>
           <p className="mt-2 text-[14px] leading-relaxed text-paper">Every decision is a receipt. Its fingerprint (a SHA-256 hash) is written on Solana the moment it&apos;s made, so it can&apos;t be edited later.</p>
           <ol className="mt-3 space-y-1.5 text-[12.5px] leading-relaxed text-mute">

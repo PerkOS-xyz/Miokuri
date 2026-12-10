@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SpotTracker } from "./ui/spot";
 import { Shippori_Mincho, Instrument_Sans, IBM_Plex_Mono } from "next/font/google";
 import { BRAND } from "@/lib/config";
 import "./globals.css";
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
       <body className="min-h-full">
+        <SpotTracker />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }} />
         {children}
       </body>

@@ -21,7 +21,8 @@ export function TwoMarketsBlock({ t, side = "yes", crowdName = "Polymarket", the
     <span className="relative block h-2 flex-1 overflow-hidden rounded-full bg-ink-3"><span className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none ${tone}`} style={{ width: `${Math.max(1, Math.round(p * 100))}%` }} /></span>
   );
   return (
-    <section className="mt-4 rounded-2xl border border-line p-5" aria-label="Two markets, one question">
+    <section className="spot mt-4 rounded-2xl border border-line p-5" aria-label="Two markets, one question"
+      style={{ ["--glow" as string]: gap != null && Math.abs(gap) >= AGREE ? "var(--hold)" : "var(--accent)" }}>
       <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">Two markets, one question</p>
       <p className="mt-1 text-[14px] text-paper">Will {t.asset} {KIND[t.kind]} {usd(t.level)}? Chance of {S}:</p>
       <ul className="num mt-3 space-y-2.5 text-[13px]">

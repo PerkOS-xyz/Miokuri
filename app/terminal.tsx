@@ -1,5 +1,6 @@
 "use client";
 
+import { MarketFeed } from "./ui/market-feed";
 import { barOf } from "@/lib/fees";
 import { copyCheck, fairFor } from "@/lib/copy-check";
 import { track } from "./ui/track";
@@ -79,6 +80,7 @@ export default function Terminal(p: Props) {
 
   return (
     <div className="flex min-h-[100dvh] flex-col gap-2 p-2 lg:h-[100dvh]">
+      <div className="overflow-hidden rounded-xl border border-line"><MarketFeed markets={markets} servedAt={s.servedAt} lastTurnAt={s.lastTurnAt} turnEveryMs={s.turnEveryMs} /></div>
       {/* Top bar: who and where */}
       <header className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line bg-ink-2/80 px-3 py-2">
         <button onClick={p.goDesk} className="flex items-center gap-2" title="Miokuri's public desk">

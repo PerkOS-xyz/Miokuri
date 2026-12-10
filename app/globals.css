@@ -181,3 +181,13 @@ body > [id^="dynamic-"] { position: relative; z-index: 2147483000; }
 @media (prefers-reduced-motion: reduce) {
   .flash-up, .flash-down, .beam::before, .arrive, .hanko { animation: none; }
 }
+
+/* Spotlight that follows the pointer on market cards, in the color of the data (green: a gap in its favor). */
+.spot { position: relative; }
+.spot::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 200ms ease;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--glow, var(--accent)) 16%, transparent), transparent 70%);
+}
+.spot:hover::after { opacity: 1; }
+.spot:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow, var(--accent)) 40%, transparent); }
+@media (prefers-reduced-motion: reduce) { .spot::after { transition: none; } }

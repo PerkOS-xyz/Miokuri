@@ -1,5 +1,6 @@
 "use client";
 
+import { MarketFeed } from "./ui/market-feed";
 import { barOf } from "@/lib/fees";
 import { copyCheck, fairFor } from "@/lib/copy-check";
 import { track } from "./ui/track";
@@ -120,6 +121,9 @@ export default function SimpleDesk(p: Props) {
   };
 
   return (
+    <>
+    {/* The same live feed as the public desk: every market, the perps behind the second opinion, when the next turn is. */}
+    <MarketFeed markets={markets} servedAt={s.servedAt} lastTurnAt={s.lastTurnAt} turnEveryMs={s.turnEveryMs} />
     <div className="desk mx-auto flex min-h-[100dvh] max-w-[1240px] flex-col px-4 pb-10 pt-4 sm:px-6 lg:px-8">
       <header className="flex flex-wrap items-center gap-3">
         <button onClick={p.goDesk} className="flex items-center gap-2" title="Miokuri's public desk">
@@ -384,6 +388,7 @@ export default function SimpleDesk(p: Props) {
 
       <footer className="mt-auto pt-10 text-[12px] text-dim">{NET.isMainnet ? "Real USDC on Solana mainnet." : "Test money on Solana devnet."} Miokuri explains what it does; it doesn&apos;t give financial advice. <button onClick={() => p.setMode("pro")} className="link">Switch to Pro</button> for the chart, fees and every number. <a className="link" href={`https://x.com/${s.brand?.x ?? "PerkOS_Miokuri"}`} target="_blank" rel="noreferrer">@{s.brand?.x ?? "PerkOS_Miokuri"} on X ↗</a></footer>
     </div>
+    </>
   );
 }
 
@@ -458,7 +463,8 @@ function StartHere({ s, me, conn, usdc, t, connect, open }: {
           <ul className="mt-3 space-y-2">
             {picks.map((x) => (
               <li key={x.m.pda}>
-                <button onClick={() => open(x.i, x.side, 1)} className="group flex w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left hover:border-paper/50">
+                <button onClick={() => open(x.i, x.side, 1)} className="spot group flex w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left hover:border-paper/50"
+                  style={{ ["--glow" as string]: x.said === "bought" ? "var(--go)" : x.said === "let go" ? "var(--wash)" : "var(--accent)" }}>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13.5px] text-paper">{shortQ(x.m.name)}</span>
                     <span className="block text-[12px] text-mute"><b className="font-medium text-go">{x.side.toUpperCase()}</b> costs {cents(x.price)}, the crowd gives it {pc(x.crowd)}{x.said && <> · <span className={x.said === "bought" ? "text-go" : "text-paper"}>{x.said === "bought" ? "Miokuri bought it" : "Miokuri let it go"}</span></>}</span>

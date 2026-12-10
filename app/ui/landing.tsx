@@ -309,7 +309,7 @@ function TwoMarkets({ s }: { s: Any }) {
         </div>
       ))}
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        <article className="rounded-2xl border border-go/30 bg-ink-2/60 p-5">
+        <article className="spot rounded-2xl border border-go/30 bg-ink-2/60 p-5" style={{ ["--glow" as string]: "var(--go)" }}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-[22px]">Prediction markets</h3>
             <span className="rounded-full bg-go/15 px-2.5 py-0.5 text-[12px] text-go">Live · {NET.testMoney ? "test money, devnet" : "real USDC"}</span>
@@ -338,7 +338,7 @@ function TwoMarkets({ s }: { s: Any }) {
           <button onClick={() => go("track-record")} className="mt-4 text-[13px] text-go hover:underline">See every decision and its receipt ↓</button>
         </article>
 
-        <article className="rounded-2xl border border-line bg-ink-2/60 p-5">
+        <article className="spot rounded-2xl border border-line bg-ink-2/60 p-5" style={{ ["--glow" as string]: "var(--accent)" }}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-[22px]">Perps</h3>
             <span className="rounded-full bg-sol/15 px-2.5 py-0.5 text-[12px] text-paper">Second opinion · never traded</span>
