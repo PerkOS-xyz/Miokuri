@@ -1,0 +1,4 @@
+# X's public OAuth 1.0a example values (developer docs, "Creating a signature"), used as a test vector in tests/aun.test.mjs. Not real keys.
+856d9993d3cee49115a6cdb9f0e2b5d5cbe1fc58:tests/aun.test.mjs:generic-api-key:167
+856d9993d3cee49115a6cdb9f0e2b5d5cbe1fc58:tests/aun.test.mjs:generic-api-key:169
+856d9993d3cee49115a6cdb9f0e2b5d5cbe1fc58:tests/aun.test.mjs:generic-api-key:170
