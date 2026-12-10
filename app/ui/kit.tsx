@@ -42,10 +42,11 @@ export const SEATS: { role: string; title: string; job: string }[] = [
 ];
 
 /** A number that eases to its new value instead of jumping. */
-export function Counter({ value, decimals = 0, prefix = "", suffix = "" }: { value: number; decimals?: number; prefix?: string; suffix?: string }) {
+export function Counter({ value, decimals = 0, prefix = "", suffix = "", plain }: { value: number; decimals?: number; prefix?: string; suffix?: string; /** Plain text (inside a gradient-clipped heading, where rolling digits would render invisible). */ plain?: boolean }) {
   // Shown as it is on load (counting up from zero made real figures look like a show); when the desk's data changes,
   // the digits roll to the new value and flash once in its direction.
   const flash = useFlash(value);
+  if (plain) return <span className={`num ${flash}`}>{prefix}{value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</span>;
   return (
     <span className={`num inline-block ${flash}`}>
       <NumberFlow value={value} format={{ minimumFractionDigits: decimals, maximumFractionDigits: decimals }} prefix={prefix} suffix={suffix} respectMotionPreference />
