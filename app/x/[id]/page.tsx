@@ -11,7 +11,7 @@ import { LINK_WORDS, XRAY_LATE, XRAY_LATE_SHARE, XRAY_MAX_COST, XRAY_MAX_SHARE }
 
 export const instant = false;
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ s?: string | string[] }> };
 const c1 = (x: number) => `${(x * 100).toFixed(1)}¢`;
 const usd = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -26,11 +26,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** One saved Copy X-ray: the verdict on the cost of copying, the numbers behind it, and its fingerprint. */
-export default async function CheckPage({ params }: Props) {
+export default async function CheckPage({ params, searchParams }: Props) {
   await connection();
   const x = await getCheck((await params).id);
   if (!x) notFound();
   const k = x.check, w = LINK_WORDS[k.verdict], S = k.side.toUpperCase();
+  const fromAun = (await searchParams)?.s === "xm";
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const origin = BRAND.site || (host ? `${host.startsWith("localhost") ? "http" : "https"}://${host}` : "");
@@ -51,6 +52,7 @@ export default async function CheckPage({ params }: Props) {
   return (
     <main className="mx-auto max-w-[760px] px-5 pb-24 pt-10">
       <Track e="check_view" />
+      {fromAun && <Track e="check_view_xm" />}
       <Link href="/x" className="text-[13px] text-mute hover:text-paper">← Copy X-ray · {BRAND.name}</Link>
       <p className="mt-8 text-[12.5px] uppercase tracking-[0.14em] text-sol">Copy X-ray · {new Date(k.at).toUTCString().replace(/:\d\d GMT/, " UTC")}</p>
       <h1 className="mt-2 font-display text-[30px] leading-tight sm:text-[36px]">{k.question.replace(/\?$/, "")}?</h1>

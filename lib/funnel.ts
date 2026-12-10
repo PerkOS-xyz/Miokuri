@@ -11,6 +11,8 @@ export const FUNNEL_EVENTS = [
   "xray_view",      // the Copy X-ray page /x
   "xray_check",     // a link was checked (counted by the server when the check is saved)
   "check_view",     // a saved check /x/<id>
+  "check_view_xm",  // a saved check opened from one of Aun's replies on X (?s=xm); also counted in check_view
+  "xray_mention",   // Aun replied on X to a mention with a Copy X-ray (real replies only, not the dry run)
   "copy_open",      // a "Copy this trade" button was pressed (the copy card opened)
   "copy_sign",      // the visitor pressed the button that asks the wallet to sign a copy
   "share_click",    // a "Share on X" button was pressed
