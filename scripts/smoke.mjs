@@ -75,7 +75,7 @@ await section("Languages", async () => {
   const words = { en: "How it works", es: "Cómo funciona", pt: "Como funciona", ja: "しくみ" };
   for (const [l, word] of Object.entries(words)) {
     const path = `${l === "en" ? "" : `/${l}`}/how`, r = await get(path);
-    check(r.status === 200 && r.body.includes(`<html lang="${l}"`) && r.body.includes(word), `${path} is in its language`, `HTTP ${r.status}`);
+    check(r.status === 200 && new RegExp(`<html[^>]* lang="${l}"`).test(r.body) && r.body.includes(word), `${path} is in its language`, `HTTP ${r.status}`);
   }
   for (const path of ["/es", "/pt/x", "/ja/terms", "/contact"]) { const r = await get(path); check(r.status === 200, path, `HTTP ${r.status}`); }
   const go = await fetch(BASE + "/x?s=xm", { redirect: "manual", headers: { "accept-language": "es-MX,es;q=0.9" } });
