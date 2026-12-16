@@ -1,30 +1,33 @@
 "use client";
 
 import { type Any } from "./kit";
-import { LiveNum, NextTurn, RefreshRing, useFlash } from "./live";
+import { useT } from "./i18n";
+import { LiveNum, NextTurn, RefreshRing, ptsText, useFlash } from "./live";
 
 const shortQ = (q: string) => q.replace(/^Will (the )?/, "").replace(/ by December 31, 2026\?$| in 2026\?$| of 2026\?$| 2026\?$/, "").replace(/\?$/, "");
 
 /** One market in the feed: the crowd's chance, the pool's price and the gap. It flashes when the crowd's price moves. */
 function MarketItem({ m, dup }: { m: Any; dup: boolean }) {
+  const t = useT();
   const flash = useFlash(m.pSource);
   const gap = m.pSource != null && m.pAmm != null ? m.pSource - m.pAmm : null;
   return (
     <span aria-hidden={dup} className={`flex items-center gap-2 whitespace-nowrap rounded px-4 py-1.5 text-[11.5px] ${flash}`}>
       <span className="max-w-[260px] truncate text-paper/90">{shortQ(String(m.name))}</span>
-      <span className="text-dim">crowd</span><LiveNum value={m.pSource} fmt="pct" className="text-src" />
-      <span className="text-dim">pool</span><LiveNum value={m.pAmm} fmt="pct" className="text-paper" />
-      {gap != null && <span className={`num ${Math.abs(gap) >= 0.05 ? "text-go" : "text-dim"}`}>{gap >= 0 ? "+" : "−"}{Math.abs(gap * 100).toFixed(1)} pts</span>}
+      <span className="text-dim">{t("crowd||the chance Polymarket gives, next to a number")}</span><LiveNum value={m.pSource} fmt="pct" className="text-src" />
+      <span className="text-dim">{t("pool||the price in the Solana pool, next to a number")}</span><LiveNum value={m.pAmm} fmt="pct" className="text-paper" />
+      {gap != null && <span className={`num ${Math.abs(gap) >= 0.05 ? "text-go" : "text-dim"}`}>{ptsText(`${gap >= 0 ? "+" : "−"}${Math.abs(gap * 100).toFixed(1)}`, t)}</span>}
     </span>
   );
 }
 
 /** One perp price (the second opinion's input), flashing when it moves. */
 function PerpItem({ asset, spot, venue, dup }: { asset: string; spot: number; venue: string; dup: boolean }) {
+  const t = useT();
   const flash = useFlash(spot);
   return (
     <span aria-hidden={dup} className={`flex items-center gap-2 whitespace-nowrap rounded px-4 py-1.5 text-[11.5px] ${flash}`}>
-      <span className="font-medium text-paper">{asset} perp</span>
+      <span className="font-medium text-paper">{t("{asset} perp", { asset })}</span>
       <LiveNum value={spot} fmt="usd" className="text-paper" />
       <span className="text-dim">{venue}</span>
     </span>
@@ -36,6 +39,7 @@ function PerpItem({ asset, spot, venue, dup }: { asset: string; spot: number; ve
  * perp prices it reads for its second opinion. Refreshed with the desk's state; whatever moved flashes once.
  */
 export function MarketFeed({ markets, servedAt, lastTurnAt, turnEveryMs }: { markets: Any[]; servedAt?: number | null; lastTurnAt?: number | null; turnEveryMs?: number }) {
+  const t = useT();
   const live = markets.filter((m) => m.pSource != null);
   if (!live.length) return null;
   const perps = [...new Map(markets.filter((m) => m.perp?.spot).map((m) => [m.perp.asset, { asset: m.perp.asset, spot: m.perp.spot, venue: m.perp.venue }])).values()];
@@ -46,10 +50,10 @@ export function MarketFeed({ markets, servedAt, lastTurnAt, turnEveryMs }: { mar
     </div>
   );
   return (
-    <div className="flex items-center border-b border-line bg-ink-2/50" aria-label="Live market feed">
+    <div className="flex items-center border-b border-line bg-ink-2/50" aria-label={t("Live market feed")}>
       <span className="z-10 hidden shrink-0 items-center gap-2 border-r border-line bg-ink-2 px-4 py-2 text-[10px] uppercase tracking-[0.18em] text-src sm:flex">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
-        Market feed
+        {t("Market feed")}
       </span>
       <div className="tape relative min-w-0 flex-1 overflow-hidden">
         <div className="tape-track flex w-max">{row(false)}{row(true)}</div>

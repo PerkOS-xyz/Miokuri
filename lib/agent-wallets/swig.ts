@@ -1,3 +1,4 @@
+import { msg } from "../i18n";
 import { keyFile } from "../keys";
 import { NET } from "../network";
 import { createHash } from "node:crypto";
@@ -90,7 +91,7 @@ async function load(owner: string) {
     // Granted in this order: the buy role, the fee role (treasury), then the pool role (liquidity fund).
     return { ...a, swig, role: roles[0] ?? null, feeRole: roles[1] ?? null, poolRole: roles[2] ?? null, roles, taken };
   }
-  throw new Error("every autopilot wallet address for this wallet was created by someone else: nothing will be sent there. Contact Miokuri.");
+  throw new Error(msg("every autopilot wallet address for this wallet was created by someone else: nothing will be sent there. Contact Miokuri."));
 }
 
 export const swigAgentWallets: AgentWallets = {

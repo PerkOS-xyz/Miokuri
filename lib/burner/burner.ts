@@ -1,4 +1,5 @@
 import { onlyBlockhashMissing } from "../tx-error";
+import { msg } from "../i18n";
 import { NET } from "../network";
 /**
  * Burner wallets for pm-AMM devnet apps: your users trade in one tap, with no
@@ -120,8 +121,8 @@ export async function fundBurner(connection: Connection, owner: PublicKey): Prom
     return { funded: true, signature: body.signature, usdc: body.amount, sol: body.sol ?? 0 };
   } catch (e) {
     // fetch() only throws on network / CORS failures, with a cryptic message.
-    const msg = e instanceof Error ? e.message : String(e);
-    return { funded: false, reason: `faucet unreachable (${msg})` };
+    const why = e instanceof Error ? e.message : String(e);
+    return { funded: false, reason: `faucet unreachable (${why})` };
   }
 }
 
@@ -148,7 +149,7 @@ export function assertNetworkConnection(connection: Connection): Promise<void> {
   let check = devnetChecked.get(connection);
   if (!check) {
     check = connection.getGenesisHash().then((hash) => {
-      if (hash !== CHAIN.genesisHash) throw new Error(`RPC is not ${NET.network}: the wallet refuses to sign`);
+      if (hash !== CHAIN.genesisHash) throw new Error(NET.isMainnet ? msg("RPC is not mainnet-beta: the wallet refuses to sign") : msg("RPC is not devnet: the wallet refuses to sign"));
     });
     devnetChecked.set(connection, check);
     check.catch(() => devnetChecked.delete(connection)); // an RPC hiccup is not remembered; a wrong network fails again anyway

@@ -1,13 +1,14 @@
+import { msg } from "./i18n";
 import { NET } from "./network";
-// Brand lives here so the product name is a one-line change.
+// Brand lives here so the product name is a one-line change. Show tagline, meaning and descriptor with t().
 export const BRAND = {
   name: process.env.NEXT_PUBLIC_AGENT_NAME || "Miokuri",
   kanji: process.env.NEXT_PUBLIC_AGENT_KANJI || "見送り",
   seal: process.env.NEXT_PUBLIC_AGENT_SEAL || "見",
-  meaning: process.env.NEXT_PUBLIC_AGENT_MEANING || "miokuri (mi-o-ku-ri): to watch the market and let a trade go by",
-  descriptor: "Copy trading for prediction markets & perps",
-  builtBy: "Built by PerkOS",
-  tagline: "Copy trading for prediction markets on Solana that tells you what copying costs right now, buys only when what's left after costs clears its bar, and writes a receipt for every yes and every no.",
+  meaning: process.env.NEXT_PUBLIC_AGENT_MEANING || msg("miokuri (mi-o-ku-ri): to watch the market and let a trade go by"),
+  descriptor: msg("Copy trading for prediction markets & perps"),
+  builtBy: msg("Built by PerkOS"),
+  tagline: msg("Copy trading for prediction markets on Solana that tells you what copying costs right now, buys only when what's left after costs clears its bar, and writes a receipt for every yes and every no."),
   /** The official X account. */
   x: process.env.NEXT_PUBLIC_AGENT_X || "PerkOS_Miokuri",
   /**
@@ -86,6 +87,8 @@ export const MODELS = {
   // A model can be switched on with TRADER_MODEL=1 (it is still clamped to the mandate before anything is signed).
   trader: process.env.TRADER_MODEL === "1" ? (process.env.MODEL_TRADER || "cognitivecomputations/dolphin-mistral-24b-venice-edition") : "deterministic rule (no model)",
   auditor: process.env.MODEL_AUDITOR || "openai/gpt-6-luna",
+  /** Puts Aun's chat answers in words (lib/chat). Never part of a decision. */
+  chat: process.env.MODEL_CHAT || "anthropic/claude-haiku-5.5",
 };
 
 /** USD per million tokens [input, output]; used when the provider does not return a cost. */
@@ -94,4 +97,5 @@ export const PRICE_PER_M: Record<string, [number, number]> = {
   "anthropic/claude-sonnet-5.5": [2, 10],
   "cognitivecomputations/dolphin-mistral-24b-venice-edition": [0.2, 0.9],
   "openai/gpt-6-luna": [0.1, 0.5],
+  "anthropic/claude-haiku-5.5": [0.1, 0.5],
 };

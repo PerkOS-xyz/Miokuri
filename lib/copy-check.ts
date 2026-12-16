@@ -1,5 +1,7 @@
 import type { MarketAccount } from "@pm-amm/sdk";
+import { signedPoints } from "./explain";
 import { splitFee } from "./fees";
+import { EN, type T } from "./i18n";
 import { quoteSwap } from "./solana/pm-amm-helpers";
 import { DEFAULT_BAR, copyLimit, judgeCopyNow, type CopyNowVerdict } from "./xray-math";
 
@@ -23,6 +25,7 @@ export interface CopyCheck {
 }
 
 const c1 = (x: number) => `${(x * 100).toFixed(1)}¢`;
+export { signedPoints };
 
 export function copyCheck(a: {
   acct: MarketAccount | null | undefined;
@@ -35,24 +38,24 @@ export function copyCheck(a: {
   fair: number | null;
   already?: boolean;
   failed?: boolean;
-}): CopyCheck {
+}, t: T = EN): CopyCheck {
   const fee = splitFee(a.stake, a.feeBps);
   const limit = a.fair == null ? null : copyLimit(a.fair, a.bar);
   const bar = a.bar ?? DEFAULT_BAR;
-  if (a.failed) return { ok: false, verdict: "failed", allIn: null, limit, fee: fee.fee, text: "That buy didn't go through, so there's nothing to copy." };
-  if (a.already) return { ok: false, verdict: "already", allIn: null, limit, fee: fee.fee, text: "You copied this one already." };
-  if (!a.acct) return { ok: false, verdict: "no-price", allIn: null, limit, fee: fee.fee, text: "Reading the market…" };
+  if (a.failed) return { ok: false, verdict: "failed", allIn: null, limit, fee: fee.fee, text: t("That buy didn't go through, so there's nothing to copy.") };
+  if (a.already) return { ok: false, verdict: "already", allIn: null, limit, fee: fee.fee, text: t("You copied this one already.") };
+  if (!a.acct) return { ok: false, verdict: "no-price", allIn: null, limit, fee: fee.fee, text: t("Reading the market…") };
   let out = 0;
   try { out = quoteSwap(a.acct, a.side === "yes" ? "usdcToYes" : "usdcToNo", Math.round(fee.trade * 1e6)).out / 1e6; }
-  catch { return { ok: false, verdict: "closed", allIn: null, limit, fee: fee.fee, text: "This market has closed." }; }
+  catch { return { ok: false, verdict: "closed", allIn: null, limit, fee: fee.fee, text: t("This market has closed.") }; }
   const j = judgeCopyNow({ kind: "buy", stake: a.stake, sharesOut: out, spot: 0, crowd: a.fair, limit: null, bar: a.bar });
-  const left = a.fair == null ? null : `${((a.fair - j.allIn) * 100).toFixed(1)} pts`;
+  const v = { price: c1(j.allIn), left: a.fair == null ? "" : signedPoints(a.fair - j.allIn, t), fair: a.fair == null ? "" : c1(a.fair), bar: (bar * 100).toFixed(1) };
   const text = {
-    worth: `Still worth copying: ${c1(j.allIn)} a share with the fee leaves ${left} under the fair price ${a.fair == null ? "" : c1(a.fair)}, above the ${(bar * 100).toFixed(1)}-point bar.`,
+    worth: t("Still worth copying: {price} a share with the fee leaves {left} under the fair price {fair}, above the {bar}-point bar.", v),
     late: "",
-    "gap-gone": `Not worth copying now: ${c1(j.allIn)} a share with the fee leaves ${left} under the fair price ${a.fair == null ? "" : c1(a.fair)}, under the ${(bar * 100).toFixed(1)}-point bar.`,
-    "no-reference": "The crowd's price can't be read right now, so there's nothing to check the copy against.",
-    "still-no": "", "clears-now": "", closed: "This market has closed.",
+    "gap-gone": t("Not worth copying now: {price} a share with the fee leaves {left} under the fair price {fair}, under the {bar}-point bar.", v),
+    "no-reference": t("The crowd's price can't be read right now, so there's nothing to check the copy against."),
+    "still-no": "", "clears-now": "", closed: t("This market has closed."),
   }[j.verdict];
   return { ok: j.verdict === "worth", verdict: j.verdict, allIn: j.allIn, limit, fee: fee.fee, text };
 }

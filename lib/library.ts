@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { PRACTICE, templateById, type BoardRow, type Rules } from "./practice";
 import { describeRules } from "./social";
 
@@ -51,7 +52,7 @@ export function libraryRows(rows: BoardRow[], cards: CardInfo[]): LibraryRow[] {
       const rules: Rules | undefined = open ? r.rules : undefined;
       return {
         ...base, kind: "strategy", name: r.name.replace(/ by .*$/, ""), by: c?.creator?.name ?? (c ? short(c.owner) : null), owner: c?.owner ?? null,
-        rule: rules ? describeRules(rules) : "Rules shown to subscribers.", sources: rules?.sources ?? null, onlyDeskYes: !!rules?.onlyDeskYes,
+        rule: rules ? describeRules(rules) : msg("Rules shown to subscribers."), sources: rules?.sources ?? null, onlyDeskYes: !!rules?.onlyDeskYes,
         priceUsdc: c?.priceUsdc ?? 0, followers: c?.followers ?? 0,
       } satisfies LibraryRow;
     }

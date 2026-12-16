@@ -1,3 +1,5 @@
+import { msg } from "./i18n";
+
 /**
  * Copy X-ray, the arithmetic: what copying a trade costs right now, as one number, and whether it still fits. Pure
  * functions, no network: the server reads prices and hands them in. Nothing here predicts an outcome; it only adds up
@@ -95,10 +97,10 @@ export function parsePolymarketLink(text: string): { event?: string; market?: st
   return null;
 }
 
-/** The card's headline for a link check: what it says about the cost of copying, never about the outcome. */
+/** The card's headline for a link check: what it says about the cost of copying, never about the outcome. Show `word` with t(). */
 export const LINK_WORDS: Record<LinkVerdict, { word: string; seal: boolean; good: boolean }> = {
-  "low-cost": { word: "Low cost to copy", seal: false, good: true },
-  "let-go": { word: "Let go", seal: true, good: false },
-  "too-late": { word: "Too late", seal: true, good: false },
-  "no-book": { word: "No sellers", seal: false, good: false },
+  "low-cost": { word: msg("Low cost to copy"), seal: false, good: true },
+  "let-go": { word: msg("Let go||verdict on a trade someone wants to copy: better not"), seal: true, good: false },
+  "too-late": { word: msg("Too late||verdict on a trade someone wants to copy"), seal: true, good: false },
+  "no-book": { word: msg("No sellers||verdict on a trade someone wants to copy"), seal: false, good: false },
 };

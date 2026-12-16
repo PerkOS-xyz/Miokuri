@@ -33,8 +33,8 @@ limits you sign; its daily cap is enforced on-chain and one signature revokes it
   chain enforces, and separate fee roles that can only pay Miokuri's fee account and the liquidity fund. The user is
   the root and can revoke or withdraw at any time.
 - **pm-AMM** makes a prediction market an on-chain AMM anyone can price against, and the copy fee settles in the
-  same transaction as the trade. Half of the 1% copy fee goes back into the market's pool as liquidity (the desk
-  deposits it with `deposit_liquidity`, logged with its tx), so the pools people trade get deeper with use. The fee
+  same transaction as the trade. On devnet, half of the 1% copy fee goes back into the market's pool as liquidity (the desk
+  deposits it with `deposit_liquidity`, logged with its tx). On mainnet Miokuri has no pools of its own: the whole fee goes to its treasury. The fee
   and the split are configurable (`NEXT_PUBLIC_MIOKURI_FEE_BPS`, `NEXT_PUBLIC_MIOKURI_FEE_POOL_SHARE`).
 - Perps are a second opinion, not a product: Miokuri doesn't trade them (see the retired paper rule above).
 

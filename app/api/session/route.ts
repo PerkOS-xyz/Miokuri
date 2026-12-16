@@ -1,3 +1,4 @@
+import { msg } from "@/lib/i18n";
 import { allowShared, tooMany } from "@/lib/rate";
 import { venue } from "@/lib/wiring";
 import {
@@ -26,15 +27,15 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   if (!(await allowShared(req, "session", 20))) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string; ts?: number; nonce?: string; signature?: string };
-  if (!sessionsOn()) return json({ error: "sign-in isn't configured on this deployment" }, { status: 503 });
+  if (!sessionsOn()) return json({ error: msg("sign-in isn't configured on this deployment") }, { status: 503 });
   const v = venue();
-  if (!v.verifySignedMessage) return json({ error: "this venue cannot check wallet signatures" }, { status: 400 });
+  if (!v.verifySignedMessage) return json({ error: msg("this venue cannot check wallet signatures") }, { status: 400 });
   let wallet = "";
-  try { wallet = v.normalizeAddress(String(b.wallet)); } catch { return json({ error: "not a wallet address" }, { status: 400 }); }
+  try { wallet = v.normalizeAddress(String(b.wallet)); } catch { return json({ error: msg("not a wallet address") }, { status: 400 }); }
   const ts = Number(b.ts), nonce = String(b.nonce ?? "");
-  if (!Number.isFinite(ts) || !checkNonce(wallet, ts, nonce)) return json({ error: "that sign-in request expired: try again" }, { status: 400 });
+  if (!Number.isFinite(ts) || !checkNonce(wallet, ts, nonce)) return json({ error: msg("that sign-in request expired: try again") }, { status: 400 });
   if (typeof b.signature !== "string" || !v.verifySignedMessage(wallet, signInMessage(wallet, ts, nonce), b.signature)) {
-    return json({ error: "the signature does not match this wallet" }, { status: 401 });
+    return json({ error: msg("the signature does not match this wallet") }, { status: 401 });
   }
   const token = makeToken(wallet, Date.now() + SESSION_TTL_MS)!;
   return json({ ok: true, wallet }, { headers: { "set-cookie": sessionCookie(token) } });

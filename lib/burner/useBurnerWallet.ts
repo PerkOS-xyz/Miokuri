@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, Keypair, type TransactionInstruction } from "@solana/web3.js";
 import nacl from "tweetnacl";
 import type { PmAmmClient } from "@pm-amm/sdk";
+import { msg } from "../i18n";
 import {
   CHAIN,
   type Balances,
@@ -87,12 +88,12 @@ export function useBurnerWallet(opts: { storageKey?: string; rpc?: string; enabl
     refresh,
     /** Sign a text message with the browser key (base64 signature). */
     signMessage: async (text: string) => {
-      if (!keypair) throw new Error("no wallet yet");
+      if (!keypair) throw new Error(msg("no wallet yet"));
       return btoa(String.fromCharCode(...nacl.sign.detached(new TextEncoder().encode(text), keypair.secretKey)));
     },
     /** Sign with the browser key and send. */
     sendInstructions: async (ixs: TransactionInstruction[]) => {
-      if (!keypair) throw new Error("no wallet yet");
+      if (!keypair) throw new Error(msg("no wallet yet"));
       return sendInstructionsWith(connection, keypair.publicKey, ixs, async (tx) => { tx.partialSign(keypair); return tx; });
     },
     /** Base58 secret, e.g. for a "copy my wallet" button. */

@@ -1,4 +1,5 @@
 import { feeConfig, feeParts, splitFee } from "./fees";
+import { msg } from "./i18n";
 import { creditPool } from "./liquidity";
 import { rulesFor } from "./social-view";
 import type { Followed } from "./autopilot";
@@ -41,7 +42,7 @@ const mayHaveLanded = (msg: string) => /expired|block height|timed? ?out|was not
 export async function runAutopilot(opts: { only?: string } = {}) {
   const agents = agentWallets();
   const none = (reason: string) => ({ ran: false, reason, notes: [] as AutopilotNote[] });
-  if (!agents.live()) return none("the autopilot has no key on this deployment");
+  if (!agents.live()) return none(msg("the autopilot has no key on this deployment"));
   const v = venue();
   if (!v.buyFrom || !v.balancesOf) return none(`${v.name} cannot trade from an agent account`);
 
@@ -52,8 +53,8 @@ export async function runAutopilot(opts: { only?: string } = {}) {
     const lastRun = (w: string) => [...d.autopilotLog].reverse().find((n) => n.wallet === w)?.ts ?? 0;
     if (opts.only) {
       const s = spendOf(d, opts.only);
-      if ((s.checkedAt ?? 0) > now - CHECK_EVERY_MS) throw new Error("it just checked: try again in a minute");
-      if ((s.claimUntil ?? 0) > now) throw new Error("it is checking right now: try again in a minute");
+      if ((s.checkedAt ?? 0) > now - CHECK_EVERY_MS) throw new Error(msg("it just checked: try again in a minute"));
+      if ((s.claimUntil ?? 0) > now) throw new Error(msg("it is checking right now: try again in a minute"));
       s.checkedAt = now;
     }
     const ws = Object.entries(d.members)
@@ -65,7 +66,7 @@ export async function runAutopilot(opts: { only?: string } = {}) {
     save();
     return ws;
   }, 25_000);
-  if (wallets === null) return none("the kill switch is on");
+  if (wallets === null) return none(msg("the kill switch is on"));
   if (!wallets.length) return { ran: true, notes: [] as AutopilotNote[] };
 
   const d0 = load();
@@ -102,7 +103,7 @@ export async function runAutopilot(opts: { only?: string } = {}) {
       let reservedId = "";
       try {
         const acct = await agents.actingAs(wallet);
-        if (!acct) { note("skipped", "Waiting for your permission: grant the autopilot its role from your wallet."); return; }
+        if (!acct) { note("skipped", msg("Waiting for your permission: grant the autopilot its role from your wallet.")); return; }
         const bal = await v.balancesOf!(acct.address);
         // The fee is only charged where the owner granted the fee role; older grants copy without it.
         const bps = acct.feeRole ? fees.bps : 0;
@@ -111,7 +112,7 @@ export async function runAutopilot(opts: { only?: string } = {}) {
         let follow: Followed | null = null;
         if (followKey !== "desk") {
           const r = rulesFor(d0, followKey, wallet);
-          if (!r) { note("skipped", "Your access to the strategy you follow ended (subscription expired or it was unpublished). Renew it or pick what to follow again."); return; }
+          if (!r) { note("skipped", msg("Your access to the strategy you follow ended (subscription expired or it was unpublished). Renew it or pick what to follow again.")); return; }
           const mine = (d0.autoSpend[wallet]?.recent ?? []).filter((e) => e.via === followKey && Date.now() - e.ts < DAY);
           follow = { id: followKey.slice(9), name: r.name, rules: r.rules, today: { taken: new Set(mine.map((e) => `${e.marketPda}:${e.side}`)), count: mine.length } };
         }
@@ -132,11 +133,11 @@ export async function runAutopilot(opts: { only?: string } = {}) {
         // 2. Reserve, with everything checked again against the latest record.
         const refused = await withLock(async () => {
           const d = load(), now = Date.now(), s = spendOf(d, wallet), rules = d.members[wallet]?.autopilot;
-          if (d.killSwitch) return "The kill switch is on. Nothing sent.";
-          if (!rules?.on) return "Autopilot was turned off. Nothing sent.";
+          if (d.killSwitch) return msg("The kill switch is on. Nothing sent.");
+          if (!rules?.on) return msg("Autopilot was turned off. Nothing sent.");
           if (copiedBy(d, wallet).has(r.id)) return `Already copied ${r.id}. Nothing sent.`;
           const sp = spentBy(d, wallet, now);
-          if (sp.day + pick.amount > rules.perDayUsdc + 1e-9 || sp.total + pick.amount > rules.totalUsdc + 1e-9 || pick.amount > rules.perTradeUsdc + 1e-9) return "That buy would go past your limits. Nothing sent.";
+          if (sp.day + pick.amount > rules.perDayUsdc + 1e-9 || sp.total + pick.amount > rules.totalUsdc + 1e-9 || pick.amount > rules.perTradeUsdc + 1e-9) return msg("That buy would go past your limits. Nothing sent.");
           pruneSpend(s, now);
           s.recent.push({ id: r.id, ts: now, usdc: pick.amount, marketPda: r.signal.marketPda, side: r.signal.side, via: pick.via });
           s.total = Number((s.total + pick.amount).toFixed(6));
@@ -157,14 +158,14 @@ export async function runAutopilot(opts: { only?: string } = {}) {
           ...(parts.treasury > 0 ? { fee: parts.treasury } : {}), ...(parts.pool > 0 ? { pool: parts.pool } : {}) });
         note("bought", `Copied ${r.id}: bought ${quote.sharesOut.toFixed(2)} ${r.signal.side.toUpperCase()} for $${pick.amount.toFixed(2)}${fee > 0 ? ` (Miokuri fee $${fee.toFixed(3)} included)` : ""}. ${pick.why}`, { receiptId: r.id, tx });
       } catch (e) {
-        const msg = (e as Error).message.split("\n")[0];
+        const err = (e as Error).message.split("\n")[0];
         // Swig refuses a spend over the role's budget: custom error 3011 (fixed budget) or "insufficient funds" (daily window).
-        const capped = /0xbc3|"Custom":3011|swigypWH\S* failed: insufficient funds/.test(msg);
-        const unsure = !!reservedId && !capped && mayHaveLanded(msg);
+        const capped = /0xbc3|"Custom":3011|swigypWH\S* failed: insufficient funds/.test(err);
+        const unsure = !!reservedId && !capped && mayHaveLanded(err);
         if (reservedId) settle.push({ wallet, id: reservedId, release: !unsure });
-        note(capped ? "skipped" : "failed", capped ? "The on-chain daily cap stopped this buy. Nothing was spent."
-          : unsure ? `Sent, but the confirmation timed out: it may or may not have gone through, so it counts against your limits until checked. ${msg.slice(0, 100)}`
-          : `Could not trade: ${msg.slice(0, 140)}. Nothing was spent.`);
+        note(capped ? "skipped" : "failed", capped ? msg("The on-chain daily cap stopped this buy. Nothing was spent.")
+          : unsure ? `Sent, but the confirmation timed out: it may or may not have gone through, so it counts against your limits until checked. ${err.slice(0, 100)}`
+          : `Could not trade: ${err.slice(0, 140)}. Nothing was spent.`);
       }
     };
     for (let i = 0; i < wallets.length; i += PARALLEL) await Promise.all(wallets.slice(i, i + PARALLEL).map(one));

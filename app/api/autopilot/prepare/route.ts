@@ -1,4 +1,5 @@
 import { allowShared, tooMany } from "@/lib/rate";
+import { msg } from "@/lib/i18n";
 import { NET } from "@/lib/network";
 import { geoOf } from "@/lib/geo";
 import { feeConfig } from "@/lib/fees";
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
     const v = venue();
     const owner = v.normalizeAddress(String(b.wallet));
     const ag = agentWallets();
-    if (!ag.live()) throw new Error("the autopilot is not available on this deployment");
+    if (!ag.live()) throw new Error(msg("the autopilot is not available on this deployment"));
     const scope = v.agentScope?.();
     if (!scope) throw new Error(`${v.name} has no autopilot scope`);
     const d = load();
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
       const geo = geoOf(req.headers);
       if (geo.enforced && geo.blocked) throw new Error(`the autopilot isn't offered in your country (${geo.country}) yet`);
       const rules = d.members[owner]?.autopilot;
-      if (!rules?.on) throw new Error("save your autopilot limits first (signed), then grant");
+      if (!rules?.on) throw new Error(msg("save your autopilot limits first (signed), then grant"));
       // The fee role may send at most the day's fee on the daily limit (rounded up a cent), and only to the fee account.
       // It allows the WHOLE fee, so a wallet without the pool role can still pay all of it to the treasury.
       // The pool role may send at most the pool part of it, and only to the liquidity fund.
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
       const amount = Math.round(Number(b.amount) * 100) / 100;
       if (!(amount >= 1 && amount <= MAX_FUND)) throw new Error(`fund 1 to ${MAX_FUND} ${NET.unit}`);
       const st = await ag.status(owner);
-      if (!st.exists) throw new Error("grant the autopilot first: that creates your agent account");
+      if (!st.exists) throw new Error(msg("grant the autopilot first: that creates your agent account"));
       const mint = new PublicKey(scope.quoteMint), who = new PublicKey(owner), to = new PublicKey(st.account);
       const from = getAssociatedTokenAddressSync(mint, who), dest = getAssociatedTokenAddressSync(mint, to, true);
       return { txs: [[

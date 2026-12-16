@@ -1,6 +1,7 @@
 import { BRAND, MODELS, RAILS, SOLANA } from "./config";
 import { due as duePerps, grade as gradePerp, perpRecord, priceAt as perpPriceAt } from "./perps/score";
 import { pacificaHourly } from "./perps/pacifica";
+import { msg } from "./i18n";
 import { llmLive } from "./llm";
 import { adminOpen, flush, load, log, recordFill, remote, save, withLock, readOnly, writerOk } from "./store";
 import { receiptRoot } from "./receipt";
@@ -205,8 +206,8 @@ export function addCall(url: string, text: string, marketPda: string) {
   const d = load();
   const day = new Date().toISOString().slice(0, 10);
   if (d.callsToday.day !== day) d.callsToday = { day, n: 0 };
-  if (d.callsToday.n >= 40 || d.pendingCalls.length >= 5) throw new Error("the desk has taken enough calls for now: try later");
-  if (!d.markets.some((m) => m.pda === marketPda)) throw new Error("unknown market");
+  if (d.callsToday.n >= 40 || d.pendingCalls.length >= 5) throw new Error(msg("the desk has taken enough calls for now: try later"));
+  if (!d.markets.some((m) => m.pda === marketPda)) throw new Error(msg("unknown market"));
   d.callsToday.n += 1;
   const { id, label, handle } = callAuthor(url);
   const reasons = promoReasons(`${text} ${url}`);

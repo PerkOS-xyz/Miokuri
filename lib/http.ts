@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { msg } from "./i18n";
 import { adminOpen, hydrate, isAdmin, readOnly, withLock } from "./store";
 
 type Opts = {
@@ -18,9 +19,9 @@ type Opts = {
 export async function handle(fn: () => Promise<unknown> | unknown, opts: Opts = {}): Promise<Response> {
   if (opts.admin && opts.req && !isAdmin(opts.req)) {
     const closed = !process.env.ADMIN_TOKEN && !adminOpen();
-    return Response.json({ error: closed ? "owner actions are closed: this deployment has no ADMIN_TOKEN configured" : "this action is reserved for the desk owner" }, { status: 403 });
+    return Response.json({ error: closed ? msg("owner actions are closed: this deployment has no ADMIN_TOKEN configured") : msg("this action is reserved for the desk owner") }, { status: 403 });
   }
-  if (opts.write && readOnly()) return Response.json({ error: "this deployment is showing the desk's recorded history: live actions open once its shared store is connected" }, { status: 503 });
+  if (opts.write && readOnly()) return Response.json({ error: msg("this deployment is showing the desk's recorded history: live actions open once its shared store is connected") }, { status: 503 });
   try {
     await hydrate();
     const out = opts.lock ? await withLock(async () => fn(), 25_000) : await fn();

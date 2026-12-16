@@ -1,4 +1,5 @@
 import { archiveDropped } from "./archive";
+import { msg } from "./i18n";
 import { NET } from "./network";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { DeskData, DeskEvent, LedgerEntry, MirrorMarket, Receipt, Role } from "./types";
@@ -307,7 +308,7 @@ export async function withLock<T>(fn: () => Promise<T>, waitMs = 0): Promise<T> 
         if (held || Date.now() >= until) break;
         await new Promise((r) => setTimeout(r, 700));
       }
-      if (!held) throw new Error("the desk is busy with another turn: try again in a moment");
+      if (!held) throw new Error(msg("the desk is busy with another turn: try again in a moment"));
     }
     g.__busy = (g.__busy ?? 0) + 1;
     g.__gen = (g.__gen ?? 0) + 1;

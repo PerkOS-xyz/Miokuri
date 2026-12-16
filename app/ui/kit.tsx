@@ -1,10 +1,13 @@
 "use client";
 
-import { seatTitle } from "@/lib/crew";
+import type { Seat } from "@/lib/crew";
+import { EN, msg, type T } from "@/lib/i18n";
 import { NET } from "@/lib/network";
 
 import NumberFlow from "@number-flow/react";
 import { useEffect, useState } from "react";
+import { points, sideWord, signedPoints } from "@/lib/explain";
+import { useT } from "./i18n";
 import { useFlash } from "./live";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -13,32 +16,34 @@ export type Any = any;
 export const pct = (v: number | null | undefined, d = 1) => (v == null ? "—" : `${(v * 100).toFixed(d)}%`);
 export const pts = (v: number) => `${(v * 100).toFixed(1)} pts`;
 export const short = (a: string, n = 4) => (a ? `${a.slice(0, n)}…${a.slice(-n)}` : "");
-export const ago = (ts: number) => {
-  if (!ts) return "never";
+/** "5m ago" in the page's language. */
+export const ago = (ts: number, t: T = EN) => {
+  if (!ts) return t("never||nothing has happened yet");
   const s = Math.max(Math.floor((Date.now() - ts) / 1000), 0);
-  return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`;
+  return s < 60 ? t("{n}s ago", { n: s }) : s < 3600 ? t("{n}m ago||minutes", { n: Math.floor(s / 60) }) : s < 86400 ? t("{n}h ago", { n: Math.floor(s / 3600) }) : t("{n}d ago", { n: Math.floor(s / 86400) });
 };
 export const clock = (ts: number) => new Date(ts).toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit" });
 
-/** Outcome vocabulary. A refusal is not an error: it is the name of the product, so it reads "Let go" in a calm tone. */
+/** Outcome vocabulary (show `name` with t()). A refusal is not an error: it is the name of the product, so it reads "Let go" in a calm tone. */
 export const OUTCOME: Record<string, { name: string; tone: string; text: string; border: string; dot: string }> = {
-  COPIED: { name: "Copied", tone: "go", text: "text-go", border: "border-go/50", dot: "bg-go" },
-  PAPER: { name: "Paper copy", tone: "hold", text: "text-hold", border: "border-hold/50", dot: "bg-hold" },
-  NOT_COPIED: { name: "Let go", tone: "wash", text: "text-wash", border: "border-wash/40", dot: "bg-wash" },
-  FAILED: { name: "Failed", tone: "dim", text: "text-mute", border: "border-line", dot: "bg-dim" },
+  COPIED: { name: msg("Copied||what the desk did with a signal"), tone: "go", text: "text-go", border: "border-go/50", dot: "bg-go" },
+  PAPER: { name: msg("Paper copy||what the desk did with a signal"), tone: "hold", text: "text-hold", border: "border-hold/50", dot: "bg-hold" },
+  NOT_COPIED: { name: msg("Let go||what the desk did with a signal"), tone: "wash", text: "text-wash", border: "border-wash/40", dot: "bg-wash" },
+  FAILED: { name: msg("Failed||what the desk did with a signal"), tone: "dim", text: "text-mute", border: "border-line", dot: "bg-dim" },
 };
-export const kindOf = (t: string) => (t === "market_prob" ? "market price" : t === "wallet" ? "wallet fill" : "X call");
+/** What kind of signal it was. Show it with t(). */
+export const kindOf = (type: string) => (type === "market_prob" ? msg("market price") : type === "wallet" ? msg("wallet fill") : msg("X call"));
 
 /** Each seat's colour, from the brand kit: used for its portrait ring and its lines in activity lists. */
 export const SEAT_COLOR: Record<string, string> = { scout: "#03E1FF", strategist: "#9945FF", risk: "#a8a29e", trader: "#14F195", auditor: "#DC1FFF" };
 
-/** Each seat with its crew member: `title` is "Name · Seat" (see lib/crew). */
-export const SEATS: { role: string; title: string; job: string }[] = [
-  { role: "scout", title: seatTitle("scout"), job: "Turns outside sources into structured signals" },
-  { role: "strategist", title: seatTitle("strategist"), job: "Decides what to follow and how hard" },
-  { role: "risk", title: seatTitle("risk"), job: "Five fixed gates. No model, no discretion" },
-  { role: "trader", title: seatTitle("trader"), job: "Executes the strategy inside the mandate" },
-  { role: "auditor", title: seatTitle("auditor"), job: "Writes and anchors a receipt per decision" },
+/** The five seats in order. Show the job with t() and the title with seatTitle(role, t) (lib/crew). */
+export const SEATS: { role: Seat; job: string }[] = [
+  { role: "scout", job: msg("Turns outside sources into structured signals") },
+  { role: "strategist", job: msg("Decides what to follow and how hard") },
+  { role: "risk", job: msg("Five fixed gates. No model, no discretion") },
+  { role: "trader", job: msg("Executes the strategy inside the mandate") },
+  { role: "auditor", job: msg("Writes and anchors a receipt per decision") },
 ];
 
 /** A number that eases to its new value instead of jumping. */
@@ -73,6 +78,7 @@ export function Scramble({ text, active }: { text: string; active: boolean }) {
 
 /** The running tape of decisions across the top of the desk. */
 export function Tape({ receipts, onPick, fresh }: { receipts: Any[]; onPick: (id: string) => void; fresh?: Set<string> }) {
+  const t = useT();
   if (!receipts.length) return null;
   const items = receipts.slice(0, 14);
   const row = (dup: boolean) => (
@@ -82,10 +88,10 @@ export function Tape({ receipts, onPick, fresh }: { receipts: Any[]; onPick: (id
         return (
           <button key={(dup ? "b" : "a") + r.id} tabIndex={dup ? -1 : 0} onClick={() => onPick(r.id)} className={`group flex items-center gap-2.5 whitespace-nowrap rounded px-5 py-2 text-[11.5px] ${fresh?.has(r.id) ? "arrive" : ""}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${o.dot}`} />
-            <span className={`font-medium uppercase tracking-[0.14em] ${o.text}`}>{o.name}</span>
-            <span className="text-mute">{kindOf(r.signal.sourceType)}</span>
-            <span className="num text-dim">gap {pts(r.risk.costs.gapGross)} · cost {pts(r.risk.costs.totalCost)}</span>
-            {r.execution && !r.execution.error && <span className="num text-paper/80">{r.execution.amountInUsdc} {NET.unit} {String(r.signal.side).toUpperCase()}</span>}
+            <span className={`font-medium uppercase tracking-[0.14em] ${o.text}`}>{t(o.name)}</span>
+            <span className="text-mute">{t(kindOf(r.signal.sourceType))}</span>
+            <span className="num text-dim">{t("gap {gap} · cost {cost}", { gap: signedPoints(r.risk.costs.gapGross, t), cost: points(r.risk.costs.totalCost, t) })}</span>
+            {r.execution && !r.execution.error && <span className="num text-paper/80">{r.execution.amountInUsdc} {NET.unit} {sideWord(r.signal.side, t)}</span>}
             <span className="num text-dim group-hover:text-paper">{r.id}</span>
           </button>
         );
@@ -97,7 +103,7 @@ export function Tape({ receipts, onPick, fresh }: { receipts: Any[]; onPick: (id
       <div className="tape-track flex w-max">{row(false)}{row(true)}</div>
       <div className="pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-ink to-transparent" />
       <div className="pointer-events-none absolute inset-y-0 right-0 w-44 bg-gradient-to-l from-ink via-ink to-transparent" />
-      <div className="absolute inset-y-0 right-3 flex items-center"><span className="rounded-md border border-go/50 bg-ink px-2 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.16em] text-go" title={NET.isMainnet ? "Real USDC on Solana mainnet" : "Test tokens with no value"}>{NET.isMainnet ? "Mainnet · real USDC" : "Devnet · test tokens"}</span></div>
+      <div className="absolute inset-y-0 right-3 flex items-center"><span className="rounded-md border border-go/50 bg-ink px-2 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.16em] text-go" title={NET.isMainnet ? t("Real USDC on Solana mainnet") : t("Test tokens with no value")}>{NET.isMainnet ? t("Mainnet · real USDC") : t("Devnet · test tokens")}</span></div>
     </div>
   );
 }

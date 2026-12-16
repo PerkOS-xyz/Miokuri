@@ -191,3 +191,6 @@ body > [id^="dynamic-"] { position: relative; z-index: 2147483000; }
 .spot:hover::after { opacity: 1; }
 .spot:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow, var(--accent)) 40%, transparent); }
 @media (prefers-reduced-motion: reduce) { .spot::after { transition: none; } }
+
+/* Japanese has no spaces: break lines between phrases, not inside a word. */
+:lang(ja) :is(h1, h2, h3, button, a) { word-break: auto-phrase; text-wrap: balance; }

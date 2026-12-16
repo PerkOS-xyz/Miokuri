@@ -1,4 +1,5 @@
 import { feePoints } from "./fees";
+import { msg } from "./i18n";
 import type { Receipt } from "./types";
 
 /**
@@ -34,22 +35,22 @@ export interface Rules {
 export interface Template extends Rules {
   id: string;
   name: string;
-  /** One line a beginner can read. */
+  /** One line a beginner can read. Show name and rule with t(). */
   rule: string;
 }
 
 export const TEMPLATES: Template[] = [
-  { id: "copy-miokuri", name: "Copy Miokuri", rule: "Buy when Miokuri buys, only if it still beats its costs at the price you'd pay.", sources: "any", minEdge: 0, minPrice: 0, maxPrice: 1, perDay: 10, onlyDeskYes: true },
-  { id: "careful", name: "Careful", rule: "At least 4 points of edge after costs, prices between 15¢ and 85¢, at most 3 a day.", sources: "any", minEdge: 0.04, minPrice: 0.15, maxPrice: 0.85, perDay: 3 },
-  { id: "crowd", name: "Follow the crowd", rule: "Polymarket price moves only, with at least 1.5 points of edge after costs.", sources: ["market_prob"], minEdge: 0.015, minPrice: 0.05, maxPrice: 0.95, perDay: 8 },
-  { id: "wallets", name: "Follow the wallets", rule: "Trades by tracked Polymarket wallets only, with at least 1 point of edge after costs.", sources: ["wallet"], minEdge: 0.01, minPrice: 0.05, maxPrice: 0.95, perDay: 8 },
+  { id: "copy-miokuri", name: msg("Copy Miokuri"), rule: msg("Buy when Miokuri buys, only if it still beats its costs at the price you'd pay."), sources: "any", minEdge: 0, minPrice: 0, maxPrice: 1, perDay: 10, onlyDeskYes: true },
+  { id: "careful", name: msg("Careful"), rule: msg("At least 4 points of edge after costs, prices between 15¢ and 85¢, at most 3 a day."), sources: "any", minEdge: 0.04, minPrice: 0.15, maxPrice: 0.85, perDay: 3 },
+  { id: "crowd", name: msg("Follow the crowd"), rule: msg("Polymarket price moves only, with at least 1.5 points of edge after costs."), sources: ["market_prob"], minEdge: 0.015, minPrice: 0.05, maxPrice: 0.95, perDay: 8 },
+  { id: "wallets", name: msg("Follow the wallets"), rule: msg("Trades by tracked Polymarket wallets only, with at least 1 point of edge after costs."), sources: ["wallet"], minEdge: 0.01, minPrice: 0.05, maxPrice: 0.95, perDay: 8 },
 ];
 /**
  * Retired from the public list: "Bold" took any price, and very cheap and very expensive contracts are where the
  * evidence says traders lose most (the longshot bias). Kept so members who picked it keep their record.
  */
 const RETIRED: Template[] = [
-  { id: "bold", name: "Bold", rule: "Any signal with half a point of edge after costs, any price, up to 10 a day.", sources: "any", minEdge: 0.005, minPrice: 0, maxPrice: 1, perDay: 10 },
+  { id: "bold", name: msg("Bold"), rule: msg("Any signal with half a point of edge after costs, any price, up to 10 a day."), sources: "any", minEdge: 0.005, minPrice: 0, maxPrice: 1, perDay: 10 },
 ];
 export const templateById = (id: string) => TEMPLATES.find((t) => t.id === id) ?? RETIRED.find((t) => t.id === id) ?? null;
 

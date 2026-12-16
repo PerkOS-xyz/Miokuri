@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "./i18n";
 
 /** One agent's turn in a decision: who, what it concluded, in one sentence. */
 export interface CrewStep {
@@ -18,6 +19,7 @@ const STEP_MS = 420;
  * (change it when the decision changes). Respects reduced motion.
  */
 export function AgentGraph({ steps, runKey, compact }: { steps: CrewStep[]; runKey: string; compact?: boolean }) {
+  const t = useT();
   const [shown, setShown] = useState(0);
   useEffect(() => {
     const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -25,8 +27,8 @@ export function AgentGraph({ steps, runKey, compact }: { steps: CrewStep[]; runK
     const tick = () => { i += 1; setShown(i); };
     const first = setTimeout(() => { setShown(reduce ? steps.length : 0); }, 0);
     if (reduce) return () => clearTimeout(first);
-    const t = setInterval(() => { if (i >= steps.length) { clearInterval(t); return; } tick(); }, STEP_MS);
-    return () => { clearTimeout(first); clearInterval(t); };
+    const timer = setInterval(() => { if (i >= steps.length) { clearInterval(timer); return; } tick(); }, STEP_MS);
+    return () => { clearTimeout(first); clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runKey]);
 
@@ -50,7 +52,7 @@ export function AgentGraph({ steps, runKey, compact }: { steps: CrewStep[]; runK
               <p className="flex items-center gap-2 text-[13px]">
                 <span className="text-paper">{s.name}</span>
                 <span className={`text-[12px] ${tone}`} aria-hidden>{!on ? "" : state === "pass" ? "✓" : state === "fail" ? "✕" : state === "skip" ? "–" : "•"}</span>
-                <span className="sr-only">{state === "pass" ? "passed" : state === "fail" ? "said no" : state === "skip" ? "not reached" : ""}</span>
+                <span className="sr-only">{state === "pass" ? t("passed||this crew seat approved") : state === "fail" ? t("said no||this crew seat refused") : state === "skip" ? t("not reached||an earlier seat said no") : ""}</span>
               </p>
               <p className={`${compact ? "text-[12.5px]" : "text-[13.5px]"} leading-snug ${after ? "text-dim" : "text-mute"}`}>{s.text}</p>
             </div>

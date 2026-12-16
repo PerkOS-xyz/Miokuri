@@ -1,6 +1,7 @@
 import { exitFn } from "./exit";
 import { hydrate, load } from "./store";
 import { feeConfig } from "./fees";
+import { EN, type T } from "./i18n";
 import { strategyCard } from "./social-view";
 import { PublicKey } from "@solana/web3.js";
 
@@ -31,9 +32,13 @@ export async function creatorPage(wallet: string) {
 export type CreatorPage = NonNullable<Awaited<ReturnType<typeof creatorPage>>>;
 
 /** One line for link previews: who, what they publish, and how it's doing. */
-export function creatorSummary(c: CreatorPage): string {
+export function creatorSummary(c: CreatorPage, t: T = EN): string {
   const n = c.strategies.length;
   const best = c.strategies.filter((s) => s.record.priced >= 3 && s.record.returnPct != null).sort((a, b) => b.record.returnPct! - a.record.returnPct!)[0];
-  const lead = c.profile.bio || `${n} strateg${n === 1 ? "y" : "ies"} on Miokuri.`;
-  return `${lead} ${n} strateg${n === 1 ? "y" : "ies"}, ${c.followers} follower${c.followers === 1 ? "" : "s"}${best ? `, best ${best.record.returnPct! > 0 ? "+" : ""}${best.record.returnPct}% after costs` : ""}. Every decision on Solana.`;
+  const lead = c.profile.bio || t.n(n, "{n} strategy on Miokuri.", "{n} strategies on Miokuri.");
+  const strategies = t.n(n, "{n} strategy", "{n} strategies"), followers = t.n(c.followers, "{n} follower", "{n} followers");
+  const facts = best
+    ? t("{strategies}, {followers}, best {result}% after costs.", { strategies, followers, result: `${best.record.returnPct! > 0 ? "+" : ""}${best.record.returnPct}` })
+    : t("{strategies}, {followers}.", { strategies, followers });
+  return `${lead} ${facts} ${t("Every decision on Solana.")}`;
 }

@@ -16,10 +16,13 @@ Site: https://www.miokuri.xyz · X: https://x.com/PerkOS_Miokuri
 
 ## Facts
 - Network today: Solana devnet (test money); mainnet behind one setting.
-- Fees: Miokuri charges nothing on your own trades (the pool's own fee still applies); copying a Miokuri decision costs 1%, paid in the same transaction; half is set aside for the market's pool and deposited as liquidity once it adds up to 0.10 test USDC on devnet (1 USDC on mainnet).
+- Fees: Miokuri charges nothing on your own trades (the pool's own fee still applies); copying a Miokuri decision costs 1%, paid in the same transaction. On devnet, half of it goes back into the market's pool as test liquidity.
+- Languages: English (no prefix), Spanish (/es), Portuguese (/pt), Japanese (/ja).
+- Ask Aun: a chat for signed-in wallets that reads Miokuri's own records and explains them. It never trades, signs or advises.
 - Not financial advice; no promise of returns.
 
 ## Pages
 - Home and live desk: https://www.miokuri.xyz
 - A decision page: https://www.miokuri.xyz/r/<receipt-id>
+- How it works: https://www.miokuri.xyz/how · Contact: https://www.miokuri.xyz/contact · Terms: https://www.miokuri.xyz/terms
 - Copy X-ray: https://www.miokuri.xyz/x (a saved check: https://www.miokuri.xyz/x/<id>)

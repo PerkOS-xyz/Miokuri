@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import type { Gate, Receipt } from "./types";
 
 /**
@@ -26,8 +27,12 @@ export interface Column {
 }
 
 export const GATE_ORDER: Gate["id"][] = ["freshness", "edge", "sizing", "exposure", "mandate"];
-/** Plain names for beginners. */
-export const GATE_NAME: Record<Gate["id"], string> = { freshness: "Fresh", edge: "Worth it", sizing: "Size", exposure: "Room left", mandate: "Allowed" };
+/** Plain names for beginners. Show them with t(). */
+export const GATE_NAME: Record<Gate["id"], string> = {
+  freshness: msg("Fresh||name of a check: the signal is recent"), edge: msg("Worth it||name of a check: the gain beats the costs"),
+  sizing: msg("Size||name of a check: the amount to buy"), exposure: msg("Room left||name of a check: spending limits"),
+  mandate: msg("Allowed||name of a check: the source may trade"),
+};
 
 type Linked = Receipt & { txUrl?: string | null; anchorUrl?: string | null };
 

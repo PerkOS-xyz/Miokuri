@@ -3,7 +3,12 @@
 import { NET } from "@/lib/network";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { sideWord } from "@/lib/explain";
+import { LOCALE, msg } from "@/lib/i18n";
+import { useT } from "./i18n";
 import { type Any, clock, pct } from "./kit";
+import { ptsText } from "./live";
+import { Rich } from "./rich";
 
 type Pt = { t: number; p: number };
 type Mark = { t: number; p: number; kind: "agent" | "visitor" | "refusal" | "paper"; side?: string; usdc?: number; receiptId?: string };
@@ -11,9 +16,9 @@ export type History = { source?: Pt[]; venue?: Pt[]; marks?: Mark[] } | null;
 export type Tick = { t: number; venue: number | null; source: number | null };
 
 const RANGES: { id: string; label: string; ms: number | null }[] = [
-  { id: "1h", label: "1H", ms: 3600_000 },
-  { id: "24h", label: "24H", ms: 86_400_000 },
-  { id: "all", label: "Since open", ms: null },
+  { id: "1h", label: msg("1H||chart range: one hour"), ms: 3600_000 },
+  { id: "24h", label: msg("24H||chart range: 24 hours"), ms: 86_400_000 },
+  { id: "all", label: msg("Since open||chart range: since this market opened"), ms: null },
 ];
 const PAD = { l: 44, r: 118, t: 18, b: 26 };
 
@@ -50,6 +55,7 @@ export function LiveChart({ market, receipts, history, ticks, venueName, sourceN
   /** Fixed chart height (the terminal fills its panel); default depends on width. */
   height?: number;
 }) {
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(760);
   const [range, setRange] = useState("all");
@@ -86,14 +92,14 @@ export function LiveChart({ market, receipts, history, ticks, venueName, sourceN
     const t1 = now;
     const N = Math.min(Math.max(Math.floor(w / 5), 60), 220);
     const samples: { t: number; v: number | null; s: number | null }[] = [];
-    for (let i = 0; i <= N; i++) { const t = t0 + ((t1 - t0) * i) / N; samples.push({ t, v: at(venue, t, true), s: at(source, t, false) }); }
+    for (let i = 0; i <= N; i++) { const ms = t0 + ((t1 - t0) * i) / N; samples.push({ t: ms, v: at(venue, ms, true), s: at(source, ms, false) }); }
     const vals: number[] = [];
     for (const k of samples) { if (k.v != null) vals.push(k.v); if (k.s != null) vals.push(k.s); }
     for (const m of marks) if (m.t >= t0) vals.push(m.p);
     let lo = vals.length ? Math.min(...vals) : 0.4, hi = vals.length ? Math.max(...vals) : 0.6;
     const span = Math.max(hi - lo, 0.05);
     lo = Math.max(lo - span * 0.18, 0); hi = Math.min(hi + span * 0.18, 1);
-    const x = (t: number) => PAD.l + ((t - t0) / Math.max(t1 - t0, 1)) * (w - PAD.l - PAD.r);
+    const x = (ms: number) => PAD.l + ((ms - t0) / Math.max(t1 - t0, 1)) * (w - PAD.l - PAD.r);
     const y = (p: number) => PAD.t + (1 - (p - lo) / Math.max(hi - lo, 1e-6)) * (h - PAD.t - PAD.b);
 
     // Venue: a step line, because the price only moves when someone trades.
@@ -124,7 +130,8 @@ export function LiveChart({ market, receipts, history, ticks, venueName, sourceN
   const gap = view.vNow != null && view.sNow != null ? view.sNow - view.vNow : null;
   const hv = hover != null ? { t: hover, v: at(data.venue, hover, true), s: at(data.source, hover, false) } : null;
   const day = view.t1 - view.t0 > 36 * 3600_000;
-  const xl = (t: number) => (day ? new Date(t).toLocaleDateString([], { month: "short", day: "numeric" }) : clock(t));
+  const xl = (ms: number) => (day ? new Date(ms).toLocaleDateString(LOCALE[t.lang], { month: "short", day: "numeric" }) : clock(ms));
+  const sideOf = (side?: string) => (side ? sideWord(side, t) : "");
   // Keep the two end labels from sitting on top of each other.
   let vy = view.vNow != null ? y(view.vNow) : 0, sy = view.sNow != null ? y(view.sNow) : 0;
   if (view.vNow != null && view.sNow != null && Math.abs(vy - sy) < 30) { const mid = (vy + sy) / 2; const up = vy <= sy; vy = mid + (up ? -15 : 15); sy = mid + (up ? 15 : -15); }
@@ -135,17 +142,17 @@ export function LiveChart({ market, receipts, history, ticks, venueName, sourceN
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11.5px]">
           <span className="flex items-center gap-2 text-mute"><i className="inline-block h-[3px] w-5 rounded bg-go" />{venueName} <b className="num font-normal text-paper">{pct(view.vNow)}</b></span>
           <span className="flex items-center gap-2 text-mute"><i className="inline-block h-[3px] w-5 rounded bg-src" />{sourceName} <b className="num font-normal text-paper">{pct(view.sNow)}</b></span>
-          <span className="flex items-center gap-2 text-mute"><i className="inline-block h-2.5 w-5 rounded-sm" style={{ background: "repeating-linear-gradient(135deg, rgba(153,69,255,.75) 0 2px, transparent 2px 5px)" }} />gap <b className="num font-normal text-paper">{gap == null ? "—" : `${gap > 0 ? "+" : ""}${(gap * 100).toFixed(1)} pts`}</b></span>
+          <span className="flex items-center gap-2 text-mute"><i className="inline-block h-2.5 w-5 rounded-sm" style={{ background: "repeating-linear-gradient(135deg, rgba(153,69,255,.75) 0 2px, transparent 2px 5px)" }} /><Rich text={t("gap <x/>||the difference between two prices")} tags={{ x: () => <b className="num font-normal text-paper">{gap == null ? "—" : ptsText(`${gap > 0 ? "+" : ""}${(gap * 100).toFixed(1)}`, t)}</b> }} /></span>
         </div>
         <div className="flex items-center gap-1 text-[10.5px] uppercase tracking-[0.12em]">
           {RANGES.map((r) => (
-            <button key={r.id} onClick={() => setRange(r.id)} className={`rounded-md px-2 py-1 ${range === r.id ? "bg-paper text-ink" : "text-dim hover:text-paper"}`}>{r.label}</button>
+            <button key={r.id} onClick={() => setRange(r.id)} className={`rounded-md px-2 py-1 ${range === r.id ? "bg-paper text-ink" : "text-dim hover:text-paper"}`}>{t(r.label)}</button>
           ))}
         </div>
       </div>
 
       <div ref={box} className="relative w-full overflow-hidden">
-        <svg width={w} height={h} className="block select-none" role="img" aria-label={`Price of ${market.name} on ${venueName} against ${sourceName}`}
+        <svg width={w} height={h} className="block select-none" role="img" aria-label={t("Price of {market} on {venue} against {source}", { market: market.name, venue: venueName, source: sourceName })}
           onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); const px = e.clientX - r.left; if (px < PAD.l || px > w - PAD.r) { setHover(null); return; } setHover(view.t0 + ((px - PAD.l) / (w - PAD.l - PAD.r)) * (view.t1 - view.t0)); }}
           onMouseLeave={() => setHover(null)}>
           <defs>
@@ -159,8 +166,8 @@ export function LiveChart({ market, receipts, history, ticks, venueName, sourceN
               <text x={PAD.l - 8} y={y(p) + 3.5} textAnchor="end" className="num" fontSize="10" fill="var(--dim)">{(p * 100).toFixed(0)}%</text>
             </g>
           ))}
-          {view.ticksX.map((t, i) => (
-            <text key={i} x={x(t)} y={h - 7} textAnchor={i === 0 ? "start" : i === 3 ? "end" : "middle"} className="num" fontSize="10" fill="var(--dim)">{xl(t)}</text>
+          {view.ticksX.map((ms, i) => (
+            <text key={i} x={x(ms)} y={h - 7} textAnchor={i === 0 ? "start" : i === 3 ? "end" : "middle"} className="num" fontSize="10" fill="var(--dim)">{xl(ms)}</text>
           ))}
           <g clipPath="url(#plot)">
             {view.band && <path d={view.band} fill="url(#gap-hatch)" opacity="0.55" className="chart-fade" />}
@@ -171,7 +178,7 @@ export function LiveChart({ market, receipts, history, ticks, venueName, sourceN
               return (
                 <g key={(m.receiptId ?? "v") + m.t} className="chart-mark" style={{ animationDelay: `${Math.min(i * 45, 900)}ms`, transformOrigin: `${cx}px ${cy}px`, cursor: m.receiptId ? "pointer" : "default" }}
                   onClick={() => m.receiptId && onPick(m.receiptId)}>
-                  <title>{m.kind === "agent" ? `Copied ${m.usdc ?? ""} ${NET.unit} ${String(m.side ?? "").toUpperCase()}` : m.kind === "paper" ? "Paper copy" : m.kind === "visitor" ? `Visitor bought ${String(m.side ?? "").toUpperCase()}` : "Let go"}{m.receiptId ? ` · ${m.receiptId}` : ""}</title>
+                  <title>{m.kind === "agent" ? t("Copied {amount} {unit} {side}", { amount: m.usdc ?? "", unit: NET.unit, side: sideOf(m.side) }) : m.kind === "paper" ? t("Paper copy||what the desk did with a signal") : m.kind === "visitor" ? t("Visitor bought {side}", { side: sideOf(m.side) }) : t("Let go||what the desk did with a signal")}{m.receiptId ? ` · ${m.receiptId}` : ""}</title>
                   {on && <circle cx={cx} cy={cy} r="13" fill="none" stroke="var(--paper)" strokeOpacity="0.5" />}
                   {m.kind === "agent" && <><circle cx={cx} cy={cy} r="10" fill="var(--go)" opacity="0.2" /><circle cx={cx} cy={cy} r="4.5" fill="var(--paper)" stroke="var(--go)" strokeWidth="2" /></>}
                   {m.kind === "paper" && <circle cx={cx} cy={cy} r="4.5" fill="var(--ink)" stroke="var(--hold)" strokeWidth="1.6" strokeDasharray="2 2" />}
@@ -207,19 +214,19 @@ export function LiveChart({ market, receipts, history, ticks, venueName, sourceN
         </svg>
         {hv && (
           <div className="num pointer-events-none absolute left-12 top-1 rounded-md border border-line bg-ink/90 px-2.5 py-1.5 text-[10.5px] leading-relaxed text-mute">
-            <div className="text-paper">{new Date(hv.t).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}</div>
+            <div className="text-paper">{new Date(hv.t).toLocaleString(LOCALE[t.lang], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}</div>
             <div>{venueName} <span className="text-go">{pct(hv.v)}</span> · {sourceName} <span className="text-src">{pct(hv.s)}</span></div>
-            {hv.v != null && hv.s != null && <div>gap <span className="text-paper">{((hv.s - hv.v) * 100).toFixed(1)} pts</span></div>}
+            {hv.v != null && hv.s != null && <div><Rich text={t("gap <x/>||the difference between two prices")} tags={{ x: () => <span className="text-paper">{ptsText(((hv.s! - hv.v!) * 100).toFixed(1), t)}</span> }} /></div>}
           </div>
         )}
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-[10.5px] text-dim">
-        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full border-2 border-go bg-paper" />copied on-chain</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full border border-dashed border-hold" />paper copy</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full border border-wash" />let go</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-1.5 w-1.5 rotate-45 bg-paper" />visitor trade</span>
-        <span className="ml-auto">click a mark to open its receipt</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full border-2 border-go bg-paper" />{t("copied on-chain||mark on the chart")}</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full border border-dashed border-hold" />{t("paper copy||mark on the chart")}</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full border border-wash" />{t("let go||mark on the chart: the desk did not copy")}</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-1.5 w-1.5 rotate-45 bg-paper" />{t("visitor trade||mark on the chart")}</span>
+        <span className="ml-auto">{t("click a mark to open its receipt")}</span>
       </div>
     </div>
   );

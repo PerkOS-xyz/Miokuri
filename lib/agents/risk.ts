@@ -1,4 +1,5 @@
 import { RAILS } from "../config";
+import { msg } from "../i18n";
 import type { CostBreakdown, Gate, RiskVerdict, Side, Signal, Strategy } from "../types";
 
 /** All Risk needs to know about the market it is pricing: its state and what a buy would do. Built by the desk from the venue port. */
@@ -54,7 +55,7 @@ export function assess(s: Signal, m: MarketView, strat: Strategy, book: Book): R
   const maxLat = RAILS.maxLatencySec[s.sourceType];
   const open = !st.resolved && !st.expired && st.secondsLeft > 600;
   const fresh = s.latencySec <= maxLat && open;
-  gates.push({ id: "freshness", label: "Signal is fresh and the market is open", pass: fresh,
+  gates.push({ id: "freshness", label: msg("Signal is fresh and the market is open"), pass: fresh,
     detail: !open ? "market closed or about to close" : `signal age ${Math.round(s.latencySec / 60)} min, limit ${Math.round(maxLat / 60)} min` });
 
   // 2 · edge net of the cost of copying: largest size that still clears the bar
@@ -67,7 +68,7 @@ export function assess(s: Signal, m: MarketView, strat: Strategy, book: Book): R
     if (t.edgeNet >= minEdge && !overshoot) { size = RAILS.maxTradeUsdc * f; c = t; break; }
   }
   const edgeOk = size > 0;
-  gates.push({ id: "edge", label: "Edge survives the cost of copying", pass: edgeOk,
+  gates.push({ id: "edge", label: msg("Edge survives the cost of copying"), pass: edgeOk,
     detail: (c ? `gap ${pts(c.gapGross)} − cost ${pts(c.totalCost)} = ${pts(c.edgeNet)} net; needs ${pts(minEdge)}` : "no quote")
       + (perpWin != null ? `; fair price = the lower of the crowd (${(crowdWin * 100).toFixed(1)}%) and the ${s.perp!.asset} perp (${(perpWin * 100).toFixed(1)}%)` : "") });
 
@@ -77,9 +78,9 @@ export function assess(s: Signal, m: MarketView, strat: Strategy, book: Book): R
     const kelly = Math.max((pWin - c.avg) / (1 - c.avg), 0) * kf * book.bankrollUsdc;
     if (kelly < size) { size = Math.floor(kelly * 100) / 100; if (size >= 1) c = costsAt(m, s, size, pWin, pTok, book.inferenceUsdEst); }
     sizeOk = size >= 1;
-    gates.push({ id: "sizing", label: "Size fits fractional Kelly", pass: sizeOk,
+    gates.push({ id: "sizing", label: msg("Size fits fractional Kelly"), pass: sizeOk,
       detail: `${kf.toFixed(2)}× Kelly on ${book.bankrollUsdc.toFixed(0)} ${m.unit} allows ${kelly.toFixed(2)}; trade cap ${RAILS.maxTradeUsdc}` });
-  } else gates.push({ id: "sizing", label: "Size fits fractional Kelly", pass: false, detail: "not sized: no edge to size" });
+  } else gates.push({ id: "sizing", label: msg("Size fits fractional Kelly"), pass: false, detail: "not sized: no edge to size" });
 
   // 4 · exposure caps
   const room = Math.min(RAILS.maxMarketExposureUsdc - book.spentMarket, RAILS.maxSourceExposureUsdc - book.spentSource, RAILS.maxDailySpendUsdc - book.spentToday);
@@ -88,14 +89,14 @@ export function assess(s: Signal, m: MarketView, strat: Strategy, book: Book): R
     if (room < size) { size = Math.floor(Math.max(room, 0) * 100) / 100; if (size >= 1 && c) c = costsAt(m, s, size, pWin, pTok, book.inferenceUsdEst); }
     expoOk = size >= 1;
   }
-  gates.push({ id: "exposure", label: "Inside market, source and daily caps", pass: expoOk,
+  gates.push({ id: "exposure", label: msg("Inside market, source and daily caps"), pass: expoOk,
     detail: !sizeOk ? "not evaluated: nothing to size" : `room ${Math.max(room, 0).toFixed(2)} ${m.unit} (market ${book.spentMarket.toFixed(0)}/${RAILS.maxMarketExposureUsdc}, source ${book.spentSource.toFixed(0)}/${RAILS.maxSourceExposureUsdc}, today ${book.spentToday.toFixed(0)}/${RAILS.maxDailySpendUsdc})` });
 
   // 5 · mandate: who is allowed to move money, and for which sources
   const lossOk = book.lossToday < RAILS.maxDailyLossUsdc;
   const mandateOk = !book.killSwitch && !s.promo && mode !== "ignore" && lossOk;
   const paperOnly = mode === "paper" || s.evidence < RAILS.minEvidenceToExecute;
-  gates.push({ id: "mandate", label: "Mandate allows this source", pass: mandateOk,
+  gates.push({ id: "mandate", label: msg("Mandate allows this source"), pass: mandateOk,
     detail: book.killSwitch ? "kill switch is on" : s.promo ? `promotional source (${s.promoReasons[0] ?? "flagged"}): never copied`
       : mode === "ignore" ? "strategy ignores this source" : !lossOk ? `daily loss ${book.lossToday.toFixed(2)} reached the cap ${RAILS.maxDailyLossUsdc}`
       : paperOnly ? `paper only (evidence level ${s.evidence}, strategy mode ${mode})` : "strategy mode: execute" });

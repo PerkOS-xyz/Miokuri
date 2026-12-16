@@ -1,6 +1,7 @@
 import { Buffer } from "buffer";
 import { PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { EN, type T } from "../i18n";
 import type { PlainIx } from "../ports";
 
 /**
@@ -37,14 +38,14 @@ const has = (data: Buffer, key: string) => data.includes(new PublicKey(key).toBu
 export function checkPrepared(ixs: PlainIx[], c: {
   action: "grant" | "fund" | "revoke" | "withdraw"; owner: string; config: string; wallet: string; quoteMint: string;
   /** The autopilot's public key (grant only). */ agent?: string; /** "Add money": the amount, in token units (6 decimals). */ fundRaw?: bigint;
-}): void {
-  const no = (why: string): never => { throw new Error(`refused to sign: ${why}. Nothing was sent.`); };
+}, t: T = EN): void {
+  const no = (why: string): never => { throw new Error(t("refused to sign: {why}. Nothing was sent.", { why })); };
   const mine = new Set([c.owner, c.wallet]);
   const mints = new Set([c.quoteMint]);
   // Token accounts created here name their mint: only for the visitor or their autopilot wallet, paid by the visitor.
   for (const ix of ixs.filter((x) => x.programId === ATA)) {
     const [payer, , who, mint] = ix.keys.map((k) => k.pubkey);
-    if (payer !== c.owner || !mine.has(who)) no("it opens a token account for someone else");
+    if (payer !== c.owner || !mine.has(who)) no(t("it opens a token account for someone else"));
     mints.add(mint);
   }
   const writable = new Set([c.owner, c.wallet, c.config]);
@@ -53,26 +54,26 @@ export function checkPrepared(ixs: PlainIx[], c: {
   }
   let funded = false;
   for (const ix of ixs) {
-    if (![SWIG_PROGRAM, TOKEN, TOKEN_2022, ATA, COMPUTE].includes(ix.programId)) no(`it calls an unexpected program (${ix.programId.slice(0, 8)}…)`);
+    if (![SWIG_PROGRAM, TOKEN, TOKEN_2022, ATA, COMPUTE].includes(ix.programId)) no(t("it calls an unexpected program ({program}…)", { program: ix.programId.slice(0, 8) }));
     if (ix.programId === COMPUTE) continue;
-    if (ix.keys.some((k) => k.isWritable && !writable.has(k.pubkey))) no("it writes to an account that is not yours or your autopilot wallet's");
+    if (ix.keys.some((k) => k.isWritable && !writable.has(k.pubkey))) no(t("it writes to an account that is not yours or your autopilot wallet's"));
     const data = Buffer.from(ix.data, "base64");
     if (ix.programId === TOKEN || ix.programId === TOKEN_2022) {
       // Only "Add money": one plain transfer (3) or checked transfer (12) of exactly the amount, from you, to your autopilot wallet.
-      if (c.action !== "fund" || c.fundRaw == null || funded) no("it moves tokens");
+      if (c.action !== "fund" || c.fundRaw == null || funded) no(t("it moves tokens"));
       const kind = data[0];
       const [from, , to] = kind === 12 ? [ix.keys[0].pubkey, ix.keys[1].pubkey, ix.keys[2].pubkey] : [ix.keys[0].pubkey, "", ix.keys[1].pubkey];
       const authority = kind === 12 ? ix.keys[3]?.pubkey : ix.keys[2]?.pubkey;
       const amount = data.length >= 9 ? data.readBigUInt64LE(1) : BigInt(-1);
       const toWallet = getAssociatedTokenAddressSync(new PublicKey(c.quoteMint), new PublicKey(c.wallet), true).toBase58();
       const fromMe = getAssociatedTokenAddressSync(new PublicKey(c.quoteMint), new PublicKey(c.owner), true).toBase58();
-      if (!(kind === 3 || kind === 12) || from !== fromMe || to !== toWallet || authority !== c.owner || amount !== c.fundRaw) no("the transfer is not exactly the amount you asked, to your autopilot wallet");
+      if (!(kind === 3 || kind === 12) || from !== fromMe || to !== toWallet || authority !== c.owner || amount !== c.fundRaw) no(t("the transfer is not exactly the amount you asked, to your autopilot wallet"));
       funded = true;
     }
     if (ix.programId === SWIG_PROGRAM) {
-      if (!ix.keys.some((k) => k.pubkey === c.config)) no("it acts on a different autopilot wallet");
-      if (c.action === "grant" && !(has(data, c.owner) || (c.agent && has(data, c.agent)))) no("it gives a role to a key that is neither yours nor the autopilot's");
+      if (!ix.keys.some((k) => k.pubkey === c.config)) no(t("it acts on a different autopilot wallet"));
+      if (c.action === "grant" && !(has(data, c.owner) || (c.agent && has(data, c.agent)))) no(t("it gives a role to a key that is neither yours nor the autopilot's"));
     }
   }
-  if (c.action === "fund" && !funded) no("it does not move the amount you asked");
+  if (c.action === "fund" && !funded) no(t("it does not move the amount you asked"));
 }

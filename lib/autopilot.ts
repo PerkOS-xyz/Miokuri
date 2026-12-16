@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { NET } from "./network";
 import { copyLimit } from "./xray-math";
 import { barOf, feePoints } from "./fees";
@@ -64,7 +65,7 @@ export function pickTrade(a: {
   fairNow?: (r: Receipt) => number | null;
 }): AutoPick {
   const { rules, spent } = a;
-  if (!rules.on) return { ok: false, why: "Autopilot is off." };
+  if (!rules.on) return { ok: false, why: msg("Autopilot is off.") };
   const leftDay = rules.perDayUsdc - spent.day, leftTotal = rules.totalUsdc - spent.total;
   if (leftTotal < 1) return { ok: false, why: `Reached your total limit of $${rules.totalUsdc}. Raise it to keep going.` };
   if (leftDay < 1) return { ok: false, why: `Reached today's limit of $${rules.perDayUsdc}. It picks up again within 24 hours.` };
@@ -80,7 +81,7 @@ export function pickTrade(a: {
   // checks the live price against it and sends nothing above it. Without a fair price, nothing is copied.
   if (a.fairNow) {
     const r = fresh.find((x) => a.fairNow!(x) != null);
-    if (!r) return { ok: false, why: fresh.length ? "The fair price for Miokuri's recent buys can't be read right now, so nothing is copied." : "Nothing new to copy: Miokuri hasn't bought anything recent that fits your rules." };
+    if (!r) return { ok: false, why: fresh.length ? msg("The fair price for Miokuri's recent buys can't be read right now, so nothing is copied.") : msg("Nothing new to copy: Miokuri hasn't bought anything recent that fits your rules.") };
     const maxAvg = Number(copyLimit(a.fairNow(r)!, barOf(r)).toFixed(4));
     return { ok: true, receipt: r, amount, maxAvg, via: "desk", limitOf: "the fair price minus Miokuri's bar",
       why: `Miokuri bought ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };
@@ -88,7 +89,7 @@ export function pickTrade(a: {
   const clears = fresh.filter((r) => r.risk.costs.edgeNet - feePoints(fee, r.risk.mandate!.maxAvgPrice) >= (barOf(r) ?? 0));
   const r = clears[0];
   if (!r && fresh.length) return { ok: false, why: `Miokuri's recent buy doesn't clear its own bar once the ${(fee / 100).toFixed(2)}% fee is counted, so it isn't copied.` };
-  if (!r) return { ok: false, why: "Nothing new to copy: Miokuri hasn't bought anything recent that fits your rules." };
+  if (!r) return { ok: false, why: msg("Nothing new to copy: Miokuri hasn't bought anything recent that fits your rules.") };
   return { ok: true, receipt: r, amount, maxAvg: r.risk.mandate!.maxAvgPrice, via: "desk", limitOf: "Miokuri's limit",
     why: `Miokuri bought ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };
 }

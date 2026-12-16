@@ -71,11 +71,24 @@ await section("A receipt, checked against Solana", async () => {
   check(JSON.stringify(tx.transaction.message.instructions).includes(root), `${r.id}: the memo on Solana carries that root`);
 });
 
+await section("Languages", async () => {
+  const words = { en: "How it works", es: "Cómo funciona", pt: "Como funciona", ja: "しくみ" };
+  for (const [l, word] of Object.entries(words)) {
+    const path = `${l === "en" ? "" : `/${l}`}/how`, r = await get(path);
+    check(r.status === 200 && r.body.includes(`<html lang="${l}"`) && r.body.includes(word), `${path} is in its language`, `HTTP ${r.status}`);
+  }
+  for (const path of ["/es", "/pt/x", "/ja/terms", "/contact"]) { const r = await get(path); check(r.status === 200, path, `HTTP ${r.status}`); }
+  const go = await fetch(BASE + "/x?s=xm", { redirect: "manual", headers: { "accept-language": "es-MX,es;q=0.9" } });
+  check(go.status === 307 && new URL(go.headers.get("location"), BASE).pathname === "/es/x" && go.headers.get("location").includes("s=xm"), "a browser in Spanish is sent to /es, with its link intact", `HTTP ${go.status}`);
+});
+
 await section("Closed doors", async () => {
   for (const path of ["/api/cron/turn", "/api/cron/autopilot", "/api/cron/aun", "/api/aun"]) {
     const r = await get(path);
     check(r.status === 401, `${path} needs the scheduler's secret`, `HTTP ${r.status}`);
   }
+  const c = await get("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: '{"text":"hi"}' });
+  check(c.status === 401, "/api/chat needs a signed-in wallet", `HTTP ${c.status}`);
   // An empty body changes nothing even if the door were open.
   const m = await get("/api/mirror", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   check(m.status === 403, "/api/mirror is for the owner", `HTTP ${m.status}`);

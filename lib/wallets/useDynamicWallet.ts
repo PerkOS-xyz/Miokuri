@@ -6,6 +6,7 @@ import { AnchorProvider } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
 import { isSolanaWallet } from "@dynamic-labs/solana";
+import { msg } from "../i18n";
 import { CHAIN, assertNetworkConnection, ensureFunded, getBalances, sendInstructionsWith, type Balances } from "../burner/burner";
 import type { VisitorWallet } from "./types";
 
@@ -61,16 +62,16 @@ export function useDynamicWallet(): VisitorWallet {
   const fund = useCallback(async () => { if (publicKey) { await ensureFunded(connection, publicKey); await refresh(); } }, [connection, publicKey, refresh]);
 
   return {
-    kind: "dynamic", label: primaryWallet?.connector?.name ?? "Your wallet",
+    kind: "dynamic", label: primaryWallet?.connector?.name ?? msg("Your wallet"),
     status, error, publicKey, client, balances, refresh, fund,
     signMessage: async (text: string) => {
-      if (!sol) throw new Error("connect a wallet first");
+      if (!sol) throw new Error(msg("connect a wallet first"));
       const sig = await sol.signMessage(text);
-      if (!sig) throw new Error("the wallet did not sign");
+      if (!sig) throw new Error(msg("the wallet did not sign"));
       return sig;
     },
     sendInstructions: async (ixs: TransactionInstruction[]) => {
-      if (!sol || !publicKey) throw new Error("connect a wallet first");
+      if (!sol || !publicKey) throw new Error(msg("connect a wallet first"));
       // The signer first (it can wait on the wallet's own sign-in), then the blockhash, so the clock starts when signing can.
       const signer = await sol.getSigner();
       return sendInstructionsWith(connection, publicKey, ixs, async (tx) => signer.signTransaction(tx) as Promise<Transaction>);

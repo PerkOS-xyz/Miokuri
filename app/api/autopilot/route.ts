@@ -1,5 +1,6 @@
 import { allowShared, tooMany } from "@/lib/rate";
 import { runAutopilot } from "@/lib/autopilot-run";
+import { msg } from "@/lib/i18n";
 import { handle } from "@/lib/http";
 import { load } from "@/lib/store";
 import { sessionWallet } from "@/lib/session";
@@ -18,8 +19,8 @@ export async function POST(req: Request) {
   const { wallet } = (await req.json().catch(() => ({}))) as { wallet?: string };
   return handle(async () => {
     const key = venue().normalizeAddress(String(wallet));
-    if (sessionWallet(req) !== key) throw new Error("sign in with this wallet first: only you can ask your autopilot to check now");
-    if (!load().members[key]?.autopilot?.on) throw new Error("the autopilot is off for this wallet");
+    if (sessionWallet(req) !== key) throw new Error(msg("sign in with this wallet first: only you can ask your autopilot to check now"));
+    if (!load().members[key]?.autopilot?.on) throw new Error(msg("the autopilot is off for this wallet"));
     return runAutopilot({ only: key });
   }, { write: true });
 }

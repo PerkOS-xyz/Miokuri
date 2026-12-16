@@ -9,7 +9,7 @@ import type { Balances } from "../burner/burner";
  */
 export interface VisitorWallet {
   kind: "browser" | "dynamic";
-  /** What to call it in the UI: "Browser wallet", "Phantom", "Email wallet"... */
+  /** What to call it in the UI: "Browser wallet", "Phantom", "Email wallet"... Show it with t(). */
   label: string;
   /** "idle" means not connected yet (the visitor still has to choose or sign in). */
   status: "idle" | "loading" | "funding" | "ready" | "error";

@@ -1,4 +1,5 @@
 import { allowShared, tooMany } from "@/lib/rate";
+import { msg } from "@/lib/i18n";
 import { feeConfig } from "@/lib/fees";
 import { creditPool } from "@/lib/liquidity";
 import { load, log, save, withLock } from "@/lib/store";
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
     const claimed = typeof b.usdc === "number" ? b.usdc : Number.NaN;
     if (!Number.isFinite(claimed) || claimed <= 0) throw new Error("the amount must be a positive number");
     if (!v.isTxId(tx)) throw new Error("that is not a transaction signature");
-    if (!load().markets.some((m) => m.pda === marketPda)) throw new Error("unknown market");
+    if (!load().markets.some((m) => m.pda === marketPda)) throw new Error(msg("unknown market"));
 
     // Checked before taking the writer lock: the chain may be slow, the desk should not wait on it.
     let checked: Awaited<ReturnType<typeof v.verifyTrade>>;
@@ -30,12 +31,12 @@ export async function POST(req: Request) {
     try { checked = await v.verifyTrade({ tx, wallet, marketRef: marketPda, feeTo: fees.wallet, ...(fees.poolWallet ? { poolTo: fees.poolWallet } : {}) }); }
     catch { throw new Error(`could not check that transaction on ${v.network} right now: nothing was recorded, try again in a moment`); }
     if (!checked.ok) throw new Error(`trade not recorded: ${checked.reason ?? "it could not be verified"}`);
-    if (!checked.quoteSpent || !checked.side) throw new Error("trade not recorded: that transaction didn't buy shares in this market with this wallet's tokens");
+    if (!checked.quoteSpent || !checked.side) throw new Error(msg("trade not recorded: that transaction didn't buy shares in this market with this wallet's tokens"));
 
     await withLock(async () => {
       const d = load();
-      if (d.visitorTrades.some((x) => x.tx === tx)) throw new Error("that transaction is already recorded");
-      if (!d.markets.some((m) => m.pda === marketPda)) throw new Error("unknown market");
+      if (d.visitorTrades.some((x) => x.tx === tx)) throw new Error(msg("that transaction is already recorded"));
+      if (!d.markets.some((m) => m.pda === marketPda)) throw new Error(msg("unknown market"));
       // The amount and the side are what the chain shows: the wallet's quote token spent, and the shares it gained.
       // Nothing from the visitor's report is recorded as fact.
       const usdc = Math.min(checked.quoteSpent!, 1000);

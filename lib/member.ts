@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 import { NET } from "./network";
 import { PRACTICE, templateById } from "./practice";
 import type { AutopilotRules, MemberStrategy } from "./types";
@@ -47,7 +48,7 @@ export function cleanAutopilot(p: unknown): AutopilotRules | null {
   if (!(perDay >= perTrade && perDay <= L.autoPerDayMax)) throw new Error(`autopilot: a day must be at least one trade and at most ${L.autoPerDayMax}`);
   if (!(total >= perDay && total <= L.autoTotalMax)) throw new Error(`autopilot: the total must be at least a day and at most ${L.autoTotalMax}`);
   const follow = o.follow == null || o.follow === "desk" ? undefined : String(o.follow);
-  if (follow && !/^strategy:s\d{1,6}$/.test(follow)) throw new Error("autopilot: unknown thing to follow");
+  if (follow && !/^strategy:s\d{1,6}$/.test(follow)) throw new Error(msg("autopilot: unknown thing to follow"));
   return { on: o.on === true, perTradeUsdc: perTrade, perDayUsdc: perDay, totalUsdc: total, ...(follow ? { follow } : {}) };
 }
 
@@ -56,7 +57,7 @@ export function cleanPractice(p: unknown): { template: string; stakeUsdc: number
   if (!p) return null;
   const o = p as Record<string, unknown>;
   const template = String(o.template), stake = Number(o.stakeUsdc);
-  if (!templateById(template) && !/^strategy:s\d{1,6}$/.test(template)) throw new Error("unknown practice strategy");
+  if (!templateById(template) && !/^strategy:s\d{1,6}$/.test(template)) throw new Error(msg("unknown practice strategy"));
   if (!(PRACTICE.stakes as readonly number[]).includes(stake)) throw new Error(`practice amount must be one of ${PRACTICE.stakes.join(", ")}`);
   return { template, stakeUsdc: stake };
 }
@@ -71,7 +72,7 @@ export function cleanPayload(p: unknown, knownSources: Set<string>): MemberPaylo
     const s = o.strategy as Record<string, unknown>;
     const stake = Number(s.stakeUsdc), edge = Math.round(Number(s.minEdgeBps));
     if (!(stake >= MEMBER_LIMITS.stakeMin && stake <= MEMBER_LIMITS.stakeMax)) throw new Error(`stake must be ${MEMBER_LIMITS.stakeMin} to ${MEMBER_LIMITS.stakeMax}`);
-    if (!(edge >= MEMBER_LIMITS.edgeMinBps && edge <= MEMBER_LIMITS.edgeMaxBps)) throw new Error("minimum edge must be 1 to 15 pts");
+    if (!(edge >= MEMBER_LIMITS.edgeMinBps && edge <= MEMBER_LIMITS.edgeMaxBps)) throw new Error(msg("minimum edge must be 1 to 15 pts"));
     strategy = { stakeUsdc: Math.round(stake * 100) / 100, minEdgeBps: edge, onlyFavorites: s.onlyFavorites === true };
   }
   return { favorites: favs, strategy, autopilot: cleanAutopilot(o.autopilot), practice: cleanPractice(o.practice) };

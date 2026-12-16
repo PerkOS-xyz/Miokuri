@@ -1,3 +1,5 @@
+import { msg } from "./i18n";
+
 /**
  * Which Solana network this deployment runs on, and everything that differs between them. One switch:
  *
@@ -38,17 +40,20 @@ export const NET = {
   /** How the quote token is named in the copy. */
   unit: IS_MAINNET ? "USDC" : "mUSDC",
   /** "test money" on devnet, "USDC" on mainnet: for sentences like "Add test money" / "Add USDC". */
-  money: IS_MAINNET ? "USDC" : "test money",
-  /** One line for footers and fine print. */
+  money: IS_MAINNET ? "USDC" : msg("test money"),
+  /** One line for footers and fine print: show it with t(). */
   fine: IS_MAINNET
-    ? "Real USDC on Solana mainnet. Not financial advice and no promise of returns. Only trade what you can afford to lose."
-    : "Test money on Solana devnet: test tokens with no value. Not financial advice and no promise of returns.",
+    ? msg("Real USDC on Solana mainnet. Not financial advice and no promise of returns. Only trade what you can afford to lose.")
+    : msg("Test money on Solana devnet: test tokens with no value. Not financial advice and no promise of returns."),
   /** Test-money features: the faucet, the desk topping up a visitor, and a throwaway browser wallet. */
   testMoney: !IS_MAINNET,
   explorerSuffix: IS_MAINNET ? "" : "?cluster=devnet",
   tx: (sig: string) => `https://solscan.io/tx/${sig}${IS_MAINNET ? "" : "?cluster=devnet"}`,
   account: (a: string) => `https://solscan.io/account/${a}${IS_MAINNET ? "" : "?cluster=devnet"}`,
 };
+
+/** The public node of the network a receipt was written on ("devnet"/"mainnet"): what a visitor's browser checks it against. */
+export const publicRpcOf = (label: string | null | undefined) => PUBLIC_RPC[label === "mainnet" ? "mainnet-beta" : label === "devnet" ? "devnet" : NETWORK];
 
 /** True when this genesis hash is the configured network's. Used by every signing path. */
 export const isConfiguredNetwork = (genesis: string) => genesis === NET.genesis;

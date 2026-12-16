@@ -1,4 +1,5 @@
 import { handle } from "@/lib/http";
+import { msg } from "@/lib/i18n";
 import { countEvent } from "@/lib/funnel";
 import { allowShared, tooMany } from "@/lib/rate";
 import { checkLink, copyNow, getCheck } from "@/lib/xray";
@@ -16,9 +17,9 @@ export async function POST(req: Request) {
   return handle(async () => {
     const side = b.side === "no" ? "no" : "yes";
     const usdc = Number(b.usdc);
-    if (!(usdc >= 1 && usdc <= 10_000)) throw new Error("pick an amount between $1 and $10,000");
+    if (!(usdc >= 1 && usdc <= 10_000)) throw new Error(msg("pick an amount between $1 and $10,000"));
     const tp = b.theirPrice == null || (b.theirPrice as unknown) === "" ? null : Number(b.theirPrice);
-    if (tp != null && !(tp > 0 && tp < 1)) throw new Error("what they paid must be between 1¢ and 99¢");
+    if (tp != null && !(tp > 0 && tp < 1)) throw new Error(msg("what they paid must be between 1¢ and 99¢"));
     const market = typeof b.market === "string" && /^[a-z0-9-]{3,200}$/i.test(b.market) ? b.market : undefined;
     const out = await checkLink({ url: String(b.url ?? "").slice(0, 400), side, usdc, theirPrice: tp, market });
     if ("id" in out) await countEvent("xray_check").catch(() => undefined);

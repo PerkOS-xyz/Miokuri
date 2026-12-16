@@ -4,6 +4,7 @@ import { NET } from "@/lib/network";
 import { load, log, save, withLock } from "@/lib/store";
 import { venue } from "@/lib/wiring";
 import { handle } from "@/lib/http";
+import { msg } from "@/lib/i18n";
 import { feeConfig } from "@/lib/fees";
 import { SOCIAL, cleanProfile, cleanStrategy, socialMessage, splitPayment, type Follow } from "@/lib/social";
 
@@ -32,31 +33,31 @@ export async function POST(req: Request) {
     const action = String(b.action);
     const p = (b.payload ?? {}) as Record<string, unknown>;
 
-    if (!v.verifySignedMessage) throw new Error("this venue cannot check wallet signatures");
+    if (!v.verifySignedMessage) throw new Error(msg("this venue cannot check wallet signatures"));
     const ts = Number(b.ts);
-    if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > SOCIAL.maxAgeMs) throw new Error("that signature is too old: sign again");
-    if (typeof b.signature !== "string" || !v.verifySignedMessage(wallet, socialMessage(wallet, ts, action, p), b.signature)) throw new Error("the signature does not match this wallet");
+    if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > SOCIAL.maxAgeMs) throw new Error(msg("that signature is too old: sign again"));
+    if (typeof b.signature !== "string" || !v.verifySignedMessage(wallet, socialMessage(wallet, ts, action, p), b.signature)) throw new Error(msg("the signature does not match this wallet"));
     // And from a browser signed in as that wallet: a captured signature replayed from somewhere else does nothing.
-    if (sessionsOn() && sessionWallet(req) !== wallet) throw new Error("sign in with this wallet first");
+    if (sessionsOn() && sessionWallet(req) !== wallet) throw new Error(msg("sign in with this wallet first"));
 
     const d = load();
     const mine = (id: unknown) => {
       const s = d.strategies[String(id)];
-      if (!s || s.owner !== wallet) throw new Error("that strategy isn't yours");
+      if (!s || s.owner !== wallet) throw new Error(msg("that strategy isn't yours"));
       return s;
     };
     const short = `${wallet.slice(0, 4)}…${wallet.slice(-4)}`;
 
     if (action === "profile") {
-      if (d.profiles[wallet]?.updatedAt >= ts) throw new Error("a newer save is already stored");
-      if (!d.profiles[wallet] && Object.keys(d.profiles).length >= SOCIAL.maxProfiles) throw new Error("the marketplace is full of creators for now");
+      if (d.profiles[wallet]?.updatedAt >= ts) throw new Error(msg("a newer save is already stored"));
+      if (!d.profiles[wallet] && Object.keys(d.profiles).length >= SOCIAL.maxProfiles) throw new Error(msg("the marketplace is full of creators for now"));
       d.profiles[wallet] = { ...cleanProfile(p), updatedAt: ts };
       log("desk", `Creator ${short} saved a profile`);
     } else if (action === "create") {
-      if (!d.profiles[wallet]) throw new Error("create your profile first");
+      if (!d.profiles[wallet]) throw new Error(msg("create your profile first"));
       const own = Object.values(d.strategies).filter((s) => s.owner === wallet);
       if (own.length >= SOCIAL.maxStrategiesPerCreator) throw new Error(`at most ${SOCIAL.maxStrategiesPerCreator} strategies per creator`);
-      if (Object.keys(d.strategies).length >= SOCIAL.maxStrategies) throw new Error("the marketplace is full of strategies for now");
+      if (Object.keys(d.strategies).length >= SOCIAL.maxStrategies) throw new Error(msg("the marketplace is full of strategies for now"));
       const c = cleanStrategy(p);
       const id = `s${++d.strategySeq}`;
       // The record starts now: a strategy is only ever judged on decisions made after it existed.
@@ -70,23 +71,23 @@ export async function POST(req: Request) {
       Object.assign(s, { name: c.name, description: c.description, priceUsdc: c.priceUsdc, updatedAt: ts });
     } else if (action === "publish" || action === "unpublish") {
       const s = mine(p.id);
-      if (action === "publish" && !d.profiles[wallet]) throw new Error("create your profile first");
+      if (action === "publish" && !d.profiles[wallet]) throw new Error(msg("create your profile first"));
       s.publishedAt = action === "publish" ? s.publishedAt ?? Date.now() : null;
       log("desk", `Creator ${short} ${action}ed "${s.name}"`);
     } else if (action === "follow") {
       const s = d.strategies[String(p.id)];
-      if (!s?.publishedAt) throw new Error("that strategy isn't published");
-      if (s.priceUsdc > 0) throw new Error("this strategy is paid: subscribe instead");
-      if (s.owner === wallet) throw new Error("that's your own strategy");
+      if (!s?.publishedAt) throw new Error(msg("that strategy isn't published"));
+      if (s.priceUsdc > 0) throw new Error(msg("this strategy is paid: subscribe instead"));
+      if (s.owner === wallet) throw new Error(msg("that's your own strategy"));
       if (!d.follows.some((f) => f.follower === wallet && f.strategyId === s.id)) {
         if (d.follows.filter((f) => f.follower === wallet).length >= SOCIAL.maxFollowsPerWallet) throw new Error(`at most ${SOCIAL.maxFollowsPerWallet} follows per wallet`);
-        if (d.follows.length >= SOCIAL.maxFollows) throw new Error("the marketplace has too many follows for now");
+        if (d.follows.length >= SOCIAL.maxFollows) throw new Error(msg("the marketplace has too many follows for now"));
         d.follows.push({ follower: wallet, strategyId: s.id, ts: Date.now() });
       }
     } else if (action === "unfollow") {
       d.follows = d.follows.filter((f) => !(f.follower === wallet && f.strategyId === String(p.id)));
     } else {
-      throw new Error("unknown action");
+      throw new Error(msg("unknown action"));
     }
     save();
     return { ok: true };
@@ -97,15 +98,15 @@ export async function POST(req: Request) {
 async function subscribe(wallet: string, id: string, tx: string) {
   const v = venue();
   if (!v.verifyPayment) throw new Error(`${v.name} cannot check payments`);
-  if (!v.isTxId(tx)) throw new Error("that is not a transaction signature");
+  if (!v.isTxId(tx)) throw new Error(msg("that is not a transaction signature"));
   const d0 = load();
   const s = d0.strategies[id];
-  if (!s?.publishedAt) throw new Error("that strategy isn't published");
-  if (s.priceUsdc === 0) throw new Error("this strategy is free: follow it instead");
-  if (s.owner === wallet) throw new Error("that's your own strategy");
-  if (!SOCIAL.paid) throw new Error("paid strategies aren't open yet");
+  if (!s?.publishedAt) throw new Error(msg("that strategy isn't published"));
+  if (s.priceUsdc === 0) throw new Error(msg("this strategy is free: follow it instead"));
+  if (s.owner === wallet) throw new Error(msg("that's your own strategy"));
+  if (!SOCIAL.paid) throw new Error(msg("paid strategies aren't open yet"));
   // A payment buys one subscription, once: never again after an unfollow, a renewal, or for another strategy.
-  if (d0.usedPayments.includes(tx) || d0.follows.some((f) => f.tx === tx)) throw new Error("that payment is already recorded");
+  if (d0.usedPayments.includes(tx) || d0.follows.some((f) => f.tx === tx)) throw new Error(msg("that payment is already recorded"));
   const want = splitPayment(s.priceUsdc), treasury = feeConfig().wallet;
   const paid = await v.verifyPayment({ tx, payer: wallet, to: [s.owner, treasury] });
   if (!paid.ok) throw new Error(`payment not recorded: ${paid.reason}`);
@@ -114,7 +115,7 @@ async function subscribe(wallet: string, id: string, tx: string) {
   }
   return withLock(async () => {
     const d = load();
-    if (d.usedPayments.includes(tx) || d.follows.some((f) => f.tx === tx)) throw new Error("that payment is already recorded");
+    if (d.usedPayments.includes(tx) || d.follows.some((f) => f.tx === tx)) throw new Error(msg("that payment is already recorded"));
     d.usedPayments.push(tx);
     const prev = d.follows.find((f) => f.follower === wallet && f.strategyId === id);
     // Paying again extends from whichever is later: now or the end of the current period.

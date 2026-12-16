@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { feeConfig, splitFee } from "./fees";
+import { msg } from "./i18n";
 import { canonical } from "./receipt";
 import { findReceipt, hydrate, load } from "./store";
 import { redisFromEnv, type RedisClient } from "./stores/redis";
@@ -122,12 +123,12 @@ export type LinkResult = { choose: { slug: string; question: string; pYes: numbe
 /** Price a pasted Polymarket link for a copier, save it, and return its id. Asks the visitor to pick when an event holds several markets. */
 export async function checkLink(input: { url: string; side: "yes" | "no"; usdc: number; theirPrice?: number | null; market?: string }): Promise<LinkResult> {
   const link = parsePolymarketLink(input.url);
-  if (!link) throw new Error("paste a Polymarket market link (polymarket.com/event/…)");
+  if (!link) throw new Error(msg("paste a Polymarket market link (polymarket.com/event/…)"));
   const src = source();
   if (!src.fromLink || !src.book) throw new Error(`${src.name} links can't be checked yet`);
   let markets = await cached(`link:${link.event}:${link.market}`, 30_000, () => src.fromLink!(link));
   if (input.market) markets = markets.filter((m) => m.slug === input.market);
-  if (!markets.length) throw new Error("no open YES/NO market at that link");
+  if (!markets.length) throw new Error(msg("no open YES/NO market at that link"));
   // An event can hold dozens of markets: offer the most traded; any other is one paste of its own link away.
   if (markets.length > 1) return { choose: [...markets].sort((x, y) => y.volume24h - x.volume24h).slice(0, 12).map((m) => ({ slug: m.slug, question: m.question, pYes: m.pYes })), total: markets.length };
   const m = markets[0];

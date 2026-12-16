@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { msg } from "./i18n";
 import { redisFromEnv, type RedisClient } from "./stores/redis";
 
 /**
@@ -28,7 +29,7 @@ export function allow(req: Request, route: string, limit: number, windowMs = 60_
   return recent.length <= limit;
 }
 
-export const tooMany = () => Response.json({ error: "too many requests: slow down and try again in a minute" }, { status: 429, headers: { "retry-after": "60" } });
+export const tooMany = () => Response.json({ error: msg("too many requests: slow down and try again in a minute") }, { status: 429, headers: { "retry-after": "60" } });
 
 // One command per request: count this window's hits and start its expiry on the first one.
 const WINDOW = "local n = redis.call('INCR', KEYS[1]) if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end return n";
@@ -49,4 +50,18 @@ export async function allowShared(req: Request, route: string, limit: number, wi
   } catch {
     return true;
   }
+}
+
+/**
+ * A budget by name (a wallet, a whole day), not by address: true while `key` is within `limit` in this window. Redis
+ * counts it across instances; without Redis each instance counts on its own.
+ */
+export async function withinBudget(key: string, limit: number, windowMs: number, now = Date.now(), redis: RedisClient | null = (sharedRedis ??= redisFromEnv())): Promise<boolean> {
+  const id = `budget:${key}:${Math.floor(now / windowMs)}`;
+  if (redis) {
+    try { return Number((await redis.cmd<number>(["EVAL", WINDOW, 1, id, windowMs])) ?? 0) <= limit; } catch { /* count here instead */ }
+  }
+  const recent = (hits().get(id) ?? []).concat(now);
+  hits().set(id, recent);
+  return recent.length <= limit;
 }

@@ -1,6 +1,7 @@
 import { allow, allowShared, tooMany } from "@/lib/rate";
 import { exitFn } from "@/lib/exit";
 import { forRecords } from "@/lib/archive";
+import { msg } from "@/lib/i18n";
 import { NET } from "@/lib/network";
 import { geoOf } from "@/lib/geo";
 import { PRO, feeConfig } from "@/lib/fees";
@@ -126,20 +127,20 @@ export async function POST(req: Request) {
     if (!v.verifySignedMessage) throw new Error("this venue cannot check wallet signatures");
     const key = v.normalizeAddress(String(b.wallet));
     const ts = Number(b.ts);
-    if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > MEMBER_LIMITS.maxAgeMs) throw new Error("that signature is too old: sign again");
-    if (!b.payload || typeof b.signature !== "string") throw new Error("missing payload or signature");
-    if (!v.verifySignedMessage(key, memberMessage(key, ts, b.payload), b.signature)) throw new Error("the signature does not match this wallet");
+    if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > MEMBER_LIMITS.maxAgeMs) throw new Error(msg("that signature is too old: sign again"));
+    if (!b.payload || typeof b.signature !== "string") throw new Error(msg("missing payload or signature"));
+    if (!v.verifySignedMessage(key, memberMessage(key, ts, b.payload), b.signature)) throw new Error(msg("the signature does not match this wallet"));
     // A save replaces the stored settings: it must come from a page that loaded them, i.e. one signed in as this wallet.
-    if (sessionsOn() && sessionWallet(req) !== key) throw new Error("sign in with this wallet first, so your saved settings load before you change them");
+    if (sessionsOn() && sessionWallet(req) !== key) throw new Error(msg("sign in with this wallet first, so your saved settings load before you change them"));
     const d = load();
     const clean = cleanPayload(b.payload, new Set(d.sources.map((s) => s.id)));
     const prev = d.members[key];
-    if (prev && prev.updatedAt >= ts) throw new Error("a newer save is already stored");
-    if (!prev && Object.keys(d.members).length >= 5000) throw new Error("the desk is full of members for now");
+    if (prev && prev.updatedAt >= ts) throw new Error(msg("a newer save is already stored"));
+    if (!prev && Object.keys(d.members).length >= 5000) throw new Error(msg("the desk is full of members for now"));
     // A save that doesn't mention the autopilot (an older page) keeps whatever was signed before.
     // A practice may only run a template or a strategy this wallet can see (free, its own, or subscribed).
-    if (clean.practice && !rulesFor(d, clean.practice.template, key)) throw new Error("subscribe to that strategy first");
-    if (clean.autopilot?.follow && !rulesFor(d, clean.autopilot.follow, key)) throw new Error("follow or subscribe to that strategy before the autopilot can follow it");
+    if (clean.practice && !rulesFor(d, clean.practice.template, key)) throw new Error(msg("subscribe to that strategy first"));
+    if (clean.autopilot?.follow && !rulesFor(d, clean.autopilot.follow, key)) throw new Error(msg("follow or subscribe to that strategy before the autopilot can follow it"));
     // Same for the practice; a new strategy or amount starts counting now, an unchanged one keeps its start.
     const was = prev?.practice ?? null;
     const practice = b.payload.practice === undefined ? was

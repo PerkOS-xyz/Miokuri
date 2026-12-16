@@ -1,4 +1,5 @@
 import { NET } from "./network";
+import { EN, msg, type T } from "./i18n";
 import { PRACTICE, TEMPLATES, type Rules } from "./practice";
 
 /**
@@ -67,7 +68,7 @@ export const linkUrl = (k: keyof Profile["links"], v: string) =>
 export function cleanProfile(p: unknown): Omit<Profile, "updatedAt"> {
   const o = (p ?? {}) as Record<string, unknown>;
   const name = clip(o.name, SOCIAL.nameMax);
-  if (name.length < 2) throw new Error("pick a name of at least 2 characters");
+  if (name.length < 2) throw new Error(msg("pick a name of at least 2 characters"));
   return { name, bio: clip(o.bio, SOCIAL.bioMax), links: cleanLinks((o.links ?? {}) as Record<string, unknown>) };
 }
 
@@ -90,10 +91,10 @@ export function cleanRules(p: unknown): Rules {
 export function cleanStrategy(p: unknown): Pick<Strategy, "name" | "description" | "rules" | "base" | "priceUsdc"> {
   const o = (p ?? {}) as Record<string, unknown>;
   const name = clip(o.name, SOCIAL.nameMax);
-  if (name.length < 3) throw new Error("give the strategy a name of at least 3 characters");
+  if (name.length < 3) throw new Error(msg("give the strategy a name of at least 3 characters"));
   const base = TEMPLATES.some((t) => t.id === o.base) ? String(o.base) : "careful";
   const price = Number(o.priceUsdc);
-  if (!SOCIAL.prices.includes(price)) throw new Error(SOCIAL.paid ? `price must be one of ${SOCIAL.prices.join(", ")}` : "paid strategies aren't open yet: publish it free");
+  if (!SOCIAL.prices.includes(price)) throw new Error(SOCIAL.paid ? `price must be one of ${SOCIAL.prices.join(", ")}` : msg("paid strategies aren't open yet: publish it free"));
   return { name, description: clip(o.description, SOCIAL.descMax), rules: cleanRules(o.rules), base, priceUsdc: price };
 }
 
@@ -112,12 +113,23 @@ export function splitPayment(priceUsdc: number): { creator: number; miokuri: num
 /** Is this follow active now? Free follows always; paid ones until paidUntil. */
 export const activeFollow = (f: Follow, now = Date.now()) => f.paidUntil == null || f.paidUntil > now;
 
+/** What a strategy listens to, by its sources in this order: prices, wallets, X. */
+const SIGNALS: Record<string, string> = {
+  any: msg("Any signal||what a strategy listens to"), market_prob: msg("Polymarket price moves||what a strategy listens to"),
+  wallet: msg("Tracked wallets||what a strategy listens to"), x_call: msg("X calls||what a strategy listens to"),
+  "market_prob+wallet": msg("Polymarket price moves and tracked wallets||what a strategy listens to"),
+  "market_prob+x_call": msg("Polymarket price moves and X calls||what a strategy listens to"),
+  "wallet+x_call": msg("Tracked wallets and X calls||what a strategy listens to"),
+};
 /** A plain description of rules, for strategies whose rules are public. */
-export function describeRules(r: Rules): string {
-  if (r.onlyDeskYes) return "Buys only when Miokuri buys.";
-  const src = r.sources === "any" ? "any signal" : r.sources.map((s) => (s === "market_prob" ? "Polymarket price moves" : s === "wallet" ? "tracked wallets" : "X calls")).join(" and ");
-  const band = r.minPrice > 0 || r.maxPrice < 1 ? `, prices between ${Math.round(r.minPrice * 100)}¢ and ${Math.round(r.maxPrice * 100)}¢` : "";
-  return `${src[0].toUpperCase()}${src.slice(1)} with at least ${(r.minEdge * 100).toFixed(1)} points of edge after costs${band}, up to ${r.perDay} a day.`;
+export function describeRules(r: Rules, t: T = EN): string {
+  if (r.onlyDeskYes) return t("Buys only when Miokuri buys.");
+  const { sources } = r;
+  const key = sources === "any" ? "any" : (["market_prob", "wallet", "x_call"] as const).filter((k) => sources.includes(k)).join("+");
+  const heard = SIGNALS[key] ?? SIGNALS.any, signals = t(heard), edge = (r.minEdge * 100).toFixed(1), n = r.perDay;
+  return r.minPrice > 0 || r.maxPrice < 1
+    ? t("{signals} with at least {edge} points of edge after costs, prices between {min}¢ and {max}¢, up to {n} a day.", { signals, edge, min: Math.round(r.minPrice * 100), max: Math.round(r.maxPrice * 100), n })
+    : t("{signals} with at least {edge} points of edge after costs, up to {n} a day.", { signals, edge, n });
 }
 
 export { PRACTICE };

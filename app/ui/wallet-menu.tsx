@@ -3,11 +3,13 @@
 import { NET } from "@/lib/network";
 import { useEffect, useRef, useState } from "react";
 import type { PageWallet } from "../wallet-root";
+import { useT } from "./i18n";
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 /** The visitor's wallet in the header: a chip that opens a menu (address, Solscan, My desk, Disconnect). */
 export function WalletMenu({ wallet, active, onOpenDesk, onConnect }: { wallet: PageWallet | null; active?: boolean; onOpenDesk?: () => void; onConnect: () => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -25,7 +27,7 @@ export function WalletMenu({ wallet, active, onOpenDesk, onConnect }: { wallet: 
     return (
       <button disabled={!wallet || wallet.status === "loading"} onClick={onConnect}
         className="rounded-lg border border-paper/60 px-3.5 py-1.5 text-xs font-medium text-paper hover:bg-paper hover:text-ink disabled:opacity-60">
-        {!wallet || wallet.status === "loading" ? "Loading…" : wallet.status === "funding" ? (NET.testMoney ? "Getting test funds…" : "Checking your balance…") : wallet.canConnectOwn ? "Connect wallet" : "Create a wallet"}
+        {!wallet || wallet.status === "loading" ? t("Loading…") : wallet.status === "funding" ? t(NET.testMoney ? "Getting test funds…" : "Checking your balance…") : t(wallet.canConnectOwn ? "Connect wallet" : "Create a wallet")}
       </button>
     );
   }
@@ -41,18 +43,18 @@ export function WalletMenu({ wallet, active, onOpenDesk, onConnect }: { wallet: 
       {open && (
         <div role="menu" className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-line bg-ink-2 p-1.5 text-[12.5px] shadow-2xl">
           <div className="px-2.5 py-2">
-            <p className="text-[10.5px] uppercase tracking-wider text-dim">{wallet.label} · {NET.label}</p>
+            <p className="text-[10.5px] uppercase tracking-wider text-dim">{t(wallet.label)} · {NET.label}</p>
             <p className="num mt-0.5 break-all text-[11.5px] text-paper">{addr}</p>
             <p className="num mt-1 text-[11.5px] text-mute">{(wallet.balances?.usdc ?? 0).toFixed(2)} {NET.unit} · {(wallet.balances?.sol ?? 0).toFixed(3)} SOL</p>
           </div>
           <div className="my-1 h-px bg-line" />
-          {onOpenDesk && <Item onClick={() => { setOpen(false); onOpenDesk(); }}>Open My desk</Item>}
-          <Item onClick={async () => { try { await navigator.clipboard.writeText(addr); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch { /* no clipboard */ } }}>{copied ? "Address copied" : "Copy address"}</Item>
-          <a role="menuitem" className="block rounded-lg px-2.5 py-2 text-mute hover:bg-ink-3 hover:text-paper" href={`https://solscan.io/account/${addr}${NET.explorerSuffix}`} target="_blank" rel="noreferrer">View on Solscan ↗</a>
+          {onOpenDesk && <Item onClick={() => { setOpen(false); onOpenDesk(); }}>{t("Open My desk")}</Item>}
+          <Item onClick={async () => { try { await navigator.clipboard.writeText(addr); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch { /* no clipboard */ } }}>{t(copied ? "Address copied" : "Copy address")}</Item>
+          <a role="menuitem" className="block rounded-lg px-2.5 py-2 text-mute hover:bg-ink-3 hover:text-paper" href={`https://solscan.io/account/${addr}${NET.explorerSuffix}`} target="_blank" rel="noreferrer">{t("View on Solscan ↗")}</a>
           <div className="my-1 h-px bg-line" />
           {/* On the throwaway test wallet: switch to the visitor's own wallet in one step, no disconnect first. */}
-          {wallet.using === "browser" && wallet.canConnectOwn && <Item onClick={() => { setOpen(false); wallet.useOwn(); }}>Use Phantom / Solflare instead</Item>}
-          <Item onClick={() => { setOpen(false); wallet.disconnect?.(); }} danger>Disconnect</Item>
+          {wallet.using === "browser" && wallet.canConnectOwn && <Item onClick={() => { setOpen(false); wallet.useOwn(); }}>{t("Use Phantom / Solflare instead")}</Item>}
+          <Item onClick={() => { setOpen(false); wallet.disconnect?.(); }} danger>{t("Disconnect")}</Item>
         </div>
       )}
     </div>
