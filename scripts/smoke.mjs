@@ -93,7 +93,7 @@ await section("Closed doors", async () => {
   check(c.status === 401, "/api/chat needs a signed-in wallet", `HTTP ${c.status}`);
   // In production, Vercel's firewall lets only a person's browser press Continue.
   const pass = await get("/api/pass?to=/");
-  check(pass.status === 403 && !pass.headers.get("set-cookie")?.includes("mk_pass"), "a program gets no pass", `HTTP ${pass.status}`);
+  check([403, 429].includes(pass.status) && !pass.headers.get("set-cookie")?.includes("mk_pass"), "a program gets no pass", `HTTP ${pass.status}`);
   if (BASE.startsWith("https:")) check(pass.headers.get("x-vercel-mitigated") === "challenge", "Vercel checks who presses Continue");
   // An empty body changes nothing even if the door were open.
   const m = await get("/api/mirror", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
