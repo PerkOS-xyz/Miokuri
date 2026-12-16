@@ -13,8 +13,10 @@ let failed = 0, warned = 0;
 const ok = (name, detail = "") => console.log(`  ok    ${name}${detail ? "  · " + detail : ""}`);
 const warn = (name, detail = "") => { warned++; console.log(`  warn  ${name}${detail ? "  · " + detail : ""}`); };
 const check = (cond, name, detail = "") => { if (cond) return ok(name, detail); failed++; console.log(`  FAIL  ${name}${detail ? "  · " + detail : ""}`); };
+// A browser's name, new on each run: the day's free pages (lib/door.ts) are counted per browser.
+const UA = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Check/${Date.now()}`;
 const get = async (path, init) => {
-  const res = await fetch(BASE + path, { redirect: "manual", signal: AbortSignal.timeout(30_000), ...init });
+  const res = await fetch(BASE + path, { redirect: "manual", signal: AbortSignal.timeout(30_000), ...init, headers: { "user-agent": UA, ...init?.headers } });
   return { status: res.status, type: res.headers.get("content-type") ?? "", body: await res.text() };
 };
 const json = async (path, init) => { const r = await get(path, init); try { return { ...r, data: JSON.parse(r.body) }; } catch { return { ...r, data: null }; } };

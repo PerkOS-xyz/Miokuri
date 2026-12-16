@@ -194,7 +194,7 @@ const terms = (t: T): Doc => ({
       id: "data", title: t("What data we keep"),
       list: [
         t("Your wallet address, the trades you make or copy here, and the settings you save. Trades on Solana are public forever; we can't delete them."),
-        t("Two cookies of our own: one that keeps you signed in for a week, and one that remembers your language. No advertising cookies."),
+        t("Three cookies of our own: one that keeps you signed in for a week, one that remembers your language, and, if many pages were opened from your connection and you press Continue, one with a random number that remembers it for a day. No advertising cookies."),
         t("Anonymous counts of how pages and buttons are used, without your wallet or your address."),
         t("Your internet address, turned into a code and for a short time only, to stop abuse."),
         t("What you ask Aun goes to an AI model provider to write the answer, with public data and the summary of your desk. We don't store the conversation. Don't write private information there."),

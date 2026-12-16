@@ -161,6 +161,10 @@ Checks: `npm run lint`, `npm run typecheck` and `npm test` run on every push (`.
 `npm run smoke` reads a running deployment without changing it, and checks one receipt against Solana on its own.
 `/api/health` answers 503 when the storage, the agents' turns or the anchor wallet is down, for an uptime monitor.
 
+### Programs that read the pages
+
+Nobody is blocked for good, and nobody reads without end. `proxy.ts` asks the door (`lib/door.ts`) before the desk, a decision, a creator or a copy check is rendered: a program reads 100 pages a day (UTC), a person 300 per browser and then one click for another 300, a search engine 2,000 per address. After that the answer is `429` with the time to come back. Checking a decision (`/api/receipt/<id>`) and the pages that explain the desk are never counted. If the count can't be kept, the page is served. The counting (`lib/access/`) is the same code [Tadashi](https://github.com/PerkOS-xyz/Tadashi) uses, where a program past its free pages is told a price and can pay it.
+
 ## Honest limits
 
 - Runs on devnet today: test tokens, no value. Mainnet is one setting away and stays off until it is funded and reviewed. Not financial advice, no promise of returns.

@@ -1,8 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { pageDoor } from "@/lib/door";
 import { bare, href, isLang, type Lang } from "@/lib/i18n";
 
 /**
- * Languages and real 404s, before a page renders.
+ * Languages, the day's free pages and real 404s, before a page renders.
  *
  * English pages have no prefix (/x, /r/…), so every link shared before there were other languages still works; they are
  * served from app/[lang] with lang = "en". The others carry it (/es/x). A person whose saved choice, or whose browser,
@@ -11,7 +12,7 @@ import { bare, href, isLang, type Lang } from "@/lib/i18n";
  * Decision and creator pages stream (Next 16 cache components), so the status is sent before the page can call
  * notFound(); checking here first keeps search engines and link previews from treating an unknown id as a live page.
  */
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const { pathname } = request.nextUrl;
   const first = pathname.split("/")[1];
   const path = bare(pathname);
@@ -28,6 +29,9 @@ export async function proxy(request: NextRequest) {
     }
   }
   const lang: Lang = isLang(first) ? first : "en";
+  // Past the day's free pages: one click for a person, "tomorrow" for a program (lib/door.ts).
+  const instead = await pageDoor(request, lang, (work) => event.waitUntil(work));
+  if (instead) return instead;
   const [, kind, id, more] = path.split("/");
   if ((kind === "c" || kind === "r") && id && !more && !(await exists(kind, id))) return gone(lang, kind);
   if (isLang(first)) return NextResponse.next();
