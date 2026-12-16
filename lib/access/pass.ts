@@ -18,3 +18,11 @@ export function readPass(secret: string, value: string | null | undefined, now =
   const good = Buffer.from(sign(secret, `${id}.${until}`)), got = Buffer.from(mac);
   return good.length === got.length && timingSafeEqual(good, got) ? id : null;
 }
+
+/** True for a request made from one of this site's own pages. A browser writes Sec-Fetch-Site by itself, and no web page can change it. */
+export function fromOwnPages(h: Headers): boolean {
+  const site = h.get("sec-fetch-site");
+  if (site) return site === "same-origin";
+  // Old browsers don't send it.
+  try { return new URL(h.get("referer") ?? "").host === h.get("host"); } catch { return false; }
+}

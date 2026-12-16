@@ -17,7 +17,7 @@ const check = (cond, name, detail = "") => { if (cond) return ok(name, detail); 
 const UA = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Check/${Date.now()}`;
 const get = async (path, init) => {
   const res = await fetch(BASE + path, { redirect: "manual", signal: AbortSignal.timeout(30_000), ...init, headers: { "user-agent": UA, ...init?.headers } });
-  return { status: res.status, type: res.headers.get("content-type") ?? "", body: await res.text() };
+  return { status: res.status, type: res.headers.get("content-type") ?? "", body: await res.text(), headers: res.headers };
 };
 const json = async (path, init) => { const r = await get(path, init); try { return { ...r, data: JSON.parse(r.body) }; } catch { return { ...r, data: null }; } };
 async function section(title, fn) {
@@ -91,6 +91,10 @@ await section("Closed doors", async () => {
   }
   const c = await get("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: '{"text":"hi"}' });
   check(c.status === 401, "/api/chat needs a signed-in wallet", `HTTP ${c.status}`);
+  // In production, Vercel's firewall lets only a person's browser press Continue.
+  const pass = await get("/api/pass?to=/");
+  check(pass.status === 403 && !pass.headers.get("set-cookie")?.includes("mk_pass"), "a program gets no pass", `HTTP ${pass.status}`);
+  if (BASE.startsWith("https:")) check(pass.headers.get("x-vercel-mitigated") === "challenge", "Vercel checks who presses Continue");
   // An empty body changes nothing even if the door were open.
   const m = await get("/api/mirror", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   check(m.status === 403, "/api/mirror is for the owner", `HTTP ${m.status}`);

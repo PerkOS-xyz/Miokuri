@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 const { createDoor, secondsToTomorrow, visitorKind } = await import("../lib/access/door.ts");
-const { newPass, readPass } = await import("../lib/access/pass.ts");
+const { fromOwnPages, newPass, readPass } = await import("../lib/access/pass.ts");
 
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log("ok", name); };
 const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
@@ -52,5 +52,11 @@ await t("a pass is good for a day, only if the server signed it", () => {
   assert.equal(readPass("s", p, now + 86_401_000), null);
   assert.equal(readPass("other", p, now), null);
   assert.equal(readPass("s", "a.b.c", now), null);
+});
+await t("only the site's own button can ask for a pass", () => {
+  const own = (h) => fromOwnPages(new Headers({ host: "www.miokuri.xyz", ...h }));
+  assert.equal(own({ "sec-fetch-site": "same-origin" }), true);
+  assert.equal(own({ referer: "https://www.miokuri.xyz/x" }), true);
+  for (const h of [{}, { "sec-fetch-site": "none" }, { "sec-fetch-site": "cross-site" }, { referer: "https://evil.example/" }]) assert.equal(own(h), false);
 });
 console.log(`${n} ok`);

@@ -163,7 +163,7 @@ Checks: `npm run lint`, `npm run typecheck` and `npm test` run on every push (`.
 
 ### Programs that read the pages
 
-Nobody is blocked for good, and nobody reads without end. `proxy.ts` asks the door (`lib/door.ts`) before the desk, a decision, a creator or a copy check is rendered: a program reads 100 pages a day (UTC), a person 300 per browser and then one click for another 300, a search engine 2,000 per address. After that the answer is `429` with the time to come back. Checking a decision (`/api/receipt/<id>`) and the pages that explain the desk are never counted. If the count can't be kept, the page is served. The counting (`lib/access/`) is the same code [Tadashi](https://github.com/PerkOS-xyz/Tadashi) uses, where a program past its free pages is told a price and can pay it.
+Nobody is blocked for good, and nobody reads without end. `proxy.ts` asks the door (`lib/door.ts`) before the desk, a decision, a creator or a copy check is rendered: a program reads 100 pages a day (UTC), a person 300 per browser and then one click for another 300 (a rule of the Vercel firewall checks that a person's browser pressed it: `vercel firewall rules add "Continue button: people only" --condition '{"type":"path","op":"eq","value":"/api/pass"}' --action challenge --yes && vercel firewall publish`), a search engine 2,000 per address. After that the answer is `429` with the time to come back. Checking a decision (`/api/receipt/<id>`) and the pages that explain the desk are never counted. If the count can't be kept, the page is served. The counting (`lib/access/`) is the same code [Tadashi](https://github.com/PerkOS-xyz/Tadashi) uses, where a program past its free pages is told a price and can pay it.
 
 ## Honest limits
 

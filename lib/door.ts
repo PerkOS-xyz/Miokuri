@@ -64,6 +64,6 @@ export function personPage(lang: Lang, to: string) {
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${w.title} · Miokuri</title></head>` +
     `<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0B0A12;color:#F2EFF8;font:16px/1.6 system-ui,sans-serif"><main style="max-width:27rem;padding:24px">` +
     `<h1 style="font-size:28px;line-height:1.2;font-weight:600;margin:0 0 12px">${w.title}</h1><p style="margin:0 0 24px;color:#CFCBDD">${w.body}</p>` +
-    `<form method="post" action="/api/pass"><input type="hidden" name="to" value="${esc(to)}"><button style="font:inherit;font-weight:600;min-height:48px;padding:0 28px;border:0;border-radius:12px;background:#14F195;color:#0B0A12;cursor:pointer">${w.go}</button></form>` +
+    `<form action="/api/pass"><input type="hidden" name="to" value="${esc(to)}"><button style="font:inherit;font-weight:600;min-height:48px;padding:0 28px;border:0;border-radius:12px;background:#14F195;color:#0B0A12;cursor:pointer">${w.go}</button></form>` +
     `<p style="margin:32px 0 0;padding-top:20px;border-top:1px solid #2a2638;font-size:14px;color:#A7A2B8">${w.program} <a href="${href(lang, "/how")}" style="color:#14F195">${w.docs}</a></p></main></body></html>`;
 }
