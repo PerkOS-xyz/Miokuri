@@ -29,6 +29,9 @@ Rules you never break:
 Style: two or three short sentences, under 70 words, plain words for a beginner, no lists, no markdown, no emoji, no web addresses. Start with the answer itself. Keep product, crew and market names as written.
 Reply with JSON: {"text": "your answer", "go": "one path from LINKS that shows it, or null"}.`;
 
+/** The site's own words in each language, so the chat and the pages name things the same way. */
+const WORDS = `Words to use. Spanish: the desk "la mesa", receipt "recibo", fee "comisión", edge "ventaja", share "participación", trade "operación", YES "SÍ". Portuguese: "a mesa", "recibo", "taxa", "vantagem", "cota", "operação", YES/NO "SIM"/"NÃO". Japanese: デスク, レシート, 手数料, 優位性, シェア, 取引, YES/NO.`;
+
 /** Every number in a text, as written ("34.6%" → "34.6"; "1,200" → "1200"; full-width digits become plain ones). */
 export function numbersIn(text: string): string[] {
   const plain = text.replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
@@ -49,7 +52,7 @@ export async function aunAnswer(a: { text: string; lang: Lang; history: Turn[]; 
   if (a.ask) {
     const facts = a.facts.facts.map((f) => `## ${f.title}\n${f.body}`).join("\n\n");
     const chat = a.history.slice(-6).map((h) => `${h.who === "you" ? "PERSON" : "AUN"}: ${h.text.slice(0, 500)}`).join("\n");
-    const user = `FACTS\n${facts}\n\nLINKS\n${a.facts.links.join("\n")}\n\nCHAT SO FAR\n${chat || "(none)"}\n\nPAGE\nThe person is on ${a.page}.\n\nQUESTION\n${a.text}\n\nAnswer in the language QUESTION is written in; if that isn't clear, in ${NAME[a.lang]}.`;
+    const user = `FACTS\n${facts}\n\nLINKS\n${a.facts.links.join("\n")}\n\nCHAT SO FAR\n${chat || "(none)"}\n\nPAGE\nThe person is on ${a.page}.\n\nQUESTION\n${a.text}\n\nAnswer in the language QUESTION is written in; if that isn't clear, in ${NAME[a.lang]}. ${WORDS}`;
     let note = "";
     for (let i = 0; i < 2; i++) {
       const r = await a.ask(SYSTEM, user + note);
