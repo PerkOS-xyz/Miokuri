@@ -36,7 +36,7 @@ export function TrackRecord({ s }: { s: Any }) {
         <h2 className="font-display text-[28px]">The record, in public</h2>
         <span className="text-[12.5px] text-dim">every buy valued at what selling it would pay right now, fees included</span>
       </div>
-      <DeskFull caps={s.caps} />
+      <DeskFull caps={s.caps} now={s.servedAt} />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         {/* Buys */}
@@ -131,9 +131,10 @@ export function TrackRecord({ s }: { s: Any }) {
 }
 
 /** One calm line instead of a wall of identical noes: the daily cap is reached, when it frees up, and how many repeats were only counted. */
-export function DeskFull({ caps }: { caps: Any }) {
+/** `now` is when the desk's state was served, so the countdown belongs to the same reading as the caps. */
+export function DeskFull({ caps, now }: { caps: Any; now?: number | null }) {
   if (!caps || (!caps.full && !caps.repeats)) return null;
-  const hrs = caps.resetsAt ? Math.max(0, (caps.resetsAt - Date.now()) / 3_600_000) : null;
+  const hrs = caps.resetsAt && now ? Math.max(0, (caps.resetsAt - now) / 3_600_000) : null;
   const when = hrs == null ? "" : hrs < 1 ? " · room again in under an hour" : ` · room again in about ${Math.round(hrs)} h`;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-hold/40 bg-hold/5 px-4 py-2.5 text-[12.5px]" role="status">

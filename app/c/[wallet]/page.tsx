@@ -1,6 +1,7 @@
 import { NET } from "@/lib/network";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BRAND } from "@/lib/config";
@@ -42,7 +43,7 @@ export default async function CreatorPageView({ params }: Props) {
   const share = `https://x.com/intent/tweet?text=${encodeURIComponent(`My strategies on ${BRAND.name}: every yes and every no on Solana.`)}&url=${encodeURIComponent(`${origin}/c/${c.wallet}`)}`;
   return (
     <main className="mx-auto max-w-[880px] px-5 pb-24 pt-10">
-      <a href="/" className="text-[13px] text-mute hover:text-paper">← {BRAND.name} · {BRAND.descriptor}</a>
+      <Link href="/" className="text-[13px] text-mute hover:text-paper">← {BRAND.name} · {BRAND.descriptor}</Link>
       <header className="mt-8">
         <p className="text-[12.5px] uppercase tracking-[0.14em] text-sol">Creator on {BRAND.name}</p>
         <h1 className="mt-2 font-display text-[40px] leading-tight">{c.profile.name}</h1>

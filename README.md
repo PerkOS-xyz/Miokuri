@@ -157,6 +157,10 @@ npm run dev
 
 The agent wallet also needs a little devnet SOL for fees.
 
+Checks: `npm run lint`, `npm run typecheck` and `npm test` run on every push (`.github/workflows/tests.yml`).
+`npm run smoke` reads a running deployment without changing it, and checks one receipt against Solana on its own.
+`/api/health` answers 503 when the storage, the agents' turns or the anchor wallet is down, for an uptime monitor.
+
 ## Honest limits
 
 - Runs on devnet today: test tokens, no value. Mainnet is one setting away and stays off until it is funded and reviewed. Not financial advice, no promise of returns.

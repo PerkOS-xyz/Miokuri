@@ -10,7 +10,7 @@ import type { Receipt } from "./types";
  *   NEXT_PUBLIC_MIOKURI_FEE_WALLET       owner of the treasury account (default: the devnet fee treasury)
  *   NEXT_PUBLIC_MIOKURI_FEE_POOL_SHARE   percent of the fee that goes to the liquidity fund instead (default 50; 0 to 100)
  *   NEXT_PUBLIC_MIOKURI_LIQUIDITY_WALLET owner of the liquidity fund: the desk, which puts it back into the pools
- *                                        (default: the devnet desk; on mainnet it must be set, or all of the fee goes to the treasury)
+ *                                        (default: the devnet desk; ignored on mainnet, where all of the fee goes to the treasury)
  * Public on purpose: the browser builds the visitor's copy transaction and must charge exactly what the server expects.
  *
  * The liquidity fund: the desk deposits what it receives into the mirror market the copy was made on, so the pools
@@ -37,9 +37,10 @@ export function feeConfig(env: { bps?: string; wallet?: string; poolShare?: stri
   // On mainnet there is no default treasury: without NEXT_PUBLIC_MIOKURI_FEE_WALLET the fee is off, never sent to a test key.
   if (!env.wallet && NET.isMainnet) return { bps: 0, wallet: "", poolShare: 0, poolWallet: "" };
   const wallet = env.wallet || FEE_TREASURY_DEVNET;
-  const poolWallet = env.poolWallet || (NET.isMainnet ? "" : LIQUIDITY_FUND_DEVNET);
+  // Miokuri is not the house: with real money there are no pools of its own, so the whole fee goes to the treasury.
+  const poolWallet = NET.isMainnet ? "" : env.poolWallet || LIQUIDITY_FUND_DEVNET;
   const share = Number(env.poolShare ?? 50);
-  // No liquidity fund named (mainnet without the variable), or the same account as the treasury: all of it to the treasury.
+  // No liquidity fund (mainnet), or the same account as the treasury: all of it to the treasury.
   const poolShare = !poolWallet || poolWallet === wallet ? 0 : Number.isFinite(share) ? Math.min(Math.max(Math.round(share), 0), 100) : 50;
   return { bps, wallet, poolShare, poolWallet: poolShare > 0 ? poolWallet : "" };
 }

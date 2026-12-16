@@ -219,7 +219,7 @@ export const pmAmmVenue: Venue = {
     // A trade reported the instant it confirmed may take a moment to show up on the RPC node we ask.
     for (let i = 0; i < 3 && !found; i++) {
       if (i) await new Promise((r) => setTimeout(r, 1200));
-      found = await conn.getTransaction(tx, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+      found = await conn.getTransaction(tx, { commitment: "confirmed", maxSupportedTransactionVersion: 1 });
     }
     if (!found) return { ok: false, reason: "no confirmed devnet transaction has that signature" };
     if (!found.meta || found.meta.err) return { ok: false, reason: "that transaction failed on-chain" };
@@ -259,7 +259,7 @@ export const pmAmmVenue: Venue = {
     let found: Awaited<ReturnType<typeof conn.getTransaction>> = null;
     for (let i = 0; i < 3 && !found; i++) {
       if (i) await new Promise((r) => setTimeout(r, 1200));
-      found = await conn.getTransaction(tx, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+      found = await conn.getTransaction(tx, { commitment: "confirmed", maxSupportedTransactionVersion: 1 });
     }
     if (!found) return { ok: false, reason: "no confirmed devnet transaction has that signature", received: {} };
     if (!found.meta || found.meta.err) return { ok: false, reason: "that transaction failed on-chain", received: {} };

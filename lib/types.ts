@@ -175,7 +175,7 @@ export interface Receipt {
   lessons?: string[];
   /** sha256 over the canonical JSON of everything above. */
   root: string;
-  anchor: { tx?: string; error?: string } | null;
+  anchor: { tx?: string; error?: string; /** The network it was written on; records without it are from devnet. */ network?: string } | null;
 }
 
 /** What the desk changed about one source after reading its own receipts. Hashed and anchored like a receipt. */
@@ -192,7 +192,7 @@ export interface Lesson {
   why: string;
   /** sha256 over the canonical JSON of everything above. */
   root: string;
-  anchor: { tx?: string; error?: string } | null;
+  anchor: { tx?: string; error?: string; /** The network it was written on; records without it are from devnet. */ network?: string } | null;
 }
 
 /** Per-source settings the desk learned. Applied over the Strategist's version, always inside the rails. */
@@ -313,7 +313,7 @@ export interface PerpReceipt {
   /** Assumptions behind the verdict, so the receipt says what it guessed. */
   assumptions: { kappa: number; holdHours: number; slippageBps: number; bufferBps: number; maxAgainstApr: number };
   root: string;
-  anchor: { tx?: string; error?: string } | null;
+  anchor: { tx?: string; error?: string; /** The network it was written on; records without it are from devnet. */ network?: string } | null;
 }
 
 /** The limits a visitor sets for the autopilot. Every one is checked before each trade; any one can stop it. */

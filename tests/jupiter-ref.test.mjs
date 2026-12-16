@@ -6,7 +6,7 @@ const { jupiterPredictRef } = await import("../lib/refs/jupiter-predict.ts");
 function serve(body, ok = true) {
   globalThis.__jupRef = undefined;
   const seen = [];
-  globalThis.fetch = async (url) => { seen.push(String(url)); return { ok, json: async () => body }; };
+  globalThis.fetch = async (url) => { seen.push(String(url)); return { ok, status: ok ? 200 : 503, json: async () => body }; };
   return seen;
 }
 const OPEN = { status: "open", eventId: "POLY-89502", pricing: { buyYesPriceUsd: 375000, sellYesPriceUsd: 370000, buyNoPriceUsd: 630000, sellNoPriceUsd: 625000 } };
@@ -36,3 +36,44 @@ test("Jupiter Predict: without an event id the link falls back to the Predict ho
   const q = await jupiterPredictRef.quote("polymarket", "4");
   assert.equal(q.url, "https://jup.ag/prediction");
 });
+
+/** Redis and Jupiter behind one fetch, like production: every server instance shares them. */
+function world({ status = 200 } = {}) {
+  const kv = new Map(), calls = { jupiter: 0 };
+  const w = { calls, kv, status };
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith("https://redis.test")) {
+      const [cmd, key, value, ...opts] = JSON.parse(init.body);
+      if (cmd === "GET") return Response.json({ result: kv.get(key) ?? null });
+      assert.equal(cmd, "SET");
+      if (opts.includes("NX")) return Response.json({ result: "OK" });
+      kv.set(key, value);
+      return Response.json({ result: "OK" });
+    }
+    calls.jupiter++;
+    return w.status === 200 ? Response.json(OPEN) : new Response("busy", { status: w.status });
+  };
+  return w;
+}
+const withRedis = async (fn) => {
+  process.env.KV_REST_API_URL = "https://redis.test"; process.env.KV_REST_API_TOKEN = "t";
+  try { await fn(); } finally { delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; }
+};
+
+test("Jupiter Predict: a second server instance reuses the first one's answer", () => withRedis(async () => {
+  const w = world();
+  globalThis.__jupRef = undefined;
+  assert.equal((await jupiterPredictRef.quote("polymarket", "5")).buyYes, 0.375);
+  globalThis.__jupRef = undefined; // another instance: same Redis, empty memory
+  assert.equal((await jupiterPredictRef.quote("polymarket", "5")).buyYes, 0.375);
+  assert.equal(w.calls.jupiter, 1);
+}));
+
+test("Jupiter Predict: an answer that could not be read is never cached as 'not offered'", () => withRedis(async () => {
+  const w = world({ status: 429 });
+  globalThis.__jupRef = undefined;
+  assert.equal(await jupiterPredictRef.quote("polymarket", "6"), null);
+  assert.equal([...w.kv.keys()].some((k) => k.includes("POLY-6")), false);
+  w.status = 200; globalThis.__jupRef.next = 0;
+  assert.equal((await jupiterPredictRef.quote("polymarket", "6")).buyYes, 0.375);
+}));

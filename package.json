@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs",
     "test": "node --import ./tests/reg.mjs --experimental-strip-types --no-warnings --test tests/*.test.mjs"
   },
   "dependencies": {

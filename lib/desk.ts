@@ -342,7 +342,7 @@ async function decide(sig: Signal, scoutCost: number, scoutModel: string): Promi
   };
   const receipt: Receipt = { ...body, root: receiptRoot(body as unknown as Record<string, unknown>), anchor: null };
   try {
-    receipt.anchor = { tx: await anchor().anchor(`perkos-agent:v1:${outcome}:${receipt.root}`) };
+    receipt.anchor = { tx: await anchor().anchor(`perkos-agent:v1:${outcome}:${receipt.root}`), network: anchor().network };
     bust("bal");
   } catch (e) { receipt.anchor = { error: (e as Error).message.split("\n")[0].slice(0, 140) }; }
   d.inferenceUsdTotal += inference;
@@ -492,7 +492,7 @@ async function perpsTurn() {
     made.push({ ...body, root: receiptRoot(body as unknown as Record<string, unknown>), anchor: null });
   }
   await Promise.all(made.map(async (p) => {
-    try { p.anchor = { tx: await anchor().anchor(`perkos-agent:v1:PERP:${p.root}`) }; } catch (e) { p.anchor = { error: short(e, 120) }; }
+    try { p.anchor = { tx: await anchor().anchor(`perkos-agent:v1:PERP:${p.root}`), network: anchor().network }; } catch (e) { p.anchor = { error: short(e, 120) }; }
   }));
   d.perpReceipts.push(...made);
   if (d.perpReceipts.length > 200) d.perpReceipts = d.perpReceipts.slice(-200);
@@ -542,7 +542,7 @@ async function learn(pNow: Map<string, number>) {
   for (const draft of drafts) {
     const lesson = applyLesson(d, draft);
     const label = d.sources.find((x) => x.id === lesson.sourceId)?.label ?? lesson.sourceId;
-    try { lesson.anchor = { tx: await anchor().anchor(`perkos-agent:v1:LESSON:${lesson.root}`) }; bust("bal"); }
+    try { lesson.anchor = { tx: await anchor().anchor(`perkos-agent:v1:LESSON:${lesson.root}`), network: anchor().network }; bust("bal"); }
     catch (e) { lesson.anchor = { error: short(e, 140) }; }
     const what = lesson.changes.map((c) => `${c.field} ${c.from} → ${c.to}`).join(", ");
     log("strategist", `Lesson ${lesson.id} · ${lesson.kind} ${label}: ${what} · root ${lesson.root.slice(0, 10)}…${lesson.anchor?.tx ? ` anchored on ${anchor().network}` : " (not anchored)"}`);

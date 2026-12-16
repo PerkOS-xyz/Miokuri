@@ -627,7 +627,7 @@ export default function Page() {
               </div>
               <span className="num shrink-0 text-xs text-dim">{s.totals.receipts} on record</span>
             </div>
-            <DeskFull caps={s.caps} />
+            <DeskFull caps={s.caps} now={s.servedAt} />
             <div className="mt-3 space-y-2.5">
               {s.receipts.length === 0 && <div className="panel px-4 py-8 text-sm text-mute">No decisions yet. Run a turn and the first receipts land here.</div>}
               {s.receipts.slice(0, shown).map((r: Any) => {
