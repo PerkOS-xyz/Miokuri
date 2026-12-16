@@ -56,6 +56,7 @@ export async function aunAnswer(a: { text: string; lang: Lang; history: Turn[]; 
       costUsd += r.costUsd;
       const text = r.ok && typeof r.data?.text === "string" ? r.data.text.trim().slice(0, 900) : "";
       if (!text) break;
+      if (r.cut) { note = "\n\nYour last answer was cut off. Answer again in two short sentences."; continue; } // half an answer is never shown
       const odd = strangers(text, `${facts}\n${a.text}`);
       if (!odd.length && !HOUSE.test(text)) {
         const go = typeof r.data?.go === "string" && a.facts.links.includes(r.data.go) ? r.data.go : null;

@@ -9,6 +9,8 @@ import { sessionWallet } from "@/lib/session";
 import { cachedState } from "@/lib/state-cache";
 
 export const maxDuration = 60;
+/** Room for one reply. The model thinks before it writes and that counts too: with 400, answers came out cut in half. */
+const ROOM = 1500;
 
 /** Asks a wallet may make in an hour, and everyone together in a day (a wallet is free to make, so the day's total is the real limit on spending). */
 const PER_HOUR = 40, PER_DAY = Math.max(0, Number(process.env.CHAT_PER_DAY ?? 1500) || 0);
@@ -41,7 +43,7 @@ export async function POST(req: Request) {
     const facts = await gatherFacts({ text, history: history.map((h) => h.text).join("\n"), page, lang, desk: state, me, wallet });
     // Over the day's total, Aun still answers, with the desk's own sentences instead of a model.
     const model = llmLive() && (await withinBudget("chat:all", PER_DAY, 86_400_000));
-    const out = await aunAnswer({ text, lang, history, page, facts, ask: model ? (sys, user) => askJson(MODELS.chat, sys, user, 400) : null });
+    const out = await aunAnswer({ text, lang, history, page, facts, ask: model ? (sys, user) => askJson(MODELS.chat, sys, user, ROOM) : null });
     return Response.json({ text: out.text, go: out.go, by: out.by }, no);
   } catch (e) {
     console.error("chat", (e as Error).message);

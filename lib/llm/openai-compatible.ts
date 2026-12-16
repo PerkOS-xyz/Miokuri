@@ -42,7 +42,7 @@ export function openAiCompatible(baseUrl = MODELS.baseUrl, apiKey = MODELS.apiKe
         const start = text.indexOf("{");
         const end = text.lastIndexOf("}");
         if (start < 0 || end <= start) return { ok: false, data: null, model, costUsd, error: "no JSON in reply" };
-        return { ok: true, data: JSON.parse(text.slice(start, end + 1)) as T, model, costUsd };
+        return { ok: true, data: JSON.parse(text.slice(start, end + 1)) as T, model, costUsd, cut: body.choices?.[0]?.finish_reason === "length" };
       } catch (e) {
         return { ok: false, data: null, model, costUsd: 0, error: (e as Error).message.slice(0, 200) };
       }

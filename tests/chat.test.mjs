@@ -33,6 +33,12 @@ test("no model, or a model that fails: the desk's own sentence", async () => {
   assert.equal((await aunAnswer({ ...base, ask: null })).text, "plain sentence");
   assert.equal((await aunAnswer({ ...base, ask: says(null).ask })).text, "plain sentence");
 });
+test("an answer that was cut off is asked for again, and never shown", async () => {
+  const replies = [{ ok: true, data: { text: "Cuesta 36.2¢. Si" }, costUsd: 0, cut: true }, { ok: true, data: { text: "Cuesta 36.2¢." }, costUsd: 0, cut: false }];
+  let i = 0;
+  assert.equal((await aunAnswer({ ...base, ask: async () => replies[i++] })).text, "Cuesta 36.2¢.");
+  assert.equal((await aunAnswer({ ...base, ask: async () => replies[0] })).text, "plain sentence");
+});
 test("the question and the chat reach the model as data, the last six turns only", async () => {
   const m = says({ text: "ok" });
   await aunAnswer({ ...base, history: Array.from({ length: 9 }, (_, i) => ({ who: i % 2 ? "aun" : "you", text: `turn-${i}` })), ask: m.ask });

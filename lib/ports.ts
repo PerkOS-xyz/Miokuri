@@ -186,7 +186,11 @@ export interface Judge {
 
 // ── Model provider ──────────────────────────────────────────────────────────────────────────────
 
-export interface LlmResult<T> { ok: boolean; data: T | null; model: string; costUsd: number; error?: string }
+export interface LlmResult<T> {
+  /** The model ran out of room: the reply was cut, even if its JSON still reads (some providers close it themselves). */
+  cut?: boolean;
+  ok: boolean; data: T | null; model: string; costUsd: number; error?: string;
+}
 
 export interface LlmProvider {
   readonly id: string;
