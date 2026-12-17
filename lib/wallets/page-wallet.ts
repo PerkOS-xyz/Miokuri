@@ -29,3 +29,10 @@ export async function signInWith(w: Pick<SharedWallet, "address" | "signMessage"
   if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.error ?? msg("sign-in failed"));
   sessionChanged();
 }
+
+/** Signs in only when this browser isn't already signed in as that wallet. */
+export async function ensureSignedIn(w: Pick<SharedWallet, "address" | "signMessage">): Promise<void> {
+  const now = await fetch(`/api/session?wallet=${w.address}`, { cache: "no-store" }).then((r) => r.json());
+  if (now?.on === false || now?.wallet === w.address) return;
+  await signInWith(w);
+}

@@ -13,7 +13,7 @@ export const maxDuration = 60;
 /**
  * The strategy marketplace's writes. Every action but "subscribe" is a message the wallet signs (it cannot move
  * funds); "subscribe" is a payment the follower already signed and sent, which is read back from the chain before
- * anything is recorded.
+ * anything is recorded, for the browser signed in as the wallet that paid.
  *
  *  profile      {name, bio, links}                       save the creator's public profile
  *  create       {name, description, rules, base, price}  a new strategy, private, recording from now on
@@ -26,7 +26,12 @@ export async function POST(req: Request) {
   if (!(await allowShared(req, "social", 30))) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { wallet?: string; ts?: number; action?: string; payload?: Record<string, unknown>; signature?: string; tx?: string };
   // A paid follow is checked on the chain first, outside the writer lock (the chain may be slow), then recorded under it.
-  if (b.action === "subscribe") return handle(() => subscribe(venue().normalizeAddress(String(b.wallet)), String((b.payload ?? {}).id), String(b.tx)), { write: true });
+  if (b.action === "subscribe") return handle(() => {
+    const wallet = venue().normalizeAddress(String(b.wallet));
+    // Payments are public on the chain and don't name the strategy: only the payer says which one theirs is for.
+    if (sessionsOn() && sessionWallet(req) !== wallet) throw new Error(msg("sign in with this wallet first"));
+    return subscribe(wallet, String((b.payload ?? {}).id), String(b.tx));
+  }, { write: true });
   return handle(async () => {
     const v = venue();
     const wallet = v.normalizeAddress(String(b.wallet));

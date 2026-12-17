@@ -98,6 +98,9 @@ export const tadashiCheck = (a: { base?: string; key?: string; fetcher?: typeof 
     if (!res.ok || !j.summary?.url || !j.summary.shortLine) return { silent: `tadashi ${res.status} ${j.error ?? ""}`.trim() };
     // Tadashi's url already carries ?s=aun when the partner key is set; add it only when missing.
     const u = new URL(j.summary.url);
+    // This link is published: only Tadashi's own pages.
+    const site = (host: string) => host.replace(/^www\./, "");
+    if (u.protocol !== "https:" || site(u.host) !== site(new URL(base).host)) return { silent: "tadashi link to another site" };
     if (!u.searchParams.has("s")) u.searchParams.set("s", "aun");
     const link = u.toString();
     return { product: "tadashi" as const, lines: [j.summary.shortLine, j.summary.shortLineAlt ?? ""].filter(Boolean), url: link, disclaimer: TADASHI_END };

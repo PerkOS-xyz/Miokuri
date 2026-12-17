@@ -93,6 +93,8 @@ test("Tadashi gets the mention text with the key, the idempotency key, the sourc
   assert.equal(r.url, "https://t.test/r/abc?s=aun");
   assert.deepEqual(r.lines, ["NVDAx is the lowest total for $500.", "NVDAx: lowest total."]);
   assert.equal(r.disclaimer, TADASHI_END);
+  const away = tadashiCheck({ base: "https://t.test", fetcher: async () => new Response(JSON.stringify({ summary: { url: "https://elsewhere.test/r/abc", shortLine: "x" } }), { status: 200 }) });
+  assert.equal((await away.run({ id: "1", text: "check NVDA $500", author: "a" })).silent, "tadashi link to another site");
   const tagged = tadashiCheck({ base: "https://t.test", fetcher: async () => new Response(JSON.stringify({ summary: { url: "https://t.test/es/r/abc?s=aun", shortLine: "TSLAon es el menor costo total con $200." } }), { status: 200 }) });
   assert.equal((await tagged.run(m)).url, "https://t.test/es/r/abc?s=aun", "the source is not added twice");
   const busy = tadashiCheck({ base: "https://t.test", fetcher: async () => new Response("{}", { status: 409 }) });

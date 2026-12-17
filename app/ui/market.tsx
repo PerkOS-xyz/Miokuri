@@ -12,6 +12,7 @@ import { SOCIAL, describeRules, linkUrl, socialMessage, splitPayment } from "@/l
 import { subscribeIxs } from "@/lib/social-pay";
 import { FEE, type Me } from "../visitor";
 import type { PageWallet } from "../wallet-root";
+import { ensureSignedIn } from "@/lib/wallets/page-wallet";
 import { useHref, useT } from "./i18n";
 import { type Any, ago } from "./kit";
 import { Rich } from "./rich";
@@ -45,6 +46,8 @@ async function act(wallet: PageWallet, action: string, payload: Record<string, u
 /** A paid follow: one transaction from the follower's wallet, the creator's share and Miokuri's, then recorded. */
 async function subscribe(wallet: PageWallet, c: Any) {
   const me = wallet.publicKey!;
+  // Signed in before paying: the desk only records a payment for the wallet that made it.
+  await ensureSignedIn({ address: me.toBase58(), signMessage: (text) => wallet.signMessage(text) });
   const tx = await wallet.sendInstructions(subscribeIxs({ payer: me, creator: new PublicKey(c.owner), treasury: new PublicKey(FEE.wallet), mint: CHAIN.usdcMint, priceUsdc: c.priceUsdc }));
   const r = await fetch("/api/social", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: me.toBase58(), action: "subscribe", payload: { id: c.id }, tx }) });
   const j = await r.json().catch(() => ({}));
