@@ -1,7 +1,7 @@
 import { NET } from "../network";
 import { Keypair, PublicKey, SystemProgram, Transaction, type TransactionInstruction, sendAndConfirmTransaction, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
-import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync, unpackAccount } from "@solana/spl-token";
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync, unpackAccount } from "@solana/spl-token";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { PmAmmClient, type MarketAccount, type SwapDirection } from "@pm-amm/sdk";
@@ -250,7 +250,7 @@ export const pmAmmVenue: Venue = {
     };
     const yes = gained(raw?.yesMint), no = gained(raw?.noMint);
     const side = yes > 0 && yes >= no ? "yes" as const : no > 0 ? "no" as const : undefined;
-    return { ok: true, quoteSpent: spent > 0 ? spent : undefined, ...(side ? { side } : {}), ...(fee > 0 ? { feePaid: Number(fee.toFixed(6)) } : {}), ...(pool > 0 ? { poolPaid: Number(pool.toFixed(6)) } : {}) };
+    return { ok: true, ...(found.blockTime ? { at: found.blockTime * 1000 } : {}), quoteSpent: spent > 0 ? spent : undefined, ...(side ? { side } : {}), ...(fee > 0 ? { feePaid: Number(fee.toFixed(6)) } : {}), ...(pool > 0 ? { poolPaid: Number(pool.toFixed(6)) } : {}) };
   },
 
   async verifyPayment({ tx, payer, to }) {
@@ -275,7 +275,7 @@ export const pmAmmVenue: Venue = {
   marketUrl: (m) => (SOLANA.referenceApp ? `${SOLANA.referenceApp}/market/${m.marketId}` : NET.account(m.ref)),
 };
 
-const TOKEN_PROGRAMS = new Set(["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PazSL9JCqk2EkrS"]);
+const TOKEN_PROGRAMS = new Set([TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].map((p) => p.toBase58()));
 type FoundTx = { transaction: { message: { staticAccountKeys: PublicKey[]; compiledInstructions: { programIdIndex: number; accountKeyIndexes: number[]; data: Uint8Array }[] } };
   meta: { loadedAddresses?: { writable: PublicKey[]; readonly: PublicKey[] } | null } | null };
 

@@ -229,6 +229,7 @@
   "today's test-fund budget is used up: try again tomorrow": "今日のテスト用資金の枠を使い切りました。明日もう一度お試しください",
   "unknown market": "不明な市場",
   "trade not recorded: that transaction didn't buy shares in this market with this wallet's tokens": "取引は記録されませんでした。この取引では、このウォレットのトークンでこの市場のシェアを購入していません",
+  "trade not recorded: that transaction is more than a day old": "取引は記録されませんでした。この取引は1日以上前のものです",
   "that transaction is already recorded": "その取引はすでに記録されています",
   "pick an amount between $1 and $10,000": "金額は$1から$10,000の間で選んでください",
   "what they paid must be between 1¢ and 99¢": "相手の購入価格は1¢から99¢の間にしてください",

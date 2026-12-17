@@ -229,6 +229,7 @@
   "today's test-fund budget is used up: try again tomorrow": "o orçamento de fundos de teste de hoje acabou: tente de novo amanhã",
   "unknown market": "mercado desconhecido",
   "trade not recorded: that transaction didn't buy shares in this market with this wallet's tokens": "operação não registrada: essa transação não comprou cotas neste mercado com os tokens desta carteira",
+  "trade not recorded: that transaction is more than a day old": "operação não registrada: essa transação tem mais de um dia",
   "that transaction is already recorded": "essa transação já está registrada",
   "pick an amount between $1 and $10,000": "escolha um valor entre $1 e $10.000",
   "what they paid must be between 1¢ and 99¢": "o que eles pagaram deve ficar entre 1¢ e 99¢",

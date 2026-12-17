@@ -43,7 +43,7 @@ let sharedRedis: RedisClient | null | undefined;
 export async function allowShared(req: Request, route: string, limit: number, windowMs = 60_000, now = Date.now(), redis: RedisClient | null = (sharedRedis ??= redisFromEnv())): Promise<boolean> {
   if (!allow(req, route, limit, windowMs, now)) return false;
   if (!redis) return true;
-  const who = createHash("sha256").update(clientKey(req)).digest("base64url").slice(0, 16);
+  const who = visitorKey(req);
   try {
     const n = await redis.cmd<number>(["EVAL", WINDOW, 1, `rate:${route}:${who}:${Math.floor(now / windowMs)}`, windowMs]);
     return Number(n ?? 0) <= limit;
@@ -51,6 +51,21 @@ export async function allowShared(req: Request, route: string, limit: number, wi
     return true;
   }
 }
+
+/**
+ * True the first time `key` is seen in `ttlMs`, across every instance: for things that must count once (a sign-in
+ * message). Redis unreachable: this instance still remembers what it saw.
+ */
+export async function firstTime(key: string, ttlMs: number, now = Date.now(), redis: RedisClient | null = (sharedRedis ??= redisFromEnv())): Promise<boolean> {
+  const id = `once:${key}`, seen = hits().get(id);
+  if (seen && now - seen[0] < ttlMs) return false;
+  hits().set(id, [now]);
+  if (!redis) return true;
+  try { return (await redis.cmd<string>(["SET", id, 1, "NX", "PX", ttlMs])) === "OK"; } catch { return true; }
+}
+
+/** The same visitor, as a key for withinBudget: a hash, never the address itself. */
+export const visitorKey = (req: Request) => createHash("sha256").update(clientKey(req)).digest("base64url").slice(0, 16);
 
 /**
  * A budget by name (a wallet, a whole day), not by address: true while `key` is within `limit` in this window. Redis

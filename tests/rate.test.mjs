@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-const { allow, allowShared, clientKey } = await import("../lib/rate.ts");
+const { allow, allowShared, clientKey, firstTime } = await import("../lib/rate.ts");
 
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log("ok", name); };
 
@@ -83,4 +83,14 @@ await t("Redis down or missing: the per-instance brake still applies", async () 
   assert.equal(await allowShared(req("7.7.7.7"), "me-save", 2, 60_000, now, null), false);
 });
 
+await t("something that counts once counts once across instances, and again after its time", async () => {
+  const seen = new Map();
+  const client = { async cmd(c) { assert.deepEqual([c[0], c[3], c[4]], ["SET", "NX", "PX"]); if (seen.has(c[1])) return null; seen.set(c[1], 1); return "OK"; } };
+  freshInstance(); assert.equal(await firstTime("signin:a", 1000, now, client), true);
+  freshInstance(); assert.equal(await firstTime("signin:a", 1000, now, client), false, "another instance");
+  assert.equal(await firstTime("signin:b", 1000, now, client), true);
+  const down = { async cmd() { throw new Error("store 503"); } };
+  assert.equal(await firstTime("signin:c", 1000, now, down), true);
+  assert.equal(await firstTime("signin:c", 1000, now + 1, down), false, "this instance still remembers");
+});
 console.log(`${n} rate limit checks passed`);

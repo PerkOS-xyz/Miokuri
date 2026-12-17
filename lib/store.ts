@@ -83,6 +83,7 @@ const empty = (): DeskData => ({
   autopilotLog: [],
   autoSpend: {},
   usedPayments: [],
+  usedTrades: {},
   liquidityFund: { owed: {}, deposits: [], received: 0, deposited: 0 },
   archive: [],
   history: [],

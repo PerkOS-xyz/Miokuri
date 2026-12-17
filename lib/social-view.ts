@@ -12,11 +12,11 @@ export const RECORD_STAKE = 5;
 
 export function canSee(d: Pick<DeskData, "follows">, s: Strategy, viewer?: string, now = Date.now()) {
   if (s.priceUsdc === 0 || s.owner === viewer) return true;
-  return !!viewer && d.follows.some((f) => f.follower === viewer && f.strategyId === s.id && activeFollow(f, now));
+  return !!viewer && d.follows.some((f) => f.follower === viewer && f.strategyId === s.id && activeFollow(f, s.priceUsdc, now));
 }
 
-export function followersOf(d: Pick<DeskData, "follows">, id: string, now = Date.now()) {
-  return d.follows.filter((f) => f.strategyId === id && activeFollow(f, now)).length;
+export function followersOf(d: Pick<DeskData, "follows">, s: Pick<Strategy, "id" | "priceUsdc">, now = Date.now()) {
+  return d.follows.filter((f) => f.strategyId === s.id && activeFollow(f, s.priceUsdc, now)).length;
 }
 
 /** The rules a practice choice runs: a template, or a strategy the viewer may see. */
@@ -35,7 +35,7 @@ export function strategyCard(d: DeskData, s: Strategy, a: { marks: Map<string, n
   const p = d.profiles[s.owner];
   return {
     id: s.id, owner: s.owner, name: s.name, description: s.description, priceUsdc: s.priceUsdc, base: templateById(s.base)?.name ?? s.base,
-    createdAt: s.createdAt, publishedAt: s.publishedAt, followers: followersOf(d, s.id, now),
+    createdAt: s.createdAt, publishedAt: s.publishedAt, followers: followersOf(d, s, now),
     creator: p ? { name: p.name, bio: p.bio, links: p.links } : null,
     visible, rules: visible ? s.rules : null, describe: visible ? describeRules(s.rules) : null,
     record: { ...record, recent: visible ? record.recent : [] },

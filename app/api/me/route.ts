@@ -107,7 +107,7 @@ export async function GET(req: Request) {
       strategies: Object.values(d.strategies).filter((s) => s.owner === key && (signedIn || s.publishedAt)).map((s) => strategyCard(d, s, { marks, feeBps, exitNow, viewer: signedIn ? key : undefined })),
       following: !signedIn ? [] : d.follows.filter((f) => f.follower === key).flatMap((f) => {
         const s = d.strategies[f.strategyId];
-        return s ? [{ ...strategyCard(d, s, { marks, feeBps, exitNow, viewer: key }), paidUntil: f.paidUntil ?? null, active: activeFollow(f) }] : [];
+        return s ? [{ ...strategyCard(d, s, { marks, feeBps, exitNow, viewer: key }), paidUntil: f.paidUntil ?? null, active: activeFollow(f, s.priceUsdc) }] : [];
       }),
     };
     const pro = { usdPerMonth: PRO.usdPerMonth, joined: signedIn && d.waitlist.some((w) => w.wallet === key), count: d.waitlist.length };

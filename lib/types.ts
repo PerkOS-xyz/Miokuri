@@ -263,6 +263,8 @@ export interface DeskData {
   autoSpend: Record<string, AutoSpend>;
   /** Subscription payments already used once. Never trimmed: a payment buys one subscription, once. */
   usedPayments: string[];
+  /** Visitor trades already recorded, by signature, with when (lib/reported-trades.ts). Outlives visitorTrades. */
+  usedTrades: Record<string, number>;
   /** The fee's pool part: owed to each mirror market until the desk deposits it there, and every deposit made. */
   liquidityFund: LiquidityFund;
   /** Receipts that left the 150-receipt window, in compact form, so practice records keep every trade (lib/archive.ts). */

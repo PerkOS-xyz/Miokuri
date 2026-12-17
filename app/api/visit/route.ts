@@ -2,6 +2,7 @@ import { allowShared, tooMany } from "@/lib/rate";
 import { msg } from "@/lib/i18n";
 import { feeConfig } from "@/lib/fees";
 import { creditPool } from "@/lib/liquidity";
+import { claimTrade } from "@/lib/reported-trades";
 import { load, log, save, withLock } from "@/lib/store";
 import { venue } from "@/lib/wiring";
 import { handle } from "@/lib/http";
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
       const d = load();
       if (d.visitorTrades.some((x) => x.tx === tx)) throw new Error(msg("that transaction is already recorded"));
       if (!d.markets.some((m) => m.pda === marketPda)) throw new Error(msg("unknown market"));
+      claimTrade(d.usedTrades, tx, checked.at);
       // The amount and the side are what the chain shows: the wallet's quote token spent, and the shares it gained.
       // Nothing from the visitor's report is recorded as fact.
       const usdc = Math.min(checked.quoteSpent!, 1000);

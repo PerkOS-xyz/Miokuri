@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-const { cleanLinks, cleanProfile, cleanRules, cleanStrategy, splitPayment, activeFollow, describeRules, socialMessage, SOCIAL } = await import("../lib/social.ts");
+const { cleanLinks, cleanProfile, cleanRules, cleanStrategy, splitPayment, activeFollow, checkFollowRoom, describeRules, roomForPaid, socialMessage, SOCIAL } = await import("../lib/social.ts");
 const { canSee, followersOf, rulesFor, strategyCard, marketplace } = await import("../lib/social-view.ts");
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok", name); };
@@ -31,8 +31,17 @@ t("a paid follow pays the creator 80% and Miokuri the rest, to the unit", () => 
   assert.deepEqual(splitPayment(1), { creator: 0.8, miokuri: 0.2 });
 });
 t("follows: free ones never expire, paid ones until paidUntil", () => {
-  assert.equal(activeFollow({ follower: "a", strategyId: "s1", ts: 0 }, now), true);
-  assert.equal(activeFollow({ follower: "a", strategyId: "s1", ts: 0, paidUntil: now - 1 }, now), false);
+  assert.equal(activeFollow({ follower: "a", strategyId: "s1", ts: 0 }, 0, now), true);
+  assert.equal(activeFollow({ follower: "a", strategyId: "s1", ts: 0 }, 5, now), false, "followed while free, then priced");
+  assert.equal(activeFollow({ follower: "a", strategyId: "s1", ts: 0, paidUntil: now - 1 }, 5, now), false);
+});
+t("a wallet has a ceiling of follows; a paid one takes the place of its oldest one that isn't a running subscription", () => {
+  const many = Array.from({ length: SOCIAL.maxFollowsPerWallet }, (_, i) => ({ follower: "a", strategyId: `s${i}`, ts: i + 1, ...(i === 0 ? { paidUntil: now + 1 } : {}) }));
+  assert.throws(() => checkFollowRoom(many, "a")); assert.doesNotThrow(() => checkFollowRoom(many, "b"));
+  const left = roomForPaid(many, "a", now);
+  assert.equal(left.length, SOCIAL.maxFollowsPerWallet - 1);
+  assert.ok(left.some((f) => f.strategyId === "s0") && !left.some((f) => f.strategyId === "s1"));
+  assert.equal(roomForPaid(many, "b", now), many);
 });
 t("the signed message says it cannot move funds", () => {
   assert.match(socialMessage("W", 1, "publish", { id: "s1" }), /cannot move funds/);
@@ -61,9 +70,11 @@ t("paid rules and picks are shown only to the owner and active subscribers", () 
   const pub = strategyCard(d, d.strategies.s2, { marks, feeBps: 50, now });
   assert.equal(pub.rules, null); assert.equal(pub.describe, null); assert.deepEqual(pub.record.recent, []);
   assert.equal(pub.record.trades, 1, "the record itself is public");
-  assert.equal(followersOf(d, "s2", now), 1);
+  assert.equal(followersOf(d, d.strategies.s2, now), 1);
   assert.equal(rulesFor(d, "strategy:s2", "G", now), null); assert.ok(rulesFor(d, "strategy:s2", "F", now));
   assert.ok(rulesFor(d, "careful", "anyone"));
+  d.follows.push({ follower: "H", strategyId: "s1", ts: now - H });
+  assert.equal(canSee({ ...d }, { ...d.strategies.s1, priceUsdc: 5 }, "H", now), false, "followed it while it was free");
 });
 t("the marketplace lists published strategies only", () => {
   const ids = marketplace(desk(), { marks, feeBps: 50 }).map((c) => c.id).sort();

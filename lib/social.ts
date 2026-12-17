@@ -110,8 +110,28 @@ export function splitPayment(priceUsdc: number): { creator: number; miokuri: num
   return { creator: creator / 1e6, miokuri: (raw - creator) / 1e6 };
 }
 
-/** Is this follow active now? Free follows always; paid ones until paidUntil. */
-export const activeFollow = (f: Follow, now = Date.now()) => f.paidUntil == null || f.paidUntil > now;
+/**
+ * Is this follow active now? On a free strategy always; on a paid one only until paidUntil. Without a payment, a
+ * follow made while the strategy was free stops counting the day its creator puts a price on it.
+ */
+export const activeFollow = (f: Follow, priceUsdc: number, now = Date.now()) => (f.paidUntil == null ? priceUsdc === 0 : f.paidUntil > now);
+
+/** One more follow for this wallet? Throws when it, or the whole marketplace, has reached its ceiling. */
+export function checkFollowRoom(follows: Follow[], wallet: string): void {
+  if (follows.filter((f) => f.follower === wallet).length >= SOCIAL.maxFollowsPerWallet) throw new Error(`at most ${SOCIAL.maxFollowsPerWallet} follows per wallet`);
+  if (follows.length >= SOCIAL.maxFollows) throw new Error(msg("the marketplace has too many follows for now"));
+}
+
+/**
+ * The follows a new paid one is added to. It is already paid for, so it is never refused for lack of room: a wallet at
+ * its ceiling gives up its oldest follow that isn't a running subscription instead.
+ */
+export function roomForPaid(follows: Follow[], wallet: string, now = Date.now()): Follow[] {
+  const own = follows.filter((f) => f.follower === wallet);
+  if (own.length < SOCIAL.maxFollowsPerWallet) return follows;
+  const spare = own.filter((f) => !(f.paidUntil && f.paidUntil > now)).sort((a, b) => a.ts - b.ts)[0];
+  return spare ? follows.filter((f) => f !== spare) : follows;
+}
 
 /** What a strategy listens to, by its sources in this order: prices, wallets, X. */
 const SIGNALS: Record<string, string> = {

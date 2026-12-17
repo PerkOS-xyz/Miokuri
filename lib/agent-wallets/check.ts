@@ -1,6 +1,6 @@
 import { Buffer } from "buffer";
 import { PublicKey } from "@solana/web3.js";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { EN, type T } from "../i18n";
 import type { PlainIx } from "../ports";
 
@@ -19,7 +19,7 @@ import type { PlainIx } from "../ports";
  */
 export const SWIG_PROGRAM = "swigypWHEksbC64pWKwah1WTeh9JXwx8H1rJHLdbQMB";
 const TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-const TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EnQH5vqzSnD1pD4Un8nKP";
+const TOKEN_2022 = TOKEN_2022_PROGRAM_ID.toBase58();
 const ATA = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 const COMPUTE = "ComputeBudget111111111111111111111111111111";
 const ID_SEED = "miokuri:autopilot:v1:";

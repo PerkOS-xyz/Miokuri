@@ -6,7 +6,7 @@ import { venue } from "@/lib/wiring";
 import { handle } from "@/lib/http";
 import { msg } from "@/lib/i18n";
 import { feeConfig } from "@/lib/fees";
-import { SOCIAL, cleanProfile, cleanStrategy, socialMessage, splitPayment, type Follow } from "@/lib/social";
+import { SOCIAL, checkFollowRoom, cleanProfile, cleanStrategy, roomForPaid, socialMessage, splitPayment, type Follow } from "@/lib/social";
 
 export const maxDuration = 60;
 
@@ -80,8 +80,7 @@ export async function POST(req: Request) {
       if (s.priceUsdc > 0) throw new Error(msg("this strategy is paid: subscribe instead"));
       if (s.owner === wallet) throw new Error(msg("that's your own strategy"));
       if (!d.follows.some((f) => f.follower === wallet && f.strategyId === s.id)) {
-        if (d.follows.filter((f) => f.follower === wallet).length >= SOCIAL.maxFollowsPerWallet) throw new Error(`at most ${SOCIAL.maxFollowsPerWallet} follows per wallet`);
-        if (d.follows.length >= SOCIAL.maxFollows) throw new Error(msg("the marketplace has too many follows for now"));
+        checkFollowRoom(d.follows, wallet);
         d.follows.push({ follower: wallet, strategyId: s.id, ts: Date.now() });
       }
     } else if (action === "unfollow") {
@@ -116,12 +115,12 @@ async function subscribe(wallet: string, id: string, tx: string) {
   return withLock(async () => {
     const d = load();
     if (d.usedPayments.includes(tx) || d.follows.some((f) => f.tx === tx)) throw new Error(msg("that payment is already recorded"));
-    d.usedPayments.push(tx);
     const prev = d.follows.find((f) => f.follower === wallet && f.strategyId === id);
+    d.usedPayments.push(tx);
     // Paying again extends from whichever is later: now or the end of the current period.
     const from = Math.max(Date.now(), prev?.paidUntil ?? 0);
     const next: Follow = { follower: wallet, strategyId: id, ts: prev?.ts ?? Date.now(), paidUntil: from + SOCIAL.periodMs, tx, paid: s.priceUsdc };
-    d.follows = [...d.follows.filter((f) => f !== prev), next];
+    d.follows = [...roomForPaid(d.follows.filter((f) => f !== prev), wallet), next];
     log("desk", `${wallet.slice(0, 4)}…${wallet.slice(-4)} subscribed to "${s.name}" (${s.priceUsdc} ${NET.unit}, ${want.creator} to the creator)`);
     save();
     return { ok: true, paidUntil: next.paidUntil };

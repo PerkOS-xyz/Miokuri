@@ -1,8 +1,8 @@
 import { msg } from "@/lib/i18n";
-import { allowShared, tooMany } from "@/lib/rate";
+import { allowShared, firstTime, tooMany } from "@/lib/rate";
 import { venue } from "@/lib/wiring";
 import {
-  SESSION_TTL_MS, checkNonce, clearSessionCookie, issueNonce, makeToken, sessionCookie, sessionWallet, sessionsOn, signInMessage,
+  SESSION_TTL_MS, SIGN_IN_MAX_AGE_MS, checkNonce, clearSessionCookie, issueNonce, makeToken, sessionCookie, sessionWallet, sessionsOn, signInMessage,
 } from "@/lib/session";
 
 /**
@@ -37,6 +37,8 @@ export async function POST(req: Request) {
   if (typeof b.signature !== "string" || !v.verifySignedMessage(wallet, signInMessage(wallet, ts, nonce), b.signature)) {
     return json({ error: msg("the signature does not match this wallet") }, { status: 401 });
   }
+  // One sign-in per message: whoever gets hold of the signature afterwards can't use it again.
+  if (!(await firstTime(`signin:${nonce}`, 2 * SIGN_IN_MAX_AGE_MS))) return json({ error: msg("that sign-in request expired: try again") }, { status: 400 });
   const token = makeToken(wallet, Date.now() + SESSION_TTL_MS)!;
   return json({ ok: true, wallet }, { headers: { "set-cookie": sessionCookie(token) } });
 }

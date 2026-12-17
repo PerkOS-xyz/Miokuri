@@ -107,7 +107,9 @@ const local = () => (g.__xrayChecks ??= new Map());
 async function save(id: string, body: string) {
   const r = store();
   if (r) { await r.cmd(["SET", `xray:${id}`, body, "EX", KEEP_SECS]); return; }
-  local().set(id, body);
+  const m = local();
+  m.set(id, body);
+  if (m.size > 500) m.delete(m.keys().next().value!);
 }
 
 export async function getCheck(id: string): Promise<{ id: string; root: string; check: LinkCheck } | null> {
