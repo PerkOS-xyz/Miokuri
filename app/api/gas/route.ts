@@ -3,7 +3,7 @@ import { NET } from "@/lib/network";
 import { load, log, save } from "@/lib/store";
 import { venue } from "@/lib/wiring";
 import { handle } from "@/lib/http";
-import { allowShared, tooMany, visitorKey, withinBudget } from "@/lib/rate";
+import { allowShared, tooMany, visitorKey, withinSpend } from "@/lib/rate";
 
 export const maxDuration = 60;
 
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     if (native - amount < AGENT_RESERVE) throw new Error(`the agent is keeping its last ${AGENT_RESERVE} ${v.nativeUnit} for its own fees: no top-ups for now`);
     // The budget is only used once the transfer went through: a refused or failed send costs the visitor nothing.
     // New wallets cost nothing to make: one visitor can't take the whole day's budget with them.
-    if (!(await withinBudget(`gas:${visitorKey(req)}`, MAX_PER_VISITOR_A_DAY, 86_400_000))) throw new Error(msg("today's test-fund budget is used up: try again tomorrow"));
+    if (!(await withinSpend(`gas:${visitorKey(req)}`, MAX_PER_VISITOR_A_DAY, 86_400_000))) throw new Error(msg("today's test-fund budget is used up: try again tomorrow"));
     const tx = await v.fundVisitor(key, amount);
     if (!known) d.gasSent.push(key);
     d.gasGiven[key] = Number((given + amount).toFixed(4));

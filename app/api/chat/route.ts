@@ -4,7 +4,7 @@ import { gatherFacts } from "@/lib/chat/facts";
 import { MODELS } from "@/lib/config";
 import { asLang } from "@/lib/i18n";
 import { askJson, llmLive } from "@/lib/llm";
-import { allowShared, tooMany, withinBudget } from "@/lib/rate";
+import { allowShared, tooMany, withinBudget, withinSpend } from "@/lib/rate";
 import { sessionWallet } from "@/lib/session";
 import { cachedState } from "@/lib/state-cache";
 
@@ -41,8 +41,8 @@ export async function POST(req: Request) {
       readMe(new Request(new URL(`/api/me?wallet=${wallet}`, req.url), { headers: req.headers })).then((r) => r.json()).catch(() => null),
     ]);
     const facts = await gatherFacts({ text, history: history.map((h) => h.text).join("\n"), page, lang, desk: state, me, wallet });
-    // Over the day's total, Aun still answers, with the desk's own sentences instead of a model.
-    const model = llmLive() && (await withinBudget("chat:all", PER_DAY, 86_400_000));
+    // Over the day's total, or when it can't be counted, Aun still answers, with the desk's own sentences instead of a model.
+    const model = llmLive() && (await withinSpend("chat:all", PER_DAY, 86_400_000));
     const out = await aunAnswer({ text, lang, history, page, facts, ask: model ? (sys, user) => askJson(MODELS.chat, sys, user, ROOM) : null });
     return Response.json({ text: out.text, go: out.go, by: out.by }, no);
   } catch (e) {

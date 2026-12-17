@@ -26,10 +26,17 @@ t("follows a strategy's pick of a Miokuri buy, with the strategy's all-in limit"
   // quote 0.40 + cost 0.01 + fee 0.002 = 0.412
   assert.equal(p.maxAvg, 0.412); assert.match(p.limitOf, /Patient Edge/);
 });
-t("when Miokuri itself bought the pick, the follower may pay up to Miokuri's own limit", () => {
-  const r = rec({ risk: { mandate: { maxAvgPrice: 0.47 } } });
-  const p = pickTrade({ ...base(), receipts: [r], follow: strat() });
-  assert.equal(p.ok, true); assert.equal(p.maxAvg, 0.47); assert.equal(p.limitOf, "Miokuri's limit");
+t("the lower of the strategy's limit and Miokuri's own is the one that counts", () => {
+  const pick = (maxAvgPrice, o = {}) => pickTrade({ ...base(), receipts: [rec({ risk: { mandate: { maxAvgPrice } } })], follow: strat(), ...o });
+  const loose = pick(0.47), tight = pick(0.405);
+  assert.equal(loose.maxAvg, 0.412); assert.match(loose.limitOf, /Patient Edge/);
+  assert.equal(tight.maxAvg, 0.405); assert.equal(tight.limitOf, "Miokuri's limit");
+  // With a live fair price, Miokuri's limit is that price minus its bar: a fair price that fell lowers the limit...
+  const fell = pick(0.47, { fairNow: () => 0.41 });
+  assert.ok(fell.maxAvg < 0.41); assert.equal(fell.limitOf, "the fair price minus Miokuri's bar");
+  // ...and one that rose never lets a follower pay more than the strategy would.
+  assert.equal(pick(0.47, { fairNow: () => 0.9 }).maxAvg, 0.412);
+  assert.equal(pick(0.47, { fairNow: () => null }).ok, false, "no fair price, no copy");
 });
 t("skips what the strategy's rules don't take, old picks, closed markets and copied receipts", () => {
   assert.equal(pickTrade({ ...base(), receipts: [rec({ risk: { costs: { totalCost: 0.01, edgeNet: 0.021 } } })], follow: strat() }).ok, false, "edge after the fee is under the strategy's bar");

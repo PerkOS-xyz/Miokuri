@@ -3,7 +3,7 @@ import { NET } from "@/lib/network";
 import { load, log, save } from "@/lib/store";
 import { venue } from "@/lib/wiring";
 import { handle } from "@/lib/http";
-import { allowShared, tooMany, visitorKey, withinBudget } from "@/lib/rate";
+import { allowShared, tooMany, visitorKey, withinSpend } from "@/lib/rate";
 
 export const maxDuration = 60;
 
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     if (quote - AMOUNT < AGENT_RESERVE) throw new Error(`the agent is keeping its last ${AGENT_RESERVE} ${v.unit} to trade: no test funds for now`);
     // The slot is only used once the transfer went through.
     // New wallets cost nothing to make: one visitor can't take the whole day's budget with them.
-    if (!(await withinBudget(`stake:${visitorKey(req)}`, MAX_PER_VISITOR_A_DAY, 86_400_000))) throw new Error(msg("today's test-fund budget is used up: try again tomorrow"));
+    if (!(await withinSpend(`stake:${visitorKey(req)}`, MAX_PER_VISITOR_A_DAY, 86_400_000))) throw new Error(msg("today's test-fund budget is used up: try again tomorrow"));
     const tx = await v.fundVisitorQuote(key, AMOUNT);
     d.stakeSent.push(key);
     d.stakeToday.n += 1;

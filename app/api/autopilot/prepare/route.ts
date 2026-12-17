@@ -2,11 +2,11 @@ import { allowShared, tooMany } from "@/lib/rate";
 import { msg } from "@/lib/i18n";
 import { NET } from "@/lib/network";
 import { geoOf } from "@/lib/geo";
-import { feeConfig } from "@/lib/fees";
+import { feeConfig, feeRoles } from "@/lib/fees";
 import { PublicKey } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { handle } from "@/lib/http";
-import { load } from "@/lib/store";
+import { hydrate, load } from "@/lib/store";
 import { agentWallets, venue } from "@/lib/wiring";
 import type { PlainIx } from "@/lib/ports";
 
@@ -27,7 +27,7 @@ const plain = (ix: { programId: PublicKey; keys: { pubkey: PublicKey; isSigner: 
  */
 export async function POST(req: Request) {
   if (!(await allowShared(req, "prepare", 30))) return tooMany();
-  const b = (await req.json().catch(() => ({}))) as { wallet?: string; action?: string; amount?: number };
+  const b = (await req.json().catch(() => ({}))) as { wallet?: string; action?: string; amount?: number; perDay?: number };
   return handle(async () => {
     const v = venue();
     const owner = v.normalizeAddress(String(b.wallet));
@@ -40,16 +40,14 @@ export async function POST(req: Request) {
     if (b.action === "grant") {
       const geo = geoOf(req.headers);
       if (geo.enforced && geo.blocked) throw new Error(`the autopilot isn't offered in your country (${geo.country}) yet`);
-      const rules = d.members[owner]?.autopilot;
+      let rules = d.members[owner]?.autopilot;
+      // The page just saved these limits, maybe through another instance: read them again before granting older ones.
+      if (b.perDay != null && rules?.perDayUsdc !== b.perDay) {
+        await new Promise((ok) => setTimeout(ok, 2600));
+        rules = (await hydrate()).members[owner]?.autopilot;
+      }
       if (!rules?.on) throw new Error(msg("save your autopilot limits first (signed), then grant"));
-      // The fee role may send at most the day's fee on the daily limit (rounded up a cent), and only to the fee account.
-      // It allows the WHOLE fee, so a wallet without the pool role can still pay all of it to the treasury.
-      // The pool role may send at most the pool part of it, and only to the liquidity fund.
-      const fee = feeConfig();
-      const feeDay = fee.bps > 0 ? Math.ceil(rules.perDayUsdc * fee.bps / 100) / 100 + 0.01 : 0;
-      const poolDay = feeDay > 0 && fee.poolShare > 0 && fee.poolWallet ? Math.ceil(feeDay * fee.poolShare) / 100 + 0.01 : 0;
-      return { txs: await ag.grant(owner, { perDay: rules.perDayUsdc, programs: scope.programs, quoteMint: scope.quoteMint,
-        ...(feeDay > 0 ? { fee: { to: fee.wallet, perDay: feeDay } } : {}), ...(poolDay > 0 ? { pool: { to: fee.poolWallet, perDay: poolDay } } : {}) }) };
+      return { txs: await ag.grant(owner, { perDay: rules.perDayUsdc, programs: scope.programs, quoteMint: scope.quoteMint, ...feeRoles(rules.perDayUsdc, feeConfig()) }) };
     }
     if (b.action === "revoke") return { txs: [await ag.revoke(owner)].filter((t) => t.length) };
     if (b.action === "withdraw") {

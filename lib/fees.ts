@@ -56,6 +56,17 @@ export function feeParts(fee: number, poolShare: number, decimals = 6): { treasu
   return { treasury: (totalRaw - poolRaw) / unit, pool: poolRaw / unit };
 }
 
+/**
+ * What the autopilot's fee and pool roles may send in a day, for a daily limit: the day's fee rounded up a cent, and
+ * the pool's part of it. The fee role allows the WHOLE fee, so a wallet without the pool role can still pay all of it
+ * to the treasury. The desk asks for exactly this and the visitor's page accepts nothing else.
+ */
+export function feeRoles(perDayUsdc: number, fee: FeeConfig): { fee?: { to: string; perDay: number }; pool?: { to: string; perDay: number } } {
+  const feeDay = fee.bps > 0 ? Math.ceil(perDayUsdc * fee.bps / 100) / 100 + 0.01 : 0;
+  const poolDay = feeDay > 0 && fee.poolShare > 0 && fee.poolWallet ? Math.ceil(feeDay * fee.poolShare) / 100 + 0.01 : 0;
+  return { ...(feeDay > 0 ? { fee: { to: fee.wallet, perDay: feeDay } } : {}), ...(poolDay > 0 ? { pool: { to: fee.poolWallet, perDay: poolDay } } : {}) };
+}
+
 /** Split what the visitor wants to put in: the fee (in quote units, rounded down to the token's precision) and what buys shares. */
 export function splitFee(totalUsdc: number, bps: number, decimals = 6): { fee: number; trade: number } {
   const unit = 10 ** decimals;

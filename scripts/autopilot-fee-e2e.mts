@@ -6,14 +6,16 @@
  * Checks: the grant takes four owner-signed transactions (wallet, buy role, fee role, pool role); a buy with the fee
  * splits it between the treasury and the liquidity fund in the same transaction; a wallet granted the old way (no
  * pool role) still pays its whole fee to the treasury; revoke removes every role; a buy after revoke is refused;
- * the owner withdraws everything. Prints only public addresses and transaction ids.
+ * the owner withdraws everything. Everything the owner signs passes the page's own check first. Prints only public addresses and transaction ids.
  */
 import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAccount, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { swigAgentWallets as ag } from "../lib/agent-wallets/swig.ts";
 import { pmAmmVenue as v } from "../lib/venues/pmamm.ts";
 import { solWallet, assertDevnetOnly } from "../lib/solana/wallet.ts";
-import { feeConfig, feeParts, splitFee } from "../lib/fees.ts";
+import { feeConfig, feeParts, feeRoles, splitFee } from "../lib/fees.ts";
+import { autopilotAddresses, checkPrepared, grantLimits } from "../lib/agent-wallets/check.ts";
+import { readSwigAccount } from "../lib/agent-wallets/swig-read.ts";
 import type { PlainIx } from "../lib/ports.ts";
 
 const MARKET = process.argv[2] || "9Qbwji8WhArVzw9cqTi42FunbxU8RSmux6sVonBgXbTn";
@@ -27,7 +29,18 @@ const usdc = new PublicKey(scope.quoteMint);
 const treasury = getAssociatedTokenAddressSync(usdc, new PublicKey(fee.wallet), true);
 const real = (p: PlainIx) => new TransactionInstruction({ programId: new PublicKey(p.programId), keys: p.keys.map((k) => ({ ...k, pubkey: new PublicKey(k.pubkey) })), data: Buffer.from(p.data, "base64") });
 const toPlain = (ix: TransactionInstruction): PlainIx => ({ programId: ix.programId.toBase58(), keys: ix.keys.map((k) => ({ pubkey: k.pubkey.toBase58(), isSigner: k.isSigner, isWritable: k.isWritable })), data: Buffer.from(ix.data).toString("base64") });
-const ownerSends = async (ixs: PlainIx[], label: string) => {
+const own = await autopilotAddresses(owner.publicKey.toBase58());
+const roles = feeRoles(3, fee);
+/** The page's own check, exactly as app/ui/autopilot.tsx runs it before the wallet prompt. */
+const pageCheck = async (ixs: PlainIx[], action: "grant" | "fund" | "revoke" | "withdraw") => {
+  const acc = await conn.getAccountInfo(new PublicKey(own.config));
+  const held = acc ? readSwigAccount(acc.data, ag.agentAddress!()!) : null;
+  if (acc && held?.root !== owner.publicKey.toBase58()) throw new Error("the page would refuse: not the owner's wallet");
+  checkPrepared(ixs, { action, owner: owner.publicKey.toBase58(), ...own, quoteMint: scope.quoteMint, fundRaw: action === "fund" ? BigInt(5_000_000) : undefined,
+    ...(action === "grant" ? { grant: { agent: ag.agentAddress!()!, held: held?.agentRoles ?? 0, limits: grantLimits({ perDayUsdc: 3, programs: scope.programs, mint: scope.quoteMint, ...roles }) } } : {}) });
+};
+const ownerSends = async (ixs: PlainIx[], label: string, action: "grant" | "fund" | "revoke" | "withdraw") => {
+  await pageCheck(ixs, action);
   try { const s = await sendAndConfirmTransaction(conn, new Transaction().add(...ixs.map(real)), [owner], { commitment: "confirmed" }); console.log(`  ✓ ${label}: ${link(s)}`); return true; }
   catch (e) { console.log(`  ✕ ${label}: ${String((e as Error).message).slice(0, 300)}`); return false; }
 };
@@ -48,21 +61,21 @@ await sendAndConfirmTransaction(conn, new Transaction().add(
   createTransferInstruction(getAssociatedTokenAddressSync(usdc, desk.publicKey), getAssociatedTokenAddressSync(usdc, owner.publicKey), desk.publicKey, 10_000_000),
 ), [desk], { commitment: "confirmed" });
 
-const feeDay = Math.ceil(3 * fee.bps / 100) / 100 + 0.01, poolDay = Math.ceil(feeDay * fee.poolShare) / 100 + 0.01;
+const feeDay = roles.fee?.perDay ?? 0, poolDay = roles.pool?.perDay ?? 0;
 console.log(`\n1. Grant (daily cap 3 mUSDC, fee role up to ${feeDay}/day, pool role up to ${poolDay}/day): the owner signs each step`);
 const steps = ["create autopilot wallet", "grant buy role", "grant fee role", "grant pool role"];
 let signed = 0;
 for (let i = 0; i < 5; i++) {
-  const txs = await ag.grant(owner.publicKey.toBase58(), { perDay: 3, programs: scope.programs, quoteMint: scope.quoteMint, fee: { to: fee.wallet, perDay: feeDay }, ...(fee.poolWallet ? { pool: { to: fee.poolWallet, perDay: poolDay } } : {}) });
+  const txs = await ag.grant(owner.publicKey.toBase58(), { perDay: 3, programs: scope.programs, quoteMint: scope.quoteMint, ...roles });
   if (!txs.length) break;
-  for (const t of txs) { await ownerSends(t, steps[signed] ?? "extra step"); signed++; }
+  for (const t of txs) { await ownerSends(t, steps[signed] ?? "extra step", "grant"); signed++; }
 }
 const st = await ag.status(owner.publicKey.toBase58());
 console.log("  status:", st, "· owner signatures:", signed);
 
 console.log("\n2. Fund the autopilot wallet with 5 mUSDC (owner signs)");
 const dest = getAssociatedTokenAddressSync(usdc, new PublicKey(st.account), true);
-await ownerSends([createAssociatedTokenAccountIdempotentInstruction(owner.publicKey, dest, new PublicKey(st.account), usdc), createTransferInstruction(getAssociatedTokenAddressSync(usdc, owner.publicKey), dest, owner.publicKey, 5_000_000)].map(toPlain), "fund 5 mUSDC");
+await ownerSends([createAssociatedTokenAccountIdempotentInstruction(owner.publicKey, dest, new PublicKey(st.account), usdc), createTransferInstruction(getAssociatedTokenAddressSync(usdc, owner.publicKey), dest, owner.publicKey, 5_000_000)].map(toPlain), "fund 5 mUSDC", "fund");
 
 const buy = async (who: Keypair, amount: number, label: string) => {
   const acct = await ag.actingAs(who.publicKey.toBase58());
@@ -105,13 +118,13 @@ await legacySends(await ag.revoke(legacy.publicKey.toBase58()), "legacy revoke")
 await legacySends(await ag.withdraw(legacy.publicKey.toBase58(), await v.tokensOf!([MARKET])), "legacy withdraw");
 
 console.log("\n4. Owner revokes (every role), then the autopilot tries again");
-await ownerSends(await ag.revoke(owner.publicKey.toBase58()), "revoke");
+await ownerSends(await ag.revoke(owner.publicKey.toBase58()), "revoke", "revoke");
 const after = await ag.status(owner.publicKey.toBase58());
 console.log("  status after revoke:", after);
 const b2 = await buy(owner, 0.5, "autopilot buy after revoke");
 
 console.log("\n5. Owner withdraws everything back to their wallet");
-const w = await ownerSends(await ag.withdraw(owner.publicKey.toBase58(), await v.tokensOf!([MARKET])), "withdraw");
+const w = await ownerSends(await ag.withdraw(owner.publicKey.toBase58(), await v.tokensOf!([MARKET])), "withdraw", "withdraw");
 
 console.log("\nRESULT", JSON.stringify({ signatures: signed, active: st.active, feeRole: st.feeRole, poolRole: st.poolRole, buyWithFee: b1.ok, feeToTreasury: b1.fee, feeToFund: b1.pool,
   legacy: { poolRole: lst.poolRole, bought: bl.ok, feeToTreasury: bl.fee, feeToFund: bl.pool },

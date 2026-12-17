@@ -4,13 +4,14 @@ import { NET } from "../network";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { ComputeBudgetProgram, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
-import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync, unpackAccount } from "@solana/spl-token";
+import { TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync, unpackAccount } from "@solana/spl-token";
 import {
   Actions, SWIG_PROGRAM_ADDRESS, createEd25519AuthorityInfo, fetchNullableSwig, findSwigPda, getAddAuthorityInstructions,
   getCreateSwigInstruction, getEd25519BasedAuthority, getRemoveAuthorityInstructions, getSignInstructions,
 } from "@swig-wallet/classic";
 import type { ActingAccount, AgentWallets, PlainIx } from "../ports";
 import { assertNetwork, solWallet } from "../solana/wallet";
+import { DAY_SLOTS } from "./swig-read";
 
 /**
  * Agent-wallet adapter: Swig smart wallets on Solana (github.com/anagrambuild/swig-protocol-sdk).
@@ -30,8 +31,6 @@ import { assertNetwork, solWallet } from "../solana/wallet";
  * Roles are told apart by order: the buy role is added first, the fee role second.
  */
 const ID_SEED = "miokuri:autopilot:v1:";
-/** About a day of slots at 400 ms. Swig windows are counted in slots, not hours. */
-const DAY_SLOTS = BigInt(216_000);
 const UNITS = 1e6;
 
 const g = globalThis as unknown as { __autopilotKey?: Keypair | null };
@@ -94,6 +93,19 @@ async function load(owner: string) {
   throw new Error(msg("every autopilot wallet address for this wallet was created by someone else: nothing will be sent there. Contact Miokuri."));
 }
 
+/** What each of the autopilot's roles may do. The visitor's page builds the same bytes by itself (./swig-read) and signs nothing else. */
+export function roleActions(wants: Parameters<AgentWallets["grant"]>[1]) {
+  const mint = new PublicKey(wants.quoteMint);
+  // Only plain token transfers, only to that account, at most so much per ~day. The program must be named: for a role
+  // that names none, the Swig library adds "may call any program" by itself.
+  const payTo = (x?: { to: string; perDay: number }) => x && x.perDay > 0
+    ? Actions.set().programLimit({ programId: TOKEN_PROGRAM_ID }).tokenRecurringDestinationLimit({ mint, recurringAmount: BigInt(Math.ceil(x.perDay * UNITS)), window: DAY_SLOTS, destination: ata(mint, new PublicKey(x.to)) }).get() : null;
+  // Only the venue's programs; at most `perDay` of the quote token per ~day.
+  let buy = Actions.set();
+  for (const p of wants.programs) buy = buy.programLimit({ programId: new PublicKey(p) });
+  return { buy: buy.tokenRecurringLimit({ mint, recurringAmount: BigInt(Math.round(wants.perDay * UNITS)), window: DAY_SLOTS }).get(), fee: payTo(wants.fee), pool: payTo(wants.pool) };
+}
+
 export const swigAgentWallets: AgentWallets = {
   id: "swig",
   name: "Swig smart wallet",
@@ -116,26 +128,15 @@ export const swigAgentWallets: AgentWallets = {
       const create = await getCreateSwigInstruction({ payer: who, id: s.id, authorityInfo: createEd25519AuthorityInfo(who), actions: Actions.set().all().get() });
       return [[plain(create), plain(createAssociatedTokenAccountIdempotentInstruction(who, ata(mint, s.wallet), s.wallet, mint))]];
     }
-    // The fee role: only to the fee account's token account, at most `fee.perDay` per ~day.
-    const feeAdd = async () => a.fee && a.fee.perDay > 0
-      ? (await getAddAuthorityInstructions(s.swig!, 0, createEd25519AuthorityInfo(key.publicKey),
-        Actions.set().tokenRecurringDestinationLimit({ mint, recurringAmount: BigInt(Math.ceil(a.fee.perDay * UNITS)), window: DAY_SLOTS, destination: ata(mint, new PublicKey(a.fee.to)) }).get(), { payer: who })).map(plain)
-      : [];
-    // The pool role: only to the liquidity fund's token account, at most `pool.perDay` per ~day. Granted after the fee
-    // role, as its own role, so wallets granted before it existed keep working (their whole fee goes to the treasury).
-    const poolAdd = async () => a.pool && a.pool.perDay > 0
-      ? (await getAddAuthorityInstructions(s.swig!, 0, createEd25519AuthorityInfo(key.publicKey),
-        Actions.set().tokenRecurringDestinationLimit({ mint, recurringAmount: BigInt(Math.ceil(a.pool.perDay * UNITS)), window: DAY_SLOTS, destination: ata(mint, new PublicKey(a.pool.to)) }).get(), { payer: who })).map(plain)
-      : [];
-    if (s.role && !s.feeRole) return a.fee ? [await feeAdd()].filter((t) => t.length) : [];
-    if (s.role) return s.poolRole || !a.pool ? [] : [await poolAdd()].filter((t) => t.length);
-    // Step 2: the autopilot's buy role. Only the venue's programs; at most `perDay` of the quote token per ~day.
-    let actions = Actions.set();
-    for (const p of a.programs) actions = actions.programLimit({ programId: new PublicKey(p) });
-    actions = actions.tokenRecurringLimit({ mint, recurringAmount: BigInt(Math.round(a.perDay * UNITS)), window: DAY_SLOTS });
-    const add = await getAddAuthorityInstructions(s.swig, 0, createEd25519AuthorityInfo(key.publicKey), actions.get(), { payer: who });
+    const may = roleActions(a);
+    const add = async (actions: typeof may.buy) => (await getAddAuthorityInstructions(s.swig!, 0, createEd25519AuthorityInfo(key.publicKey), actions, { payer: who })).map(plain);
+    // The pool role is granted after the fee role, as its own role, so wallets granted before it existed keep working
+    // (their whole fee goes to the treasury).
+    if (s.role && !s.feeRole) return may.fee ? [await add(may.fee)] : [];
+    if (s.role) return s.poolRole || !may.pool ? [] : [await add(may.pool)];
+    // Step 2: the autopilot's buy role.
     // Step 3 (the fee role) comes on the next round, once the buy role exists and the order is settled.
-    return [add.map(plain)];
+    return [await add(may.buy)];
   },
 
   async revoke(owner) {

@@ -54,14 +54,14 @@ export async function allowShared(req: Request, route: string, limit: number, wi
 
 /**
  * True the first time `key` is seen in `ttlMs`, across every instance: for things that must count once (a sign-in
- * message). Redis unreachable: this instance still remembers what it saw.
+ * message). Redis not answering: false, because nobody can tell whether another instance already saw it.
  */
 export async function firstTime(key: string, ttlMs: number, now = Date.now(), redis: RedisClient | null = (sharedRedis ??= redisFromEnv())): Promise<boolean> {
   const id = `once:${key}`, seen = hits().get(id);
   if (seen && now - seen[0] < ttlMs) return false;
   hits().set(id, [now]);
   if (!redis) return true;
-  try { return (await redis.cmd<string>(["SET", id, 1, "NX", "PX", ttlMs])) === "OK"; } catch { return true; }
+  try { return (await redis.cmd<string>(["SET", id, 1, "NX", "PX", ttlMs])) === "OK"; } catch { hits().delete(id); return false; }
 }
 
 /** The same visitor, as a key for withinBudget: a hash, never the address itself. */
@@ -79,4 +79,13 @@ export async function withinBudget(key: string, limit: number, windowMs: number,
   const recent = (hits().get(id) ?? []).concat(now);
   hits().set(id, recent);
   return recent.length <= limit;
+}
+
+/**
+ * The same budget for what costs Miokuri money (test funds, a model's answer, a check kept for months): when Redis is
+ * configured but doesn't answer, the answer is no. Otherwise every instance would hand out the whole budget by itself.
+ */
+export async function withinSpend(key: string, limit: number, windowMs: number, now = Date.now(), redis: RedisClient | null = (sharedRedis ??= redisFromEnv())): Promise<boolean> {
+  if (!redis) return withinBudget(key, limit, windowMs, now, null);
+  try { return Number((await redis.cmd<number>(["EVAL", WINDOW, 1, `budget:${key}:${Math.floor(now / windowMs)}`, windowMs])) ?? Infinity) <= limit; } catch { return false; }
 }

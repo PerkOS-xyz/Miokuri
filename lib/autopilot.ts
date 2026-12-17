@@ -97,8 +97,8 @@ export function pickTrade(a: {
 /**
  * Following a creator's strategy: the newest decision Miokuri bought on-chain (under 30 minutes old, live market, not copied yet) that the
  * strategy's own rules take after costs and Miokuri's fee, inside the strategy's daily count and one per market and
- * side a day. The price limit is what the strategy would pay (the quote plus Risk's costs plus the fee, all-in), or
- * Miokuri's own limit when Miokuri bought that decision itself.
+ * side a day. The price limit is the lower of two: what the strategy would pay (the quote after Miokuri's own buy plus
+ * Risk's costs plus the fee, all-in) and Miokuri's own limit, so a strategy never pays more than a plain copy would.
  */
 function pickFromStrategy(f: Followed, a: { receipts: Receipt[]; copied: Set<string>; live: Set<string>; now: number; feeBps?: number; fairNow?: (r: Receipt) => number | null }, amount: number): AutoPick {
   if (f.today.count >= f.rules.perDay) return { ok: false, why: `${f.name} already made its ${f.rules.perDay} trade${f.rules.perDay === 1 ? "" : "s"} for today.` };
@@ -110,12 +110,10 @@ function pickFromStrategy(f: Followed, a: { receipts: Receipt[]; copied: Set<str
     .sort((x, y) => y.r.ts - x.r.ts)[0];
   if (!pick) return { ok: false, why: `Nothing new from ${f.name}: none of Miokuri's recent on-chain buys fit its rules.` };
   const r = pick.r;
-  // When Miokuri itself bought that decision, its own buy moved the price: a follower may pay up to the limit Miokuri
-  // allowed itself, the same rule as copying Miokuri directly.
   const fair = a.fairNow ? a.fairNow(r) : undefined;
   if (fair === null) return { ok: false, why: `The fair price for ${f.name}'s pick can't be read right now, so nothing is copied.` };
-  const deskLimit = fair !== undefined ? copyLimit(fair, barOf(r)) : r.risk.mandate ? r.risk.mandate.maxAvgPrice : 0;
-  const maxAvg = Number(Math.max(pick.t.then, deskLimit).toFixed(4));
-  return { ok: true, receipt: r, amount, maxAvg, via: `strategy:${f.id}`, limitOf: deskLimit > pick.t.then ? "Miokuri's limit" : `${f.name}'s limit`,
+  const deskLimit = fair !== undefined ? copyLimit(fair, barOf(r)) : r.risk.mandate ? r.risk.mandate.maxAvgPrice : pick.t.then;
+  const maxAvg = Number(Math.min(pick.t.then, deskLimit).toFixed(4));
+  return { ok: true, receipt: r, amount, maxAvg, via: `strategy:${f.id}`, limitOf: deskLimit < pick.t.then ? (fair !== undefined ? "the fair price minus Miokuri's bar" : "Miokuri's limit") : `${f.name}'s limit`,
     why: `${f.name} takes ${r.signal.side.toUpperCase()} (receipt ${r.id}) with ${(r.risk.costs.edgeNet * 100).toFixed(1)} pts of edge after costs.` };
 }

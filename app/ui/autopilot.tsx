@@ -4,11 +4,14 @@ import { msg, type T } from "@/lib/i18n";
 import { NET } from "@/lib/network";
 import { useState } from "react";
 import { Buffer } from "buffer";
-import { PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { Connection, PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { DEFAULT_AUTOPILOT, memberMessage, type MemberPayload } from "@/lib/member";
 import type { AutopilotRules } from "@/lib/types";
 import type { PlainIx } from "@/lib/ports";
-import { autopilotAddresses, checkPrepared } from "@/lib/agent-wallets/check";
+import { SWIG_PROGRAM, autopilotAddresses, checkPrepared, grantLimits, type GrantCheck } from "@/lib/agent-wallets/check";
+import { readSwigAccount } from "@/lib/agent-wallets/swig-read";
+import { CHAIN } from "@/lib/burner/burner";
+import { feeRoles } from "@/lib/fees";
 import { FEE, errText, type Me } from "../visitor";
 import type { PageWallet } from "../wallet-root";
 import { useT } from "./i18n";
@@ -40,6 +43,13 @@ async function api<R>(url: string, body: unknown, t: T): Promise<R> {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? t("desk {status}||error: the desk answered with this code", { status: r.status }));
   return j as R;
+}
+
+/** Who controls this autopilot wallet and what the autopilot may already do, read from Solana by this page. Null: it doesn't exist yet. */
+async function onSolana(config: string, agent?: string) {
+  const info = await new Connection(CHAIN.rpc, "confirmed").getAccountInfo(new PublicKey(config));
+  if (!info) return null;
+  return (info.owner.toBase58() === SWIG_PROGRAM && readSwigAccount(info.data, agent)) || { root: null, agentRoles: 0 };
 }
 
 /**
@@ -86,14 +96,27 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
    * Asks the desk to prepare, checks every instruction in this page (the right autopilot wallet, no transfer to
    * anyone else, only the expected programs), then signs and sends each transaction in the visitor's wallet.
    */
-  const signAll = async (action: "grant" | "fund" | "revoke" | "withdraw", extra: { amount?: number } = {}) => {
+  const signAll = async (action: "grant" | "fund" | "revoke" | "withdraw", extra: { amount?: number; perDay?: number } = {}) => {
     let last = "";
     const own = await autopilotAddresses(addr, ap.slot ?? 0);
     if (ap.account && ap.account !== own.wallet) throw new Error(t("the desk named an autopilot wallet that is not yours. Nothing was sent"));
+    let grant: GrantCheck | undefined;
+    if (action === "grant" || action === "fund") {
+      // Money only goes into, and permissions only onto, a wallet whose owner on Solana is this visitor.
+      const now = await onSolana(own.config, ap.agentKey ?? undefined);
+      if (now ? now.root !== addr : action === "fund") throw new Error(t("the desk named an autopilot wallet that is not yours. Nothing was sent"));
+      if (action === "grant") {
+        if (!ap.agentKey || extra.perDay == null) throw new Error(t("the autopilot is not available on this deployment"));
+        grant = { agent: ap.agentKey, held: now?.agentRoles ?? 0, limits: grantLimits({ perDayUsdc: extra.perDay, programs: [CHAIN.programId.toBase58()], mint: NET.quoteMint, ...feeRoles(extra.perDay, FEE) }) };
+      }
+    }
     for (let round = 0; round < 5; round++) {
       const { txs } = await api<{ txs: PlainIx[][] }>("/api/autopilot/prepare", { wallet: addr, action, ...extra }, t);
       if (!txs.length) break;
-      for (const ixs of txs) checkPrepared(ixs, { action, owner: addr, config: own.config, wallet: own.wallet, quoteMint: NET.quoteMint, agent: ap.agentKey ?? undefined, fundRaw: extra.amount != null ? BigInt(Math.round(extra.amount * 1e6)) : undefined }, t);
+      for (const ixs of txs) {
+        const { added } = checkPrepared(ixs, { action, owner: addr, config: own.config, wallet: own.wallet, quoteMint: NET.quoteMint, grant, fundRaw: extra.amount != null ? BigInt(Math.round(extra.amount * 1e6)) : undefined }, t);
+        if (grant) grant.held += added;
+      }
       for (const ixs of txs) last = await wallet.sendInstructions(ixs.map(real));
       if (action !== "grant" && action !== "withdraw") break; // grant is up to four steps (create, buy role, fee role, pool role); withdraw goes a few tokens at a time
     }
@@ -102,7 +125,7 @@ export function Autopilot({ wallet, me, reloadMe }: { wallet: PageWallet; me: Me
 
   const turnOn = () => run(ACT.on, async () => {
     setBusy(msg("Sign your limits…")); await saveRules({ ...draft, on: true });
-    setBusy(msg("Approve in your wallet…")); const tx = await signAll("grant");
+    setBusy(msg("Approve in your wallet…")); const tx = await signAll("grant", { perDay: draft.perDayUsdc });
     return { text: t(NET.testMoney
       ? "Autopilot is on. Its daily cap of {cap} is now enforced on Solana. Add test money to it to start."
       : "Autopilot is on. Its daily cap of {cap} is now enforced on Solana. Add USDC to it to start.", { cap: usd(draft.perDayUsdc) }), tx };

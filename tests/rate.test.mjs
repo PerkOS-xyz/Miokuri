@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-const { allow, allowShared, clientKey, firstTime } = await import("../lib/rate.ts");
+const { allow, allowShared, clientKey, firstTime, withinBudget, withinSpend } = await import("../lib/rate.ts");
 
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log("ok", name); };
 
@@ -90,7 +90,20 @@ await t("something that counts once counts once across instances, and again afte
   freshInstance(); assert.equal(await firstTime("signin:a", 1000, now, client), false, "another instance");
   assert.equal(await firstTime("signin:b", 1000, now, client), true);
   const down = { async cmd() { throw new Error("store 503"); } };
-  assert.equal(await firstTime("signin:c", 1000, now, down), true);
-  assert.equal(await firstTime("signin:c", 1000, now + 1, down), false, "this instance still remembers");
+  assert.equal(await firstTime("signin:c", 1000, now, down), false, "can't tell: refused");
+  assert.equal(await firstTime("signin:c", 1000, now + 1, client), true, "works again once the store answers");
+  assert.equal(await firstTime("signin:d", 1000, now, null), true, "no store configured (a developer's machine)");
+  assert.equal(await firstTime("signin:d", 1000, now + 1, null), false);
+});
+
+await t("what costs money closes when Redis doesn't answer; a plain budget keeps counting here", async () => {
+  const r = fakeRedis(); freshInstance();
+  assert.equal(await withinSpend("gas:x", 1, 1000, now, r.client), true);
+  freshInstance(); assert.equal(await withinSpend("gas:x", 1, 1000, now, r.client), false, "counted across instances");
+  r.down = true;
+  assert.equal(await withinSpend("gas:y", 1, 1000, now, r.client), false);
+  assert.equal(await withinBudget("chat:y", 1, 1000, now, r.client), true);
+  assert.equal(await withinSpend("gas:z", 1, 1000, now, null), true, "no store configured: this machine counts");
+  assert.equal(await withinSpend("gas:z", 1, 1000, now, null), false);
 });
 console.log(`${n} rate limit checks passed`);

@@ -1,7 +1,7 @@
 import { handle } from "@/lib/http";
 import { msg } from "@/lib/i18n";
 import { countEvent } from "@/lib/funnel";
-import { allowShared, tooMany, withinBudget } from "@/lib/rate";
+import { allowShared, tooMany, withinSpend } from "@/lib/rate";
 import { checkLink, copyNow, getCheck } from "@/lib/xray";
 
 export const maxDuration = 30;
@@ -14,7 +14,7 @@ export const maxDuration = 30;
 export async function POST(req: Request) {
   if (!(await allowShared(req, "xray", 8))) return tooMany();
   // Every check is kept for 90 days and reads outside services: a ceiling for everybody together, far above real use.
-  if (!(await withinBudget("xray-checks", 2000, 86_400_000))) return tooMany();
+  if (!(await withinSpend("xray-checks", 2000, 86_400_000))) return tooMany();
   const b = (await req.json().catch(() => ({}))) as { url?: string; side?: string; usdc?: number; theirPrice?: number | null; market?: string };
   return handle(async () => {
     const side = b.side === "no" ? "no" : "yes";
