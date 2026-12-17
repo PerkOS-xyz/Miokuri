@@ -16,6 +16,7 @@ export function SiteFooter() {
         <p className="text-dim"><span className="font-display text-paper">{BRAND.kanji} {BRAND.name}</span> · {t(BRAND.builtBy)}</p>
         <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label={t("Site")}>
           <Link href={h("/x")} className={link}>Copy X-ray</Link>
+          <Link href={h("/positions")} className={link}>{t("Position check")}</Link>
           <Link href={h("/how")} className={link}>{t("How it works")}</Link>
           <Link href={h("/contact")} className={link}>{t("Contact")}</Link>
           <Link href={h("/terms")} className={link}>{t("Terms")}</Link>

@@ -39,9 +39,21 @@ await section("Health and the agents", async () => {
   check(state?.network === h.data?.network, "the desk and health name the same network", state?.network);
 });
 
+await section("Position check and rule changes (mainnet, read-only)", async () => {
+  const p = await json("/api/positions?wallet=4uremahnJMbAiKJZV5zmftaYhjc78hX2jcGvtPqh2txv");
+  check(p.status === 200 && Array.isArray(p.data?.positions), "/api/positions answers", `HTTP ${p.status}`);
+  for (const s of p.data?.sources ?? []) (s.ok ? ok : warn)(`market read: ${s.name}`);
+  const r = await json("/api/rules");
+  check(r.status === 200 && Array.isArray(r.data?.changes), "/api/rules answers", `${r.data?.count} changes since ${r.data?.watchingSince}`);
+  const min = (Date.now() - Date.parse(r.data?.lastRead ?? "")) / 60_000;
+  (min < 130 ? ok : warn)("rules read in the last two hours", Number.isFinite(min) ? `${Math.round(min)} min ago` : "never");
+  check((await get("/api/positions?wallet=abc")).status === 400, "a wrong address is refused");
+  check((await get("/api/cron/rules")).status === 401, "/api/cron/rules is closed");
+});
+
 await section("Pages and share cards", async () => {
   const id = state.receipts[0].id;
-  for (const path of ["/", "/x", `/x/${XRAY}`, `/r/${id}`]) {
+  for (const path of ["/", "/x", "/positions", `/x/${XRAY}`, `/r/${id}`]) {
     const r = await get(path);
     check(r.status === 200, path, `HTTP ${r.status}`);
     // House wording: a trade is a trade.

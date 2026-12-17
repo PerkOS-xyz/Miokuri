@@ -22,6 +22,20 @@ the record can't be edited or cherry-picked.
 | Receipts | every decision, anchored on Solana | the perp's chance is saved in the receipt of each price-market decision |
 | Network today | devnet (test money); mainnet-ready behind one switch | public price APIs |
 
+**Live on Solana mainnet, read-only: the position check** ([miokuri.xyz/positions](https://www.miokuri.xyz/positions)). The desk
+checks the full cost before you copy; this checks what you already hold, in both markets. Paste a wallet and see its open
+perps (Jupiter Perps, Jupiter's Beta markets, Phoenix, Pacifica) and predictions (Jupiter Prediction) together: how far each is
+from liquidation, what closing costs now, and whether the market changed its rules since. Every hour it reads the terms of
+those markets (leverage, margin, fees, status, closing dates, and the text that decides a prediction's payout) and records each change.
+
+| API | What it answers | Price |
+|---|---|---|
+| `GET /api/positions?wallet=<address>` | a wallet's open perps and predictions, with what deserves a look in each | 20 calls a day free, then $0.05 in USDC per call with [x402](https://www.x402.org) (v2, Solana mainnet). No account, no key |
+| `GET /api/rules?since=<date>&venue=<venue>&market=<market>` | what changed in the rules of the markets | the same |
+
+Each market is one adapter behind `PositionSource` (`lib/positions`) and `RuleSource` (`lib/rules`); a market that doesn't answer is
+named as unread, never shown as empty.
+
 Also live: a **decision graph** of every receipt, a **strategy library** with forward-only records (pretend money,
 no backtests), a **creator marketplace**, and **Autopilot**, which copies from a Swig smart wallet you own, inside
 limits you sign; its daily cap is enforced on-chain and one signature revokes it.

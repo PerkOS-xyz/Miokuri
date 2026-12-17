@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/aun",
       "schedule": "1-59/2 * * * *"
+    },
+    {
+      "path": "/api/cron/rules",
+      "schedule": "37 * * * *"
     }
   ]
 }

@@ -10,6 +10,8 @@ export const FUNNEL_EVENTS = [
   "receipt_view",   // a decision page /r/<id>
   "xray_view",      // the Copy X-ray page /x
   "xray_check",     // a link was checked (counted by the server when the check is saved)
+  "positions_view", // the position check page /positions
+  "positions_check", // a wallet was checked there or over the API (counted by the server)
   "check_view",     // a saved check /x/<id>
   "check_view_xm",  // a saved check opened from one of Aun's replies on X (?s=xm); also counted in check_view
   "xray_mention",   // Aun replied on X to a mention with a Copy X-ray (real replies only, not the dry run)

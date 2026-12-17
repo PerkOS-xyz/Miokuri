@@ -78,6 +78,7 @@ export function Landing({ s, onTry, onTest, onWatch, onOpenMarket }: { s: Any; o
             <button onClick={start} className="rounded-xl bg-paper px-5 py-3 text-[15px] font-medium text-ink hover:opacity-90">{t(NET.testMoney ? "Start with free test money" : "Connect your wallet")}</button>
             {NET.testMoney && onTest && <button onClick={onTry} className="text-[14px] text-mute hover:text-paper">{t("or connect Phantom / Solflare")}</button>}
             <Link href={h("/x")} className="rounded-xl border border-line px-4 py-3 text-[14px] text-paper hover:border-paper/60">{t("X-ray a trade you saw")}</Link>
+            <Link href={h("/positions")} className="rounded-xl border border-line px-4 py-3 text-[14px] text-paper hover:border-paper/60">{t("Check your open positions")}</Link>
             <button onClick={() => document.getElementById("track-record")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="text-[14px] text-mute hover:text-paper">{t("See its record ↓")}</button>
             <button onClick={onWatch} className="text-[14px] text-mute hover:text-paper">{t("Watch it work ↓")}</button>
           </div>

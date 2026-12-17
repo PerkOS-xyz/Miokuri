@@ -25,8 +25,8 @@ export const PASS_COOKIE = "mk_pass";
 /** Signs the pass of a person who presses Continue. Without a secret there are no passes, and nobody is counted. */
 export const passSecret = () => process.env.SESSION_SECRET || process.env.CRON_SECRET || process.env.ADMIN_TOKEN || "";
 
-/** The pages that count: the desk, a decision, a creator and the copy check. */
-export const counted = (pathname: string) => /^\/(?:x|[cr]\/[^/]+|x\/[^/]+)?\/?$/.test(bare(pathname));
+/** The pages that count: the desk, a decision, a creator, the copy check and the position check. */
+export const counted = (pathname: string) => /^\/(?:x|positions|[cr]\/[^/]+|x\/[^/]+)?\/?$/.test(bare(pathname));
 
 // One command per page: add one, and let the counter forget itself.
 const COUNT = "local n = redis.call('INCR', KEYS[1]) if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return n";

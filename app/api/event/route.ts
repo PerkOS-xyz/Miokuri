@@ -5,6 +5,6 @@ import { countEvent, isFunnelEvent } from "@/lib/funnel";
 export async function POST(req: Request) {
   if (!allow(req, "event", 120)) return new Response(null, { status: 204 });
   const b = (await req.json().catch(() => ({}))) as { e?: unknown };
-  if (isFunnelEvent(b.e) && b.e !== "xray_check") await countEvent(b.e).catch(() => undefined);
+  if (isFunnelEvent(b.e) && b.e !== "xray_check" && b.e !== "positions_check") await countEvent(b.e).catch(() => undefined);
   return new Response(null, { status: 204 });
 }

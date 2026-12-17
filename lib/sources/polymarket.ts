@@ -45,7 +45,15 @@ function toQuote(m: Raw): SourceQuote {
   };
 }
 const outcomeOf = (o: unknown): SourceTrade["outcome"] => (o === "Yes" ? "yes" : o === "No" ? "no" : "other");
-const weekOfPrices = (yesTokenId: string) => get<{ history: { t: number; p: number }[] }>(`${CLOB}/prices-history?market=${yesTokenId}&interval=1w&fidelity=60`);
+/**
+ * A week of prices, one an hour (seconds, oldest first). Polymarket moved this from the order-book API to its data API in
+ * December 2026; the new one answers every 5 minutes whatever is asked, so the first price of each hour is kept, and the last.
+ */
+export async function weekOfPrices(yesTokenId: string): Promise<{ t: number; p: number }[]> {
+  const { data } = await get<{ data: { timestamp: number; price: number }[] }>(`${DATA}/prices-history?token_id=${yesTokenId}&interval=1w`);
+  const all = (data ?? []).map((h) => ({ t: Number(h.timestamp), p: Number(h.price) })).filter((h) => h.t > 0 && Number.isFinite(h.p)).sort((a, b) => a.t - b.t);
+  return all.filter((h, i) => i === all.length - 1 || i === 0 || Math.floor(h.t / 3600) !== Math.floor(all[i - 1].t / 3600));
+}
 
 export const polymarketSource: MarketSource = {
   id: "polymarket",
@@ -69,8 +77,8 @@ export const polymarketSource: MarketSource = {
   },
 
   async priceAgo(ref, hoursAgo) {
-    const { history } = await weekOfPrices(ref.yesTokenId);
-    if (!history?.length) return null;
+    const history = await weekOfPrices(ref.yesTokenId);
+    if (!history.length) return null;
     const target = Date.now() / 1000 - hoursAgo * 3600;
     let best = history[0];
     for (const h of history) if (Math.abs(h.t - target) < Math.abs(best.t - target)) best = h;
@@ -78,8 +86,7 @@ export const polymarketSource: MarketSource = {
   },
 
   async history(ref) {
-    const { history } = await weekOfPrices(ref.yesTokenId);
-    return (history ?? []).map((h) => ({ t: h.t * 1000, p: Number(h.p) })).filter((h) => h.p >= 0 && h.p <= 1).sort((x, y) => x.t - y.t);
+    return (await weekOfPrices(ref.yesTokenId)).map((h) => ({ t: h.t * 1000, p: Number(h.p) })).filter((h) => h.p >= 0 && h.p <= 1).sort((x, y) => x.t - y.t);
   },
 
   async topHolders(ref, limit): Promise<SourceHolder[]> {

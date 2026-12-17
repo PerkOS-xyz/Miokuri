@@ -11,11 +11,14 @@ Site: https://www.miokuri.xyz · X: https://x.com/PerkOS_Miokuri
 - Receipts: every decision is hashed (SHA-256) and the root is written to Solana. Anyone can verify a receipt in the browser.
 - Copy by hand or with Autopilot: Autopilot copies from a Swig smart wallet the user owns, through a limited, revocable role; Solana enforces its daily cap.
 - Copy X-ray: paste any Polymarket link, pick a side and amount (and optionally what the trader you'd copy paid) and see what copying costs right now, all in, against the crowd's own price; each receipt also says whether its trade is still worth copying now. A cost check, not a prediction.
+- Position check (Solana mainnet, real positions, read-only): paste a Solana wallet and see its open perps (Jupiter Perps, Jupiter's Beta markets, Phoenix, Pacifica) and predictions (Jupiter Prediction) together: distance to liquidation, what closing costs now, and rule changes since each was opened.
+- Record of rule changes: every hour Miokuri reads the terms of those markets (leverage, margin, fees, status, closing date, and the text that decides a prediction's payout) and writes down what changed.
+- API for programs: GET /api/positions?wallet=<address> and GET /api/rules?since=<date>&venue=<venue>&market=<market>. 20 calls a day are free without a key; past that, $0.05 in USDC on Solana per call, paid with x402 (v2).
 - Practice: strategy templates run on the desk's real decisions with pretend money, forward only, no backtests.
 - Honest record: buys are valued at what selling them back into the pool would pay now, fees included; the crowd's price is shown only as a reference. A no is counted once per case and judged by how the crowd moved after it.
 
 ## Facts
-- Network today: Solana devnet (test money); mainnet behind one setting.
+- Network today: the copy desk runs on Solana devnet (test money), with mainnet behind one setting. The position check and the record of rule changes read Solana mainnet.
 - Fees: Miokuri charges nothing on your own trades (the pool's own fee still applies); copying a Miokuri decision costs 1%, paid in the same transaction. On devnet, half of it goes back into the market's pool as test liquidity.
 - Languages: English (no prefix), Spanish (/es), Portuguese (/pt), Japanese (/ja).
 - Ask Aun: a chat for signed-in wallets that reads Miokuri's own records and explains them. It never trades, signs or advises.
@@ -25,4 +28,5 @@ Site: https://www.miokuri.xyz · X: https://x.com/PerkOS_Miokuri
 - Home and live desk: https://www.miokuri.xyz
 - A decision page: https://www.miokuri.xyz/r/<receipt-id>
 - How it works: https://www.miokuri.xyz/how · Contact: https://www.miokuri.xyz/contact · Terms: https://www.miokuri.xyz/terms
+- Position check: https://www.miokuri.xyz/positions
 - Copy X-ray: https://www.miokuri.xyz/x (a saved check: https://www.miokuri.xyz/x/<id>)
