@@ -2,7 +2,7 @@ import type { RedisClient } from "../stores/redis";
 import type { Market, RuleChange } from "./types";
 
 const K = "miokuri:rules:v1";
-const CHANGES = `${K}:changes`, SINCE = `${K}:since`, LAST = `${K}:last`, WATCH = `${K}:watch`, STATE = `${K}:state`, TEXT = `${K}:text`, MISSING = `${K}:missing`;
+const CHANGES = `${K}:changes`, SINCE = `${K}:since`, LAST = `${K}:last`, WATCH = `${K}:watch`, STATE = `${K}:state`, TEXT = `${K}:text`, MISSING = `${K}:missing`, SEEDED = `${K}:seeded`;
 const KEEP = 5000;
 /** Questions watched at most: enough for every one held on Solana today several times over, and a ceiling for whoever sends made-up wallets. */
 export const MAX_QUESTIONS = 3000;
@@ -24,6 +24,9 @@ export interface RuleStore {
   watched(): Promise<string[]>;
   watch(ids: string[]): Promise<void>;
   unwatch(ids: string[]): Promise<void>;
+  /** Which starting list was last added to the watch, so a longer one is added once. */
+  seeded(): Promise<string | null>;
+  seed(mark: string): Promise<void>;
   done(pass: Pass): Promise<void>;
   times(): Promise<{ since: string | null; last: Pass | null }>;
 }
@@ -61,6 +64,8 @@ export function ruleStore(r: RedisClient): RuleStore {
     changes: async (limit = 500) => ((await r.cmd<unknown[]>(["LRANGE", CHANGES, 0, limit - 1])) ?? []).map((x) => read<RuleChange>(x)).filter((x): x is RuleChange => !!x && typeof x.at === "string" && typeof x.id === "string"),
     watched: async () => (await r.cmd<string[]>(["SMEMBERS", WATCH])) ?? [],
     async watch(ids) { if (ids.length && Number((await r.cmd<number>(["SCARD", WATCH])) ?? 0) < MAX_QUESTIONS) await r.cmd(["SADD", WATCH, ...ids]); },
+    seeded: () => r.cmd<string>(["GET", SEEDED]),
+    async seed(mark) { await r.cmd(["SET", SEEDED, mark]); },
     async unwatch(ids) { if (ids.length) await r.cmd(["SREM", WATCH, ...ids]); },
     async done(pass) { await r.cmd(["SET", SINCE, pass.at, "NX"]); await r.cmd(["SET", LAST, JSON.stringify(pass)]); },
     async times() { const t = (await r.cmd<(string | null)[]>(["MGET", SINCE, LAST])) ?? []; return { since: t[0] ?? null, last: read<Pass>(t[1]) }; },

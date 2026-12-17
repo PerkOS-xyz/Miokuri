@@ -25,6 +25,7 @@ function memory() {
       case "SMEMBERS": return [...(h.get(k) ?? [])];
       case "SCARD": return (h.get(k) ?? new Set()).size;
       case "SET": if (a[1] === "NX" && h.has(k)) return null; h.set(k, a[0]); return "OK";
+      case "GET": return h.get(k) ?? null;
       case "MGET": return [k, ...a].map((x) => h.get(x) ?? null);
     }
     throw new Error(c);
@@ -95,4 +96,16 @@ test("what matters to someone already in: worse terms, not better ones", () => {
   const not = [["maxLeverage", 10, 20], ["takerFee", 0.002, 0.001], ["status", "postOnly", "active"], ["closes", "2026-12-31T00:00:00Z", "2026-12-31T05:00:00Z"], ["dispute", true, false], ["earnings", "2027-01-01", "2027-01-02"]];
   for (const c of is) assert.equal(isMajor(...c), true, c.join(" "));
   for (const c of not) assert.equal(isMajor(...c), false, c.join(" "));
+});
+
+test("a longer starting list is added once to a watch that is already running, and ended questions don't come back", async () => {
+  const store = ruleStore(memory()), asked = [];
+  const run = (seed, ended = []) => runRules({ sources: [], store, seed, questions: async (ids) => { asked.push([...ids].sort()); return { markets: [], ended, unread: 0 }; } });
+  await run(["POLY-1", "POLY-2"], ["POLY-2"]);
+  await run(["POLY-1", "POLY-2"]);
+  assert.deepEqual(asked.at(-1), ["POLY-1"]);
+  await run(["POLY-1", "POLY-2", "POLY-3"], ["POLY-2"]);
+  assert.deepEqual(asked.at(-1), ["POLY-1", "POLY-2", "POLY-3"]);
+  await run(["POLY-1", "POLY-2", "POLY-3"]);
+  assert.deepEqual(asked.at(-1), ["POLY-1", "POLY-3"]);
 });

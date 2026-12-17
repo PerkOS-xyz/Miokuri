@@ -37,7 +37,13 @@ export async function runRules(o: { sources: RuleSource[]; store: RuleStore; see
   }
 
   let ids = await store.watched();
-  if (!ids.length && o.seed?.length) { await store.watch(o.seed); ids = o.seed; }
+  // The starting list joins the watch once: a longer list in a later version is added to a watch that is already running.
+  const mark = o.seed?.length ? `${o.seed.length}:${o.seed[o.seed.length - 1]}` : "";
+  if (o.seed?.length && (!ids.length || (await store.seeded()) !== mark)) {
+    await store.watch(o.seed);
+    await store.seed(mark);
+    ids = [...new Set([...ids, ...o.seed])];
+  }
   const q = ids.length ? await (o.questions ?? readQuestions)(ids) : { markets: [], ended: [], unread: 0 };
   const prev = await store.states("jupiter-predict", q.markets.map((m) => m.id));
   const texts = q.markets.filter((m) => prev.get(m.id)?.terms.rules !== m.terms.rules), old = await store.texts(texts.filter((m) => prev.has(m.id)).map((m) => m.id));
