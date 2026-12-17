@@ -46,7 +46,7 @@ export function PositionsForm() {
         <p className="mt-3 text-[12px] text-dim">{t("Reads Jupiter Perps, Jupiter's Beta markets, Phoenix, Pacifica and Jupiter Prediction.")}</p>
         {err && <p role="alert" className="mt-3 text-[13px] text-alert">{err}</p>}
       </form>
-      {out && <Result out={out} t={t} />}
+      {out && <><Result out={out} t={t} /><Alerts key={out.wallet} wallet={out.wallet} t={t} /></>}
     </>
   );
 }
@@ -65,6 +65,30 @@ function Result({ out, t }: { out: Answer; t: T }) {
             {!out.rules.read && <p className="mt-2 text-[13px] text-hold">{t("The record of rule changes didn't answer, so changes are not shown below.")}</p>}
             <ul className="mt-4 space-y-3">{list.map((p, i) => <Card key={i} p={p} t={t} />)}</ul>
           </>}
+    </section>
+  );
+}
+
+/** Asks for alerts about the wallet on screen: a link, good for a day, that opens the bot. Not shown while the alerts are off. */
+function Alerts({ wallet, t }: { wallet: string; t: T }) {
+  const [on, setOn] = useState(false), [busy, setBusy] = useState(false), [link, setLink] = useState(""), [err, setErr] = useState("");
+  useEffect(() => { let live = true; fetch("/api/alerts").then((r) => r.json()).then((d) => { if (live) setOn(d?.telegram === true); }).catch(() => undefined); return () => { live = false; }; }, []);
+  if (!on) return null;
+  const ask = async () => {
+    setBusy(true); setErr("");
+    const r = await fetch("/api/alerts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet, lang: t.lang }) }).catch(() => null);
+    const j = (await r?.json().catch(() => null)) as { link?: string; error?: string } | null;
+    if (r?.ok && j?.link?.startsWith("https://t.me/")) setLink(j.link); else setErr(j?.error ? t(j.error) : t("Alerts aren't available right now."));
+    setBusy(false);
+  };
+  return (
+    <section className="mt-4 rounded-2xl border border-line bg-ink-2/60 p-5">
+      <p className="text-[15px] text-paper">{t("Know without coming back to look")}</p>
+      <p className="mt-1.5 text-[13.5px] leading-relaxed text-mute">{t("Miokuri writes to you on Telegram when the price nears a liquidation, a market changes its rules, a result is disputed, a market is about to close or a payout is waiting. Free, one wallet per chat. Perps are read every 15 minutes and predictions every hour: a sudden move can be faster than the message.")}</p>
+      {link ? <a href={link} target="_blank" rel="noreferrer" className="mt-4 inline-block rounded-xl bg-paper px-5 py-2.5 text-[14px] font-medium text-ink">{t("Open Telegram and press Start ↗")}</a>
+        : <button type="button" onClick={() => void ask()} disabled={busy} className="mt-4 rounded-xl border border-line px-5 py-2.5 text-[14px] text-paper hover:border-paper/60 disabled:opacity-60">{busy ? t("One moment…") : t("Get alerts on Telegram")}</button>}
+      <p className="mt-3 text-[12px] text-dim">{t("Only your chat and this wallet are kept. Send /stop to the bot and both are deleted.")}</p>
+      {err && <p role="alert" className="mt-2 text-[13px] text-alert">{err}</p>}
     </section>
   );
 }

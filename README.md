@@ -33,6 +33,13 @@ those markets (leverage, margin, fees, status, closing dates, and the text that 
 | `GET /api/positions?wallet=<address>` | a wallet's open perps and predictions, with what deserves a look in each | 20 calls a day free, then $0.05 in USDC per call with [x402](https://www.x402.org) (v2, Solana mainnet). No account, no key |
 | `GET /api/rules?since=<date>&venue=<venue>&market=<market>` | what changed in the rules of the markets | the same |
 
+**Alerts on Telegram.** After checking a wallet, a person can ask to be told when the price nears a liquidation, a market changes
+its rules, a result is disputed, a market is about to close or a payout is waiting. Perps are read every 15 minutes and
+predictions every hour; each thing is told once. One wallet per chat; `/stop` deletes both. The channel is one adapter
+(`lib/alerts`). It is off until `TELEGRAM_BOT_TOKEN` is set; the first pass after that connects the bot by itself.
+
+**Aun** answers about all of this in the chat on every page, typed or by voice, for a wallet that signed in. It only reads.
+
 Each market is one adapter behind `PositionSource` (`lib/positions`) and `RuleSource` (`lib/rules`); a market that doesn't answer is
 named as unread, never shown as empty.
 

@@ -21,7 +21,7 @@ Site: https://www.miokuri.xyz · X: https://x.com/PerkOS_Miokuri
 - Network today: the copy desk runs on Solana devnet (test money), with mainnet behind one setting. The position check and the record of rule changes read Solana mainnet.
 - Fees: Miokuri charges nothing on your own trades (the pool's own fee still applies); copying a Miokuri decision costs 1%, paid in the same transaction. On devnet, half of it goes back into the market's pool as test liquidity.
 - Languages: English (no prefix), Spanish (/es), Portuguese (/pt), Japanese (/ja).
-- Ask Aun: a chat for signed-in wallets that reads Miokuri's own records and explains them. It never trades, signs or advises.
+- Ask Aun: a chat (typed or by voice) for signed-in wallets that reads Miokuri's own records, the real positions open in a wallet and the recorded rule changes, and explains them. It never trades, signs or advises.
 - Not financial advice; no promise of returns.
 
 ## Pages

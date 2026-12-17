@@ -5,3 +5,9 @@ export async function resolve(spec, ctx, next) {
   }
   return next(spec, ctx);
 }
+/** The app's bundler reads a .json import on its own; Node wants it marked. */
+export async function load(url, ctx, next) {
+  if (!url.startsWith("file:") || !url.endsWith(".json")) return next(url, ctx);
+  const { readFile } = await import("node:fs/promises");
+  return { format: "module", shortCircuit: true, source: `export default ${await readFile(new URL(url), "utf8")}` };
+}

@@ -49,6 +49,10 @@ await section("Position check and rule changes (mainnet, read-only)", async () =
   (min < 130 ? ok : warn)("rules read in the last two hours", Number.isFinite(min) ? `${Math.round(min)} min ago` : "never");
   check((await get("/api/positions?wallet=abc")).status === 400, "a wrong address is refused");
   check((await get("/api/cron/rules")).status === 401, "/api/cron/rules is closed");
+  check((await get("/api/cron/alerts")).status === 401, "/api/cron/alerts is closed");
+  check((await get("/api/telegram/webhook", { method: "POST", body: "{}" })).status === 403, "the bot's webhook only takes Telegram's messages");
+  const al = await json("/api/alerts");
+  (al.data?.telegram ? ok : warn)("alerts on Telegram", al.data?.telegram ? "on" : "off (no bot yet)");
 });
 
 await section("Pages and share cards", async () => {

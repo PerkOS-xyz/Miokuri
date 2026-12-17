@@ -35,7 +35,7 @@ export function changeWord(c: RuleChange, t: T): string {
   return t("{what}: from {from} to {to}", { what: fieldWord(c.field, t), from: valueWord(c.field, c.from, t), to: valueWord(c.field, c.to, t) });
 }
 
-const usd = (n: number, t: T) => new Intl.NumberFormat(LOCALE[t.lang], { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 }).format(n);
+const usd = (n: number, t: T) => new Intl.NumberFormat(LOCALE[t.lang], { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", signDisplay: "negative", maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 }).format(n);
 export const usdWord = usd;
 
 export function flagWord(f: Flag, t: T): string {

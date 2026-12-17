@@ -17,8 +17,8 @@ const PER_HOUR = 40, PER_DAY = Math.max(0, Number(process.env.CHAT_PER_DAY ?? 15
 
 /**
  * Ask Aun: POST { text, lang, page, history } → { text, go }. For a signed-in wallet (the same week-long session as
- * "My desk"). Aun only reads: what Miokuri recorded, its markets now, the asking wallet's own desk, and the cost of a
- * pasted Polymarket link. It cannot trade, sign or change anything. Questions are not stored.
+ * "My desk"). Aun only reads: what Miokuri recorded, its markets now, the asking wallet's own desk, the real
+ * positions open in a wallet, and the cost of a pasted Polymarket link. It cannot trade, sign or change anything. Questions are not stored.
  */
 export async function POST(req: Request) {
   const no = { headers: { "cache-control": "private, no-store" } };

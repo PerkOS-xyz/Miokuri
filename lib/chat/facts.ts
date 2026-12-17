@@ -5,6 +5,11 @@ import { EN, type Lang } from "../i18n";
 import { getT } from "../i18n/dict";
 import { NET } from "../network";
 import { findReceipt, hydrate, load } from "../store";
+import { checkWallet } from "../positions/check";
+import { isWallet } from "../positions";
+import { recorded } from "../rules";
+import { changeWord, dayWord, VENUES } from "../rules/words";
+import { asksPositions, onlyRules, positionsFact } from "./positions";
 import type { Receipt } from "../types";
 import { checkLink, getCheck, type LinkCheck } from "../xray";
 import { parsePolymarketLink } from "../xray-math";
@@ -18,6 +23,7 @@ import type { Fact, Facts } from "./answer";
  * desk right now, the signed-in wallet's own desk, and how Miokuri works. All of it comes from reads the pages already
  * show; a question can only choose what to read, and the one thing it can create is a saved Copy X-ray.
  */
+const WHAT_IS_LIQUIDATION = /(what is|what's|qu[eé] es|o que é|que significa).{0,12}(liquida)|清算とは/i;
 const RECEIPT = /\br\d{1,7}-\d{1,9}\b/i;
 const c1 = (x: number) => `${(x * 100).toFixed(1)}¢`;
 const pc = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -136,9 +142,24 @@ export async function gatherFacts(a: { text: string; history: string; page: stri
     links.push("/?view=me");
   }
 
-  // 4. How it works, in the words of the page's own questions and answers.
+  // 4. What a wallet really has open on Solana mainnet: the one pasted in the question, or the person's own.
+  if (asksPositions(a.text, a.page)) {
+    const pasted = a.text.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/g)?.find(isWallet), who = pasted ?? a.wallet;
+    const [c, r] = await Promise.all([isWallet(who) ? checkWallet(who).catch(() => null) : null, recorded().catch(() => null)]);
+    if (c && c.sources.some((x) => x.ok)) {
+      facts.unshift(positionsFact(c, who === a.wallet)); links.unshift(`/positions?wallet=${who}`);
+      const look = c.positions.filter((p) => p.flags.length).length;
+      if (!url && !rid) plain = c.positions.length ? `${t.n(c.positions.length, "{n} position", "{n} positions")} · ${look ? t.n(look, "{n} with something to look at", "{n} with something to look at") : t("nothing to point out")}.` : t("No open positions in the markets that answered.");
+    } else facts.unshift({ title: "The wallet's open positions", body: "The markets didn't answer right now. Try again in a minute." });
+    const list = r?.changes.filter((x) => x.major).slice(0, 8) ?? [];
+    if (!url && !rid && !pasted && WHAT_IS_LIQUIDATION.test(a.text)) plain = t("A liquidation is when a perps market closes a position by force: the price reached the level where the margin no longer covers the loss, and that margin is lost, all or most of it.");
+    else if (!url && !rid && onlyRules(a.text)) plain = !r?.since ? "" : list.length ? list.slice(0, 3).map((x) => `${x.name} · ${VENUES[x.venue] ?? x.venue}, ${dayWord(x.at, t)}: ${changeWord(x, t)}`).join("\n") : t("No changes of terms since {date}.", { date: dayWord(r.since, t) });
+    facts.push({ title: "Changes in the rules of the markets (perps and predictions on Solana), newest first", body: !r?.since ? "The record can't be read right now." : `Recording since ${dayWord(r.since, EN)}. ${list.length ? list.map((x) => `${x.name} on ${VENUES[x.venue] ?? x.venue} (${dayWord(x.at, EN)}): ${changeWord(x, EN)}`).join("; ") : "No changes of terms since then"}.` });
+  }
+
+  // 5. How it works, in the words of the page's own questions and answers.
   const fee = feeConfig();
-  facts.push({ title: "How Miokuri works", body: `${faq(EN).map((f) => `${f.q} ${f.a}`).join("\n")}\nMiokuri's fee on a copy: ${fee.bps / 100}%.\nCopy X-ray (the page /x): paste a Polymarket link and see what copying it costs now. Free, no wallet needed.\nContact: the page /contact.` });
-  links.push("/how", "/x", "/contact", "/");
+  facts.push({ title: "How Miokuri works", body: `${faq(EN).map((f) => `${f.q} ${f.a}`).join("\n")}\nMiokuri's fee on a copy: ${fee.bps / 100}%.\nCopy X-ray (the page /x): paste a Polymarket link and see what copying it costs now. Free, no wallet needed.\nPosition check (the page /positions): paste a Solana wallet and see its open perps and predictions, how far each is from being closed by force, what closing costs now and whether its market changed the rules. It can send alerts by Telegram when that is on.\nContact: the page /contact.` });
+  links.push("/how", "/x", "/positions", "/contact", "/");
   return { facts, links: [...new Set(links)], plain: plain || t("I can't answer that right now. Try again in a minute.") };
 }

@@ -2,7 +2,7 @@ import { recorded, rulesFromEnv } from "../rules";
 import type { Market, RuleChange } from "../rules/types";
 import { flagsOf, type Flag } from "./flags";
 import { readWallet } from "./index";
-import type { Position, WalletCheck } from "./types";
+import type { Position, PositionSource, WalletCheck } from "./types";
 
 export interface CheckedPosition { position: Position; flags: Flag[] }
 export interface Checked extends Omit<WalletCheck, "positions"> {
@@ -16,7 +16,9 @@ export interface Checked extends Omit<WalletCheck, "positions"> {
 const g = globalThis as unknown as { __checks?: Map<string, { at: number; out: Promise<Checked> }> };
 
 /** Reads a wallet's positions, puts next to each one what deserves a look, and from now on watches the questions it holds. */
-export function checkWallet(wallet: string): Promise<Checked> {
+export function checkWallet(wallet: string, sources?: PositionSource[]): Promise<Checked> {
+  // Only some of the markets: not the answer a page is waiting for, so it isn't kept.
+  if (sources) return run(wallet, sources);
   const m = (g.__checks ??= new Map()), hit = m.get(wallet);
   if (hit && Date.now() - hit.at < 20_000) return hit.out;
   if (m.size > 500) m.clear();
@@ -26,8 +28,8 @@ export function checkWallet(wallet: string): Promise<Checked> {
   return out;
 }
 
-async function run(wallet: string): Promise<Checked> {
-  const now = new Date(), c = await readWallet(wallet, undefined, now);
+async function run(wallet: string, sources?: PositionSource[]): Promise<Checked> {
+  const now = new Date(), c = await readWallet(wallet, sources, now);
   const questions = c.positions.flatMap((p) => (p.kind === "prediction" ? [p.marketId] : [])), perps = [...new Set(c.positions.flatMap((p) => (p.kind === "perp" ? [p.venue] : [])))];
   let changes: RuleChange[] = [], since: string | null = null, rulesRead = false;
   const state = new Map<string, Market>();

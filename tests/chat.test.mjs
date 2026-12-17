@@ -50,3 +50,14 @@ test("a budget counts by name and starts again in the next window", async () => 
   assert.equal(await withinBudget("t", 2, day, at + day, null), true);
   assert.equal(await withinBudget("other", 2, day, at, null), true);
 });
+
+test("what a wallet has open is read only when it is asked, and said in the page's own numbers", async () => {
+  const { asksPositions, positionsFact } = await import("../lib/chat/positions.ts");
+  for (const q of ["¿Hay algo que mirar en mis posiciones?", "Is my perp near liquidation?", "quais regras mudaram?", "清算に近い？", "which markets changed their rules?"]) assert.equal(asksPositions(q, "/"), true, q);
+  for (const q of ["What did the crew decide last, and why?", "¿Cuánto cuesta copiar una operación?", "hola"]) assert.equal(asksPositions(q, "/"), false, q);
+  assert.equal(asksPositions("hola", "/positions"), true);
+  const p = { kind: "perp", venue: "phoenix", venueName: "Phoenix", symbol: "NVDA", side: "long", sizeUsd: 2714.2, entry: 128, mark: 136, liquidation: 35.49, toLiquidation: 0.0712, priceUsd: 173, paidUsd: 5, openFeeCounted: false, exitUsd: 1, netUsd: 167.25 };
+  const f = positionsFact({ wallet: "W".repeat(40), positions: [{ position: p, flags: [{ code: "liquidation", pct: 7.1 }] }], sources: [{ id: "gum", name: "GUM", ok: false }], rulesRead: true }, true);
+  assert.match(f.body, /NVDA long on Phoenix: size \$2,714; it would be closed by force at 35\.49, 7\.1% away; result if closed now \$167\.25 \(without the fee paid to open it\)\. To look at: The price is 7\.1% away/);
+  assert.match(f.body, /didn't answer.*GUM/);
+});
