@@ -36,7 +36,7 @@ those markets (leverage, margin, fees, status, closing dates, and the text that 
 **Alerts on Telegram.** After checking a wallet, a person can ask to be told when the price nears a liquidation, a market changes
 its rules, a result is disputed, a market is about to close or a payout is waiting. Perps are read every 15 minutes and
 predictions every hour; each thing is told once. One wallet per chat; `/stop` deletes both. The channel is one adapter
-(`lib/alerts`). It is off until `TELEGRAM_BOT_TOKEN` is set; the first pass after that connects the bot by itself.
+(`lib/alerts`). It is off until `TELEGRAM_BOT_TOKEN` is set; the first pass after that connects the bot by itself. `scripts/telegram-token.sh` loads the token (from the clipboard, never printed) and publishes.
 
 **Aun** answers about all of this in the chat on every page, typed or by voice, for a wallet that signed in. It only reads.
 
